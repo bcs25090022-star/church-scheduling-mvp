@@ -12,9 +12,10 @@ only invited people can sign in.
 | Part | What it does |
 |---|---|
 | `public/index.html` | The whole app (HTML, CSS, JavaScript) |
-| `functions/api/state.js` | Small server code: loads and saves the church data |
-| Cloudflare Pages | Hosts the app and runs the server code |
-| Cloudflare D1 | The database (the table is created automatically on first use) |
+| `src/worker.js` | Cloudflare Worker: serves the app and the `/api/state` API |
+| `functions/api/state.js` | Loads and saves the church data in the database |
+| `wrangler.jsonc` | Cloudflare settings (app folder, database) |
+| Cloudflare D1 | The database, created automatically on the first deploy |
 | Cloudflare Access | Sign-in: invited emails get a one-time code, no passwords |
 
 If two people save at the same time, the second person sees a message and the
@@ -22,21 +23,17 @@ latest data, so nobody silently overwrites someone else's work.
 
 ## Setup on Cloudflare (one time)
 
-1. **Pages project:** Workers & Pages → Create → **Pages** → Connect to Git →
-   choose this repo. Framework preset: **None**, build command: *empty*,
-   build output directory: **`public`**. Save and Deploy.
-2. **Database:** Storage & Databases → **D1** → Create → name it
-   `church-scheduling-db`.
-3. **Connect them:** your Pages project → Settings → **Bindings** → Add →
-   **D1 database** → variable name **`DB`** → choose `church-scheduling-db` →
-   Save. Then Deployments → latest → **Retry deployment**.
-4. **Login:** Zero Trust → Access → Applications → Add → **Self-hosted** →
-   domain = your `*.pages.dev` address → policy **Allow**, include **Emails**
+1. **Workers project:** Workers & Pages → Create application → import this
+   GitHub repo. Keep the defaults (deploy command `npx wrangler deploy`).
+   Every push to `main` deploys automatically, and the D1 database
+   `church-scheduling-db` is created on the first deploy.
+2. **Login:** Zero Trust → Access → Applications → Add → **Self-hosted** →
+   domain = the `*.workers.dev` address → policy **Allow**, include **Emails**
    (list the coordinators) → login method **One-time PIN**. Until this is done,
    the app shows a warning that anyone with the link can see and change data.
 
 ## Run locally
 
 ```
-npx wrangler pages dev public --d1 DB=local-db
+npx wrangler dev
 ```
