@@ -1683,6 +1683,37 @@
     .activity-list li { padding: 8px 0; border-bottom: 1px solid var(--border); color: var(--text); }
     .activity-list li:last-child { border-bottom: 0; }
     .activity-when { color: var(--text-muted); font-size: 0.86rem; display: block; }
+
+    .summary-simple {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .sum-head { font-size: 1.05rem; color: var(--text); }
+    .sum-big { font-size: 1.55rem; font-weight: 800; font-variant-numeric: tabular-nums; margin-right: 4px; }
+    .sum-bar {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      overflow: hidden;
+    }
+    .sum-bar span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+    .sum-todo {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sum-todo li {
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 2px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      font-size: 0.95rem;
+    }
   </style>
 </head>
 <body>
@@ -2711,14 +2742,25 @@
           if (c === 0) notServingCount += 1;
         });
 
+        // Simple roster summary: one headline, a progress bar, and only the to-dos that apply.
+        var totalSlots = allKeys.length;
+        var pct = totalSlots ? Math.round(filledCount / totalSlots * 100) : 0;
+        var overCapCount = state.members.filter(function (m) { return (dutyCounts[m.id] || 0) > state.cap; }).length;
+        var todo = [];
+        if (emptyCount > 0) {
+          todo.push('<li><strong>' + emptyCount + (emptyCount === 1 ? ' role still needs a person.' : ' roles still need a person.') + '</strong> Tap a box that says "Needs someone" to choose one.</li>');
+        }
+        if (needLookCount > 0) {
+          todo.push('<li><strong>' + needLookCount + (needLookCount === 1 ? ' role to check.' : ' roles to check.') + '</strong> Look for "! Check": the person may be away or already serving that Sunday.</li>');
+        }
+        if (overCapCount > 0) {
+          todo.push('<li><strong>' + overCapCount + (overCapCount === 1 ? ' person has' : ' people have') + ' more than ' + state.cap + ' duties this month.</strong> Swap some of their roles to someone else.</li>');
+        }
         var summaryHtml =
-          '<section class="summary-strip" aria-label="Roster summary">' +
-            '<span class="summary-item" title="Roles that already have a person, out of all roles this month">Filled: <span class="summary-num">' + filledCount + ' of ' + allKeys.length + '</span> roles</span>' +
-            '<span class="summary-item ' + (emptyCount > 0 ? 'summary-flag' : '') + '" title="Roles with nobody assigned yet">Still need someone: <span class="summary-num">' + emptyCount + '</span></span>' +
-            '<span class="summary-item ' + (needLookCount > 0 ? 'summary-flag' : '') + '" title="Roles where the person breaks a rule, e.g. absent or serving twice that Sunday">Problems to fix: <span class="summary-num">' + needLookCount + '</span></span>' +
-            '<span class="summary-item ' + (maxDuties > state.cap ? 'summary-flag' : '') + '" title="The highest number of duties any one member has this month">Busiest person: <span class="summary-num">' + maxDuties + '</span> ' + (maxDuties === 1 ? 'duty' : 'duties') + '</span>' +
-            '<span class="summary-item" title="Members with no duty this month, for example paused or absent members">Not on the roster: <span class="summary-num">' + notServingCount + '</span> ' + (notServingCount === 1 ? 'member' : 'members') + '</span>' +
-            (emptyCount > 0 ? '<span class="summary-hint">Tap any amber "Needs someone" role below to choose a person. Fewer members than roles leaves some empty.</span>' : '') +
+          '<section class="summary-strip summary-simple" aria-label="Roster summary">' +
+            '<div class="sum-head"><span class="sum-big">' + filledCount + ' of ' + totalSlots + '</span> roles filled this month</div>' +
+            '<div class="sum-bar" role="progressbar" aria-label="Roles filled" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%"></span></div>' +
+            (todo.length ? '<ul class="sum-todo">' + todo.join('') + '</ul>' : '') +
           '</section>';
 
         var celebrationHtml = '';
