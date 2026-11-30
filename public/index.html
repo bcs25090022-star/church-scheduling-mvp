@@ -1,0 +1,3726 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Church Scheduling System</title>
+  <meta
+    name="description"
+    content="Worship roster planner for Wesley Methodist Church Sibu, Sarawak."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Great+Vibes&family=Oswald:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --royal: #1E4DB7;
+      --royal-dark: #15398C;
+      --cross-red: #C8202F;
+      --amber: #E08A00;
+      --advent-violet: #6A3FA0;
+      --christmas-gold: #E3A92B;
+      --ordinary-green: #12805C;
+
+      --bg: #FFFFFF;
+      --surface: #FFFFFF;
+      --surface-tint: #EEF3FC;
+      --surface-alt: #E2EBFB;
+      --border: #C8D6F0;
+      --border-strong: #95AEDD;
+      --text: #141B2D;
+      --text-muted: #465370;
+
+      --accent: #1E4DB7;
+      --accent-hover: #15398C;
+      --accent-text: #FFFFFF;
+
+      /* Warnings, empty slots, and errors all use amber (never red) */
+      --warn-bg: #FFF5DE;
+      --warn-border: #E08A00;
+      --warn-text: #6B3D00;
+      --warn-solid: #E08A00;
+      --warn-solid-text: #141B2D;
+
+      --success-bg: #E6F6EF;
+      --success-border: #12805C;
+      --success-text: #0C5C41;
+
+      --wa-bg: #E7FFDB;
+      --wa-border: #A9D996;
+      --wa-text: #18291A;
+
+      --watermark-tower: #1E4DB7;
+      --shadow: 0 6px 20px rgba(30, 77, 183, 0.08);
+      --radius: 16px;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0D1526;
+      --surface: #16223D;
+      --surface-tint: #1B2A4A;
+      --surface-alt: #23355C;
+      --border: #31497A;
+      --border-strong: #4A69A8;
+      --text: #F8FAFC;
+      --text-muted: #C7D4EC;
+
+      --accent: #1E4DB7;
+      --accent-hover: #2C62DC;
+      --accent-text: #FFFFFF;
+
+      --warn-bg: #3B2706;
+      --warn-border: #E08A00;
+      --warn-text: #FFE2A8;
+      --warn-solid: #E08A00;
+      --warn-solid-text: #141B2D;
+
+      --success-bg: #0F3629;
+      --success-border: #38B88C;
+      --success-text: #B5F2DB;
+
+      --wa-bg: #133B2A;
+      --wa-border: #286B4D;
+      --wa-text: #ECFDF3;
+
+      --watermark-tower: #FFFFFF;
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 17px;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
+      font-size: 1rem;
+      line-height: 1.5;
+      color: var(--text);
+      background-color: var(--bg);
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-heading {
+      font-family: "Oswald", system-ui, sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin: 0;
+      line-height: 1.2;
+    }
+
+    .font-script {
+      font-family: "Great Vibes", cursive;
+      text-transform: none;
+      letter-spacing: 0.01em;
+      font-weight: 400;
+    }
+
+    p {
+      margin: 0;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: 1rem;
+      color: inherit;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    a:focus-visible,
+    summary:focus-visible {
+      outline: 3px solid var(--amber);
+      outline-offset: 2px;
+    }
+
+    /* Official Royal Blue Header */
+    .site-header {
+      background: var(--royal);
+      color: #FFFFFF;
+      border-bottom: 4px solid var(--royal-dark);
+      box-shadow: var(--shadow);
+    }
+
+    .header-panel {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 14px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      width: 60px;
+      height: 60px;
+      border-radius: 999px;
+      object-fit: cover;
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      background: var(--royal);
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 640px) {
+      .brand-logo {
+        width: 72px;
+        height: 72px;
+      }
+    }
+
+    .brand-title {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+
+    .brand-sub {
+      font-size: 0.95rem;
+      color: #E3ECFF;
+      margin-top: 2px;
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .brand-sub .font-script {
+      font-size: 1.45rem;
+      line-height: 0.9;
+      color: #FFFFFF;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    @media (min-width: 640px) {
+      .nav-tabs {
+        width: auto;
+      }
+      .brand-title {
+        font-size: 1.85rem;
+      }
+    }
+
+    .nav-tab {
+      flex: 1 1 auto;
+      min-height: 46px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      background: var(--royal-dark);
+      color: #FFFFFF;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-tab:hover {
+      border-color: #FFFFFF;
+      background: #102D73;
+    }
+
+    .nav-tab[aria-current="page"] {
+      background: #FFFFFF;
+      border-color: #FFFFFF;
+      color: var(--royal);
+    }
+
+    .theme-btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      background: var(--royal-dark);
+      color: #FFFFFF;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .theme-btn:hover {
+      border-color: #FFFFFF;
+    }
+
+    /* Main Container */
+    .main-wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 18px 14px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    @media (min-width: 640px) {
+      .main-wrap {
+        padding: 24px 20px 56px;
+        gap: 24px;
+      }
+    }
+
+    /* Tasks Accordion */
+
+    /* Tinted Panels (#EEF3FC) */
+    .panel {
+      background: var(--surface-tint);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      position: relative;
+    }
+
+    @media (min-width: 640px) {
+      .panel {
+        padding: 20px;
+      }
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      align-items: end;
+    }
+
+    @media (min-width: 720px) {
+      .controls-grid {
+        grid-template-columns: 1fr 1fr auto;
+      }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .field label {
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: var(--text);
+    }
+
+    .input {
+      min-height: 46px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 2px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 16px;
+    }
+
+    /* Buttons (Pure solid colours, no gradients) */
+    .btn {
+      min-height: 46px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: 2px solid transparent;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--royal);
+      color: #FFFFFF;
+      border-color: var(--royal-dark);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-primary:hover {
+      background: var(--royal-dark);
+    }
+
+    /* Key highlight: subtle cross-red glow on the Generate button */
+    .btn-generate {
+      box-shadow: 0 0 0 2px rgba(200, 32, 47, 0.35), 0 6px 18px rgba(200, 32, 47, 0.25);
+    }
+
+    .btn-generate:hover {
+      box-shadow: 0 0 0 3px rgba(200, 32, 47, 0.45), 0 8px 22px rgba(200, 32, 47, 0.32);
+    }
+
+    .btn-primary.shine::after {
+      content: "";
+      position: absolute;
+      top: -20%;
+      left: -60%;
+      width: 45%;
+      height: 140%;
+      background: rgba(255, 255, 255, 0.32);
+      transform: skewX(-20deg);
+      animation: shineSweep 0.65s ease-out forwards;
+      pointer-events: none;
+    }
+
+    @keyframes shineSweep {
+      from { left: -60%; }
+      to { left: 135%; }
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--royal);
+      background: var(--surface-alt);
+    }
+
+    /* Warnings / Confirmations use Amber (#E08A00), NEVER red */
+    .btn-warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .btn-warn-solid {
+      background: var(--warn-solid);
+      border-color: var(--warn-solid);
+      color: var(--warn-solid-text);
+    }
+
+    .btn-sm {
+      min-height: 44px;
+      padding: 8px 14px;
+      font-size: 0.94rem;
+    }
+
+    /* Summary & Celebration */
+    .summary-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: var(--surface-tint);
+      border: 2px solid var(--border);
+      align-items: center;
+      font-size: 0.96rem;
+    }
+
+    .summary-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .summary-num {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .summary-flag {
+      padding: 3px 10px;
+      border-radius: 8px;
+      background: var(--warn-bg);
+      border: 2px solid var(--warn-border);
+      color: var(--warn-text);
+      font-weight: 700;
+    }
+
+    .celebration-banner {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: var(--success-bg);
+      border: 2px solid var(--success-border);
+      color: var(--success-text);
+      font-weight: 700;
+    }
+
+    .celebration-banner .font-script {
+      font-size: 1.5rem;
+      line-height: 1;
+    }
+
+    /* Empty State with Church Tower Watermark */
+    .empty-window {
+      position: relative;
+      overflow: hidden;
+      text-align: center;
+      padding: 36px 20px;
+      background: var(--surface-tint);
+      border: 2px dashed var(--amber);
+      border-radius: 20px;
+      max-width: 560px;
+      margin: 8px auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .empty-window > *:not(.tower-watermark) {
+      position: relative;
+      z-index: 1;
+    }
+
+    .tower-watermark {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0.08;
+      z-index: 0;
+    }
+
+    .tower-watermark--card {
+      align-items: flex-end;
+      padding-bottom: 14px;
+      opacity: 0.065;
+    }
+
+    /* Sunday Cards (Royal Blue header + Thin Liturgical Stripe) */
+    .sundays-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 780px) {
+      .sundays-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .sunday-card {
+      background: var(--surface);
+      border: 2px solid var(--royal);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .sunday-card.animate-reveal {
+      opacity: 0;
+      transform: translateY(14px);
+      animation: windowLightIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation-delay: calc(var(--card-index, 0) * 110ms);
+    }
+
+    @keyframes windowLightIn {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .liturgical-stripe {
+      height: 7px;
+      width: 100%;
+    }
+
+    .card-header-blue {
+      background: var(--royal);
+      color: #FFFFFF;
+      padding: 14px 16px 14px;
+      text-align: center;
+      border-bottom: 3px solid var(--royal-dark);
+    }
+
+    .arch-date {
+      font-family: "Oswald", system-ui, sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+
+    .arch-season {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: #E3ECFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      margin-top: 2px;
+    }
+
+    .season-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      border: 1.5px solid #FFFFFF;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .wreath-wrap {
+      margin-top: 10px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .card-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: relative;
+      flex: 1;
+    }
+
+    .card-body > *:not(.tower-watermark) {
+      position: relative;
+      z-index: 1;
+    }
+
+    .service-block {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .service-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 6px;
+      border-bottom: 2px solid var(--border);
+      font-family: "Oswald", system-ui, sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-size: 1.08rem;
+      font-weight: 600;
+      color: var(--royal);
+    }
+
+    html[data-theme="dark"] .service-heading {
+      color: #9EC0FF;
+    }
+
+    .slots-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slot-btn {
+      width: 100%;
+      min-height: 50px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .slot-btn:hover {
+      border-color: var(--royal);
+      background: var(--surface-tint);
+    }
+
+    .slot-btn--empty {
+      border-style: dashed;
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+
+    .slot-btn--warn {
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
+    }
+
+    .slot-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .slot-icon {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      color: var(--royal);
+    }
+
+    html[data-theme="dark"] .slot-icon {
+      color: #9EC0FF;
+    }
+
+    .slot-btn--empty .slot-icon,
+    .slot-btn--warn .slot-icon {
+      color: var(--warn-text);
+    }
+
+    .slot-role {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .slot-btn--empty .slot-role {
+      color: var(--warn-text);
+    }
+
+    .slot-person {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .slot-btn--empty .slot-person {
+      color: var(--warn-text);
+    }
+
+    .slot-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .warn-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 8px;
+      background: var(--warn-solid);
+      color: var(--warn-solid-text);
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    .warn-note {
+      font-size: 0.86rem;
+      color: var(--warn-text);
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    /* Two-column lower panels: Workload + WhatsApp */
+    .lower-panels {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 860px) {
+      .lower-panels {
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+      }
+    }
+
+    .panel-title {
+      font-size: 1.25rem;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .panel-sub {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+
+    /* Workload bars (pure solid blue or amber) */
+    .workload-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 460px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .workload-row {
+      display: grid;
+      grid-template-columns: minmax(110px, 1fr) 1.3fr auto;
+      gap: 10px;
+      align-items: center;
+      font-size: 0.94rem;
+    }
+
+    .workload-name {
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .workload-track {
+      height: 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .workload-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--royal);
+      transition: width 0.25s ease;
+    }
+
+    .workload-fill--over {
+      background: var(--amber);
+    }
+
+    .workload-count {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      min-width: 36px;
+      text-align: right;
+    }
+
+    .workload-count--over {
+      color: var(--warn-text);
+    }
+
+    /* WhatsApp Bubble */
+    .wa-bubble {
+      background: var(--wa-bg);
+      border: 2px solid var(--wa-border);
+      color: var(--wa-text);
+      border-radius: 16px 16px 16px 4px;
+      padding: 14px 16px;
+      font-size: 0.93rem;
+      line-height: 1.48;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+
+    .wa-actions {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .copy-status {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--success-text);
+    }
+
+    .copy-fallback-area {
+      width: 100%;
+      margin-top: 10px;
+      min-height: 120px;
+      padding: 10px;
+      border-radius: 10px;
+      border: 2px solid var(--warn-border);
+      background: var(--surface);
+      font-size: 16px;
+    }
+
+    /* Members & Away Pages */
+    .role-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .role-chip {
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 2px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .role-chip[aria-pressed="true"] {
+      background: var(--royal);
+      border-color: var(--royal);
+      color: #FFFFFF;
+    }
+
+    .role-chip[aria-pressed="true"] .slot-icon,
+    html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
+      color: #FFFFFF;
+    }
+
+    .role-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .role-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px 3px 7px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .role-tag .slot-icon {
+      width: 16px;
+      height: 16px;
+    }
+
+    .role-tag--none {
+      color: var(--warn-text);
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+
+    .member-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .member-search {
+      margin: 12px 0 14px;
+    }
+
+    .member-empty-search {
+      color: var(--text-muted);
+      padding: 8px 2px;
+    }
+
+    @media (max-width: 520px) {
+      .member-top { flex-wrap: wrap; gap: 8px; }
+      .member-actions { justify-content: flex-start; width: 100%; }
+    }
+
+    .pdf-preview {
+      aspect-ratio: 297 / 210;
+      max-width: 460px;
+      margin: 14px 0 16px;
+      background: #FFFFFF;
+      border: 1px solid #C8D6F0;
+      border-radius: 8px;
+      box-shadow: 0 10px 28px rgba(20, 27, 45, 0.14);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pp-band {
+      background: #1E4DB7;
+      color: #FFFFFF;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pp-band img {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #FFFFFF;
+    }
+
+    .pp-band b {
+      font-size: 0.82rem;
+      line-height: 1.2;
+    }
+
+    .pp-grid {
+      display: grid;
+      gap: 6px;
+      padding: 10px 12px;
+      flex: 1;
+    }
+
+    .pp-col i {
+      display: block;
+      height: 4px;
+      border-radius: 2px;
+    }
+
+    .pp-col b {
+      display: block;
+      color: #141B2D;
+      font-size: 0.68rem;
+      margin: 4px 0 5px;
+      white-space: nowrap;
+    }
+
+    .pp-col span {
+      display: block;
+      height: 9px;
+      margin-bottom: 6px;
+      border-radius: 2px;
+      background: #DDE6F7;
+    }
+
+    .pp-col span.tbc {
+      background: #F5C66E;
+    }
+
+    .pdf-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 12px;
+    }
+
+    .pdf-status {
+      flex-basis: 100%;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .member-card[hidden], .member-empty-search[hidden] {
+      display: none !important;
+    }
+
+    /* Space between the main sections on every page */
+    #app-view {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    #app-view > * {
+      margin-top: 0;
+      margin-bottom: 0;
+    }
+
+    .member-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .member-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .form-row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .member-edit {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .member-extra {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    .empty-note {
+      margin: 8px 0 0;
+      padding: 14px 16px;
+      border: 1px dashed var(--border-strong);
+      border-radius: 10px;
+      color: var(--text-muted);
+    }
+
+    .summary-hint {
+      flex-basis: 100%;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    .sync-bar {
+      position: sticky;
+      bottom: 0;
+      z-index: 20;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 8px 16px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+
+    .sync-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+    }
+
+    .sync-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #12805C;
+      flex: none;
+    }
+
+    .sync-saving .sync-dot, .sync-loading .sync-dot { background: var(--warn-border); }
+    .sync-error .sync-dot, .sync-conflict .sync-dot { background: #E08A00; }
+
+    .sync-who {
+      margin-left: auto;
+    }
+
+    .sync-who a, .sync-msg a {
+      color: inherit;
+    }
+
+    .sync-msg {
+      margin-top: 4px;
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .sync-warn {
+      color: var(--warn-text);
+    }
+
+    .empty-actions {
+      margin-top: 10px;
+    }
+
+    .notice-bar {
+      margin-bottom: 16px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      font-weight: 700;
+    }
+
+    .empty-note a, .notice-bar a {
+      color: inherit;
+      text-decoration: underline;
+    }
+
+    .member-card--break {
+      opacity: 0.72;
+    }
+
+    .break-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .pair-form {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+      gap: 12px;
+      align-items: end;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 720px) {
+      .pair-form {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .pair-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .pair-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+
+    .pair-names {
+      flex: 1 1 14em;
+      font-weight: 700;
+    }
+
+    .pair-type {
+      display: inline-flex;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+
+    .pair-type--apart {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .best-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #12805C;
+      color: #FFFFFF;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .soft-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .swap-btn--best {
+      border-color: #12805C !important;
+      box-shadow: 0 0 0 1px #12805C inset;
+    }
+
+    .good-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .btn-quiet {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .btn-quiet:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .member-list, .away-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .member-card, .away-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .member-top, .away-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .member-name, .away-name {
+      font-size: 1.06rem;
+      font-weight: 700;
+    }
+
+    .away-form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 720px) {
+      .away-form-grid {
+        grid-template-columns: 1.3fr 1fr 1fr 1.2fr auto;
+        align-items: end;
+      }
+    }
+
+    .form-error {
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--warn-bg);
+      border: 2px solid var(--warn-border);
+      color: var(--warn-text);
+      font-weight: 700;
+      font-size: 0.94rem;
+    }
+
+    /* Dialog / Bottom Sheet Slot Editor */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(13, 21, 38, 0.65);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0;
+    }
+
+    @media (min-width: 640px) {
+      .modal-backdrop {
+        align-items: center;
+        padding: 20px;
+      }
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      background: var(--surface);
+      border: 3px solid var(--royal);
+      border-radius: 22px 22px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+    }
+
+    @media (min-width: 640px) {
+      .modal-sheet {
+        border-radius: 20px;
+        max-height: 85vh;
+      }
+    }
+
+    .modal-head {
+      padding: 16px 18px;
+      border-bottom: 2px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--royal);
+      color: #FFFFFF;
+    }
+
+    .modal-title {
+      font-size: 1.3rem;
+      color: #FFFFFF;
+    }
+
+    .modal-sub {
+      font-size: 0.94rem;
+      color: #E3ECFF;
+      margin-top: 2px;
+    }
+
+    .modal-body {
+      padding: 16px 18px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .current-box {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface-tint);
+      border: 2px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .current-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .swap-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .swap-btn {
+      width: 100%;
+      min-height: 54px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .swap-btn:hover {
+      border-color: var(--royal);
+      background: var(--surface-tint);
+    }
+
+    .swap-btn--has-issues {
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
+    }
+
+    .swap-issues {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .issue-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--warn-solid);
+      color: var(--warn-solid-text);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .swap-count {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .swap-btn--has-issues .swap-count {
+      color: var(--warn-text);
+    }
+
+    /* Footer */
+    .site-footer {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 14px 36px;
+    }
+
+    @media (min-width: 640px) {
+      .site-footer {
+        padding: 0 20px 44px;
+      }
+    }
+
+    .footer-card {
+      padding: 16px;
+      border-radius: 14px;
+      border: 2px solid var(--border);
+      background: var(--surface-tint);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .sunday-card.animate-reveal {
+        animation: none;
+        opacity: 1;
+        transform: none;
+      }
+      .btn-primary.shine::after {
+        animation: none;
+        display: none;
+      }
+      .btn {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-panel">
+      <div class="brand-row">
+        <div class="brand-lockup">
+          <img
+            src="data:image/png;base64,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"
+            alt="Wesley Methodist Church Sibu logo"
+            class="brand-logo"
+          />
+          <div>
+            <h1 class="brand-title">Church Scheduling System</h1>
+            <p class="brand-sub">
+              <span class="font-script">Wesley</span>
+              <span>Methodist Church Sibu · English Congregation</span>
+            </p>
+          </div>
+        </div>
+
+        <button type="button" id="theme-toggle" class="theme-btn" aria-label="Switch colour mode">
+          <span id="theme-icon" aria-hidden="true"></span>
+          <span id="theme-label">Dark mode</span>
+        </button>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Main pages">
+        <a href="#roster" class="nav-tab" data-route="roster">Roster</a>
+        <a href="#members" class="nav-tab" data-route="members">Members</a>
+        <a href="#availability" class="nav-tab" data-route="availability">Absence Dates</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+
+    <div id="app-view"></div>
+  </main>
+
+  <div id="sync-bar" class="sync-bar" role="status" aria-live="polite"></div>
+  <footer class="site-footer">
+    <div class="footer-card">
+      <p>Church data is saved online and shared with everyone who can sign in.</p>
+      <button type="button" id="reset-sample-btn" class="btn btn-secondary btn-sm">Delete all church data</button>
+    </div>
+  </footer>
+
+  <!-- Slot Editor Dialog -->
+  <div id="slot-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-sheet" id="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <h2 id="modal-title" class="modal-title">Edit slot</h2>
+          <p id="modal-sub" class="modal-sub"></p>
+        </div>
+        <button type="button" id="modal-close-btn" class="btn btn-secondary btn-sm" aria-label="Close slot editor">
+          Close
+        </button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_KEY = 'church-scheduling-v3';
+      var THEME_KEY = 'wmc-roster-theme';
+
+      var ROLES = [
+        { id: 'lit', name: 'Liturgist', slotsPerService: 1, icon: 'lit' },
+        { id: 'wl', name: 'Worship leader', slotsPerService: 1, icon: 'wl' },
+        { id: 'sr', name: 'Scripture reader', slotsPerService: 1, icon: 'sr' },
+        { id: 'us', name: 'Usher', slotsPerService: 2, icon: 'us' },
+        { id: 'pia', name: 'Pianist', slotsPerService: 1, icon: 'pia' },
+        { id: 'pa', name: 'PA controller', slotsPerService: 1, icon: 'pa' },
+        { id: 'pc', name: 'PC controller', slotsPerService: 1, icon: 'pc' }
+      ];
+
+      var SERVICES = ['7:30 am', '5:00 pm'];
+      var STAGES = ['7–12', '13–17', '18–25', '26–40', '41–60', '61 and above'];
+
+      function currentMonth() {
+        var now = new Date();
+        return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+      }
+
+      // Example data for demos and testing (loaded only when the user asks)
+      var EXAMPLE_MEMBERS = [
+        ['Grace Lau', ['lit', 'sr'], '41–60', [0, 1], 'Public reading', 'Bible study'],
+        ['Daniel Ting', ['wl', 'lit'], '26–40', [0, 1], 'Leading worship, guitar', 'Music'],
+        ['Ruth Tiong', ['sr', 'wl'], '18–25', [1], 'Singing', 'Youth ministry'],
+        ['Samuel Hii', ['pia'], '13–17', [0, 1], 'Piano', 'Music'],
+        ['Joshua Chan', ['pia', 'us'], '18–25', [0, 1], 'Keyboard', 'Music'],
+        ['Michael Wong', ['pc', 'us'], '26–40', [0, 1], 'Computers', 'Technology'],
+        ['Sarah Lau', ['us'], '26–40', [0, 1], 'Hospitality', 'Welcoming newcomers'],
+        ['Peter Ling', ['pa'], '41–60', [0], 'Sound systems', 'Technology'],
+        ['Stephen Lim', ['pa', 'pc'], '18–25', [0, 1], 'Sound mixing', 'Media'],
+        ['Mary Wong', ['us', 'lit'], '61 and above', [0, 1], 'Welcoming', 'Prayer ministry'],
+        ['Rebecca Sia', ['us', 'sr'], '41–60', [0, 1], 'Hospitality', 'Welcoming newcomers'],
+        ['Jonathan Yii', ['us', 'lit'], '13–17', [0, 1], '', 'Leading'],
+        ['Naomi Hii', ['pia', 'wl'], '18–25', [0, 1], 'Piano, singing', 'Music'],
+        ['Philip Ding', ['pa', 'pc'], '26–40', [0, 1], 'Audio, slides', 'Media'],
+        ['Lois Chua', ['us'], '26–40', [0, 1], 'Welcoming', 'Children'],
+        ['Nathan Ho', ['wl', 'sr'], '18–25', [0, 1], 'Leading worship', 'Youth ministry']
+      ];
+
+      function createExampleState(month, cap) {
+        var members = EXAMPLE_MEMBERS.map(function (e, idx) {
+          return { id: 'm' + (idx + 1), name: e[0], roles: e[1].slice(), stage: e[2], services: e[3].slice(), gifts: e[4], interests: e[5] };
+        });
+        var id = function (name) {
+          var f = members.find(function (m) { return m.name === name; });
+          return f ? f.id : '';
+        };
+        members.find(function (m) { return m.name === 'Mary Wong'; }).onBreak = true;
+
+        // Absence dates placed inside the chosen month so they show up straight away
+        var sundays = getSundaysOfMonth(month);
+        var sun2 = sundays[1] || sundays[0];
+        var sun3 = sundays[2] || sundays[sundays.length - 1];
+        var weekEnd = toIsoDate(new Date(parseIso(sun3).getTime() + 6 * 86400000));
+
+        return {
+          members: members,
+          away: [
+            { id: 'a1', memberId: id('Daniel Ting'), from: sun2, to: sun2, note: 'Work trip' },
+            { id: 'a2', memberId: id('Grace Lau'), from: sun3, to: weekEnd, note: 'Balik kampung' }
+          ],
+          pairs: [
+            { id: 'p1', a: id('Michael Wong'), b: id('Sarah Lau'), type: 'together' },
+            { id: 'p2', a: id('Peter Ling'), b: id('Stephen Lim'), type: 'apart' }
+          ],
+          cap: cap || 3,
+          month: month,
+          roster: null
+        };
+      }
+
+      function createEmptyState() {
+        return {
+          members: [],
+          away: [],
+          pairs: [],
+          cap: 3,
+          month: currentMonth(),
+          roster: null
+        };
+      }
+
+      // ---- Shared data (MVP): saved online in Cloudflare D1 via /api/state ----
+      var sync = {
+        loaded: false,
+        version: 0,
+        user: null,
+        protected: false,
+        status: 'loading',   // loading | saved | saving | error | conflict
+        message: '',
+        timer: null,
+        inFlight: false,
+        pending: false
+      };
+
+      function normalizeState(parsed) {
+        if (!parsed || !Array.isArray(parsed.members) || !Array.isArray(parsed.away)) {
+          return createEmptyState();
+        }
+        return {
+          members: parsed.members,
+          away: parsed.away,
+          pairs: Array.isArray(parsed.pairs) ? parsed.pairs : [],
+          cap: clampCap(parsed.cap),
+          month: typeof parsed.month === 'string' && /^\d{4}-\d{2}$/.test(parsed.month) ? parsed.month : currentMonth(),
+          roster: parsed.roster && typeof parsed.roster === 'object' ? parsed.roster : null
+        };
+      }
+
+      function loadState() {
+        return createEmptyState();
+      }
+
+      function loadFromServer() {
+        sync.status = 'loading';
+        renderSyncBar();
+        return fetch('/api/state', { headers: { 'accept': 'application/json' }, cache: 'no-store' })
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          })
+          .then(function (body) {
+            state = body.data ? normalizeState(body.data) : createEmptyState();
+            sync.version = body.version || 0;
+            sync.user = body.user || null;
+            sync.protected = !!body.protected;
+            sync.loaded = true;
+            sync.status = 'saved';
+            sync.message = '';
+            render();
+          })
+          .catch(function () {
+            sync.status = 'error';
+            sync.message = 'Could not load the roster. Check your internet connection, then reload the page.';
+            renderSyncBar();
+            var view = document.getElementById('app-view');
+            if (view && !sync.loaded) {
+              view.innerHTML = '<div class="empty-note">Could not load the church data. Check your internet connection and <a href="">reload the page</a>.</div>';
+            }
+          });
+      }
+
+      function saveState() {
+        if (!sync.loaded) return;
+        sync.status = 'saving';
+        renderSyncBar();
+        clearTimeout(sync.timer);
+        sync.timer = setTimeout(pushToServer, 600);
+      }
+
+      function pushToServer() {
+        if (sync.inFlight) { sync.pending = true; return; }
+        sync.inFlight = true;
+        fetch('/api/state', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ data: state, version: sync.version })
+        })
+          .then(function (res) {
+            return res.json().then(function (body) { return { res: res, body: body }; });
+          })
+          .then(function (r) {
+            if (r.res.ok) {
+              sync.version = r.body.version;
+              sync.status = 'saved';
+              sync.message = '';
+            } else if (r.res.status === 409) {
+              state = r.body.data ? normalizeState(r.body.data) : createEmptyState();
+              sync.version = r.body.version || 0;
+              sync.status = 'conflict';
+              sync.message = (r.body.updatedBy ? r.body.updatedBy : 'Someone else') + ' changed the data at the same time. You are now seeing the latest version; please redo your last change.';
+              sync.pending = false;
+              render();
+            } else {
+              throw new Error('HTTP ' + r.res.status);
+            }
+          })
+          .catch(function () {
+            sync.status = 'error';
+            sync.message = 'Your last change was not saved. Check your internet connection.';
+          })
+          .then(function () {
+            sync.inFlight = false;
+            renderSyncBar();
+            if (sync.pending) { sync.pending = false; pushToServer(); }
+          });
+      }
+
+      function renderSyncBar() {
+        var bar = document.getElementById('sync-bar');
+        if (!bar) return;
+        var label = {
+          loading: 'Loading church data…',
+          saved: 'All changes saved',
+          saving: 'Saving…',
+          error: 'Not saved',
+          conflict: 'Updated by someone else'
+        }[sync.status] || '';
+        var who = sync.user
+          ? 'Signed in as <strong>' + escapeHtml(sync.user) + '</strong> · <a href="/cdn-cgi/access/logout">Log out</a>'
+          : '';
+        bar.className = 'sync-bar sync-' + sync.status;
+        bar.innerHTML =
+          '<div class="sync-row"><span class="sync-dot" aria-hidden="true"></span><span>' + label + '</span>' +
+          (sync.status === 'error' && sync.loaded ? ' <button type="button" class="btn btn-secondary btn-sm" id="sync-retry-btn">Try again</button>' : '') +
+          '<span class="sync-who">' + who + '</span></div>' +
+          (sync.message ? '<div class="sync-msg">' + escapeHtml(sync.message) + '</div>' : '') +
+          (sync.loaded && !sync.protected ? '<div class="sync-msg sync-warn">Login is not set up yet: anyone with this link can see and change this data.</div>' : '');
+      }
+
+      function clampCap(val) {
+        var n = parseInt(val, 10);
+        if (isNaN(n)) return 3;
+        if (n < 1) return 1;
+        if (n > 8) return 8;
+        return n;
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function pad2(n) {
+        return n < 10 ? '0' + n : String(n);
+      }
+
+      function toIsoDate(date) {
+        return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
+      }
+
+      function parseIso(iso) {
+        var parts = iso.split('-').map(Number);
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+      }
+
+      function getSundaysOfMonth(monthStr) {
+        var parts = monthStr.split('-').map(Number);
+        var year = parts[0];
+        var month = parts[1]; // 1..12
+        var daysInMonth = new Date(year, month, 0).getDate();
+        var sundays = [];
+        for (var d = 1; d <= daysInMonth; d++) {
+          var dt = new Date(year, month - 1, d);
+          if (dt.getDay() === 0) {
+            sundays.push(toIsoDate(dt));
+          }
+        }
+        return sundays;
+      }
+
+      function formatMonthTitle(monthStr) {
+        var parts = monthStr.split('-').map(Number);
+        var dt = new Date(parts[0], parts[1] - 1, 1);
+        return dt.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+      }
+
+      function formatShortSun(iso) {
+        var dt = parseIso(iso);
+        var day = dt.getDate();
+        var mon = dt.toLocaleDateString('en-GB', { month: 'short' });
+        return 'Sun, ' + day + ' ' + mon;
+      }
+
+      function formatLongDate(iso) {
+        var dt = parseIso(iso);
+        return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+
+      // Liturgical season calculation (Advent & Christmas from date; others Ordinary Time)
+      function getLiturgicalInfo(iso) {
+        var dt = parseIso(iso);
+        var year = dt.getFullYear();
+        var month = dt.getMonth() + 1;
+        var day = dt.getDate();
+
+        // Christmas season: 25 Dec to 5 Jan
+        if ((month === 12 && day >= 25) || (month === 1 && day <= 5)) {
+          return {
+            key: 'christmas',
+            name: 'Christmas season',
+            swatch: '#E3A92B',
+            adventNum: 0
+          };
+        }
+
+        // Advent: 4 Sundays before Christmas Day
+        var dec25 = new Date(year, 11, 25);
+        var dec25Dow = dec25.getDay(); // 0=Sun..6=Sat
+        var daysBefore = dec25Dow === 0 ? 7 : dec25Dow;
+        var adv4 = new Date(year, 11, 25 - daysBefore);
+        var diffDays = Math.round((adv4.getTime() - dt.getTime()) / 86400000);
+
+        if (diffDays === 21) {
+          return { key: 'advent', name: '1st Sunday of Advent', swatch: '#6A3FA0', adventNum: 1 };
+        }
+        if (diffDays === 14) {
+          return { key: 'advent', name: '2nd Sunday of Advent', swatch: '#6A3FA0', adventNum: 2 };
+        }
+        if (diffDays === 7) {
+          return { key: 'advent', name: '3rd Sunday of Advent', swatch: '#6A3FA0', adventNum: 3 };
+        }
+        if (diffDays === 0) {
+          return { key: 'advent', name: '4th Sunday of Advent', swatch: '#6A3FA0', adventNum: 4 };
+        }
+
+        return {
+          key: 'ordinary',
+          name: 'Sunday worship',
+          swatch: '#12805C',
+          adventNum: 0
+        };
+      }
+
+      function renderAdventWreathSvg(litCount) {
+        var cxPositions = [38, 66, 94, 122];
+        var candles = cxPositions.map(function (cx, idx) {
+          var isLit = idx < litCount;
+          var flame = isLit
+            ? '<path d="M' + cx + ',6 C' + (cx - 5) + ',14 ' + (cx - 4) + ',21 ' + cx + ',21 C' + (cx + 4) + ',21 ' + (cx + 5) + ',14 ' + cx + ',6 Z" fill="#FDE047" stroke="#E3A92B" stroke-width="1.2" />' +
+              '<circle cx="' + cx + '" cy="16" r="2.5" fill="#FFFFFF" />'
+            : '<line x1="' + cx + '" y1="18" x2="' + cx + '" y2="23" stroke="#1E1A2B" stroke-width="1.8" />';
+          return (
+            flame +
+            '<rect x="' + (cx - 6) + '" y="23" width="12" height="22" rx="2.5" fill="' +
+            (isLit ? '#9F7AEA' : '#D8D0E5') +
+            '" stroke="#1E1A2B" stroke-width="1.8" />'
+          );
+        }).join('');
+
+        return (
+          '<svg width="160" height="58" viewBox="0 0 160 58" aria-label="Advent wreath with ' +
+          litCount +
+          ' of 4 candles lit" role="img">' +
+          '<ellipse cx="80" cy="46" rx="64" ry="9" fill="#12805C" stroke="#1E1A2B" stroke-width="2" />' +
+          '<ellipse cx="80" cy="46" rx="44" ry="4.5" fill="#0B533B" />' +
+          candles +
+          '</svg>'
+        );
+      }
+
+      function renderRoleIcon(iconId) {
+        var common = 'class="slot-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+        switch (iconId) {
+          case 'lit': // Open book
+            return '<svg ' + common + '><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v17H4.5A2.5 2.5 0 0 0 2 22V5.5z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H12v17h7.5A2.5 2.5 0 0 1 22 22V5.5z"/></svg>';
+          case 'wl': // Microphone
+            return '<svg ' + common + '><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>';
+          case 'sr': // Bible
+            return '<svg ' + common + '><path d="M5 3h13a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><line x1="12" y1="7" x2="12" y2="15"/><line x1="9" y1="10" x2="15" y2="10"/><line x1="3" y1="18" x2="20" y2="18"/></svg>';
+          case 'us': // Welcoming door / hand
+            return '<svg ' + common + '><path d="M5 21V4a2 2 0 0 1 2-2h7l5 4v15"/><path d="M2 21h20"/><circle cx="15" cy="12" r="1"/></svg>';
+          case 'pia': // Piano keys
+            return '<svg ' + common + '><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><rect x="5.5" y="4" width="3" height="9" fill="currentColor"/><rect x="10.5" y="4" width="3" height="9" fill="currentColor"/><rect x="15.5" y="4" width="3" height="9" fill="currentColor"/></svg>';
+          case 'pa': // Speaker
+            return '<svg ' + common + '><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+          case 'pc': // Monitor
+            return '<svg ' + common + '><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
+          default:
+            return '';
+        }
+      }
+
+      function renderDoveSvg() {
+        return '<svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<path d="M4 17c4-7 10-8 14-3 2-5 6-8 10-8-1 5-3 9-7 11 3 1 5 3 6 6-4 1-8 0-11-2-3 2-8 2-12-4z"/>' +
+          '<circle cx="21" cy="12" r="1" fill="currentColor"/>' +
+          '</svg>';
+      }
+
+      /* Echoes the tall twin-spired church tower with the red cross from the WMC Sibu logo */
+      function renderTowerWatermarkSvg(isCard) {
+        return (
+          '<div class="tower-watermark' + (isCard ? ' tower-watermark--card' : '') + '" aria-hidden="true">' +
+            '<svg width="170" height="220" viewBox="0 0 170 220" fill="none">' +
+              '<path d="M42 182 V22 L62 66 V168 H108 V66 L128 22 V182" fill="var(--watermark-tower)" fill-opacity="0.35" stroke="var(--watermark-tower)" stroke-width="3" stroke-linejoin="round" />' +
+              '<path d="M42 182 L14 210 M128 182 L156 210" stroke="var(--watermark-tower)" stroke-width="6" stroke-linecap="round" />' +
+              '<rect x="79" y="20" width="12" height="170" fill="#C8202F" />' +
+              '<rect x="34" y="76" width="102" height="12" fill="#C8202F" />' +
+            '</svg>' +
+          '</div>'
+        );
+      }
+
+      function getRoleById(roleId) {
+        return ROLES.find(function (r) { return r.id === roleId; });
+      }
+
+      function getMemberById(memberId) {
+        return state.members.find(function (m) { return m.id === memberId; }) || null;
+      }
+
+      // Special arrangements (US8): partners linked as 'together' or 'apart'
+      function getPartners(memberId, type) {
+        return (state.pairs || []).filter(function (p) {
+          return p.type === type && (p.a === memberId || p.b === memberId);
+        }).map(function (p) {
+          return p.a === memberId ? p.b : p.a;
+        }).filter(function (id) { return !!getMemberById(id); });
+      }
+
+      // Which services a member can usually serve (0 = 7:30 am, 1 = 5:00 pm). Missing = both.
+      function servesAt(member, sIdx) {
+        return !member.services || member.services.length === 0 || member.services.indexOf(sIdx) !== -1;
+      }
+
+      function serviceLabel(member) {
+        if (!member.services || member.services.length !== 1) return '';
+        return member.services[0] === 0 ? 'Morning only' : 'Evening only';
+      }
+
+      function isOnBreak(memberId) {
+        var m = getMemberById(memberId);
+        return !!(m && m.onBreak);
+      }
+
+      function isMemberAwayOnDate(memberId, isoDate) {
+        return state.away.some(function (a) {
+          return a.memberId === memberId && a.from <= isoDate && isoDate <= a.to;
+        });
+      }
+
+      function makeSlotKey(date, serviceIndex, roleId, slotIndex) {
+        return date + '|' + serviceIndex + '|' + roleId + '|' + slotIndex;
+      }
+
+      function parseSlotKey(key) {
+        var parts = key.split('|');
+        return {
+          date: parts[0],
+          serviceIndex: Number(parts[1]),
+          roleId: parts[2],
+          slotIndex: Number(parts[3])
+        };
+      }
+
+      function getRosterSlotKeys(monthStr) {
+        var sundays = getSundaysOfMonth(monthStr);
+        var keys = [];
+        sundays.forEach(function (date) {
+          SERVICES.forEach(function (_, sIdx) {
+            ROLES.forEach(function (role) {
+              for (var i = 0; i < role.slotsPerService; i++) {
+                keys.push(makeSlotKey(date, sIdx, role.id, i));
+              }
+            });
+          });
+        });
+        return keys;
+      }
+
+      function computeDutyCounts(roster) {
+        var counts = {};
+        state.members.forEach(function (m) { counts[m.id] = 0; });
+        if (!roster || !roster.cells) return counts;
+        Object.keys(roster.cells).forEach(function (key) {
+          var memberId = roster.cells[key];
+          if (memberId && counts[memberId] !== undefined) {
+            counts[memberId] += 1;
+          }
+        });
+        return counts;
+      }
+
+      function computeSundayCounts(roster, isoDate) {
+        var counts = {};
+        if (!roster || !roster.cells) return counts;
+        Object.keys(roster.cells).forEach(function (key) {
+          if (key.indexOf(isoDate + '|') === 0) {
+            var memberId = roster.cells[key];
+            if (memberId) {
+              counts[memberId] = (counts[memberId] || 0) + 1;
+            }
+          }
+        });
+        return counts;
+      }
+
+      function getSlotWarnings(slotKey, roster, dutyCounts, sundayCountsByDate) {
+        if (!roster || !roster.cells) return [];
+        var memberId = roster.cells[slotKey];
+        if (!memberId) return [];
+
+        var info = parseSlotKey(slotKey);
+        var member = getMemberById(memberId);
+        if (!member) {
+          return ['Member was deleted'];
+        }
+
+        var warnings = [];
+        if (member.roles.indexOf(info.roleId) === -1) {
+          warnings.push("Doesn't have that role ticked");
+        }
+        if (isMemberAwayOnDate(member.id, info.date)) {
+          warnings.push('Absent on this date');
+        }
+        if (!servesAt(member, info.serviceIndex)) {
+          warnings.push('Not available for the ' + SERVICES[info.serviceIndex] + ' service');
+        }
+        if ((dutyCounts[member.id] || 0) > state.cap) {
+          warnings.push('Over the monthly limit (' + dutyCounts[member.id] + '/' + state.cap + ')');
+        }
+        var sunMap = sundayCountsByDate[info.date] || {};
+        if ((sunMap[member.id] || 0) > 1) {
+          warnings.push('Already serving this Sunday');
+        }
+        if (member.onBreak) {
+          warnings.push('Paused from serving');
+        }
+        getPartners(member.id, 'apart').forEach(function (pid) {
+          if ((sunMap[pid] || 0) > 0) {
+            warnings.push('Should be kept apart from ' + getMemberById(pid).name);
+          }
+        });
+        getPartners(member.id, 'together').forEach(function (pid) {
+          if (!(sunMap[pid] || 0)) {
+            warnings.push('Should serve with ' + getMemberById(pid).name);
+          }
+        });
+        return warnings;
+      }
+
+      // Core roster generation rules (Section 5)
+      function generateRosterForMonth(monthStr) {
+        var sundays = getSundaysOfMonth(monthStr);
+        var cells = {};
+        var dutyCounts = {};
+        state.members.forEach(function (m) { dutyCounts[m.id] = 0; });
+
+        sundays.forEach(function (date) {
+          var assignedThisSunday = {};
+          SERVICES.forEach(function (_, sIdx) {
+            ROLES.forEach(function (role) {
+              for (var slotIdx = 0; slotIdx < role.slotsPerService; slotIdx++) {
+                var key = makeSlotKey(date, sIdx, role.id, slotIdx);
+                var candidates = state.members.filter(function (m) {
+                  return (
+                    m.roles.indexOf(role.id) !== -1 &&
+                    servesAt(m, sIdx) &&
+                    !isMemberAwayOnDate(m.id, date) &&
+                    (dutyCounts[m.id] || 0) < state.cap &&
+                    !assignedThisSunday[m.id] &&
+                    !m.onBreak &&
+                    !getPartners(m.id, 'apart').some(function (pid) { return assignedThisSunday[pid]; })
+                  );
+                });
+
+                if (candidates.length === 0) {
+                  cells[key] = null;
+                  continue;
+                }
+
+                // Randomize order first so ties break at random, then sort by fewest duties
+                candidates.sort(function () { return Math.random() - 0.5; });
+                // Members whose 'serve together' partner is already on this Sunday come first
+                var partnerHere = function (m) {
+                  var partners = getPartners(m.id, 'together');
+                  if (partners.some(function (pid) { return assignedThisSunday[pid]; })) return 0;
+                  // Partner cannot serve this Sunday: pick this member only if nobody else fits
+                  if (partners.some(function (pid) { return isMemberAwayOnDate(pid, date) || isOnBreak(pid) || (dutyCounts[pid] || 0) >= state.cap; })) return 2;
+                  return 1;
+                };
+                candidates.sort(function (a, b) {
+                  return (partnerHere(a) - partnerHere(b)) || ((dutyCounts[a.id] || 0) - (dutyCounts[b.id] || 0));
+                });
+
+                var chosen = candidates[0];
+                cells[key] = chosen.id;
+                dutyCounts[chosen.id] = (dutyCounts[chosen.id] || 0) + 1;
+                assignedThisSunday[chosen.id] = true;
+              }
+            });
+          });
+        });
+
+        repairTogetherPairs(sundays, cells, dutyCounts);
+
+        return {
+          month: monthStr,
+          cells: cells
+        };
+      }
+
+      // After filling, try to bring 'serve together' partners onto the same Sunday
+      // by giving the missing partner a slot held by someone with no arrangement.
+      function repairTogetherPairs(sundays, cells, dutyCounts) {
+        (state.pairs || []).filter(function (p) { return p.type === 'together'; }).forEach(function (pair) {
+          sundays.forEach(function (date) {
+            var keys = Object.keys(cells).filter(function (k) { return k.indexOf(date + '|') === 0; });
+            var here = {};
+            keys.forEach(function (k) { if (cells[k]) here[cells[k]] = true; });
+            var missing = null;
+            if (here[pair.a] && !here[pair.b]) missing = pair.b;
+            if (here[pair.b] && !here[pair.a]) missing = pair.a;
+            var mm = missing ? getMemberById(missing) : null;
+            if (!mm || mm.onBreak || isMemberAwayOnDate(mm.id, date) || (dutyCounts[mm.id] || 0) >= state.cap) return;
+            if (getPartners(mm.id, 'apart').some(function (pid) { return here[pid]; })) return;
+            var linked = function (id) {
+              return (state.pairs || []).some(function (p) { return p.a === id || p.b === id; });
+            };
+            var slot = keys.find(function (k) {
+              var info = parseSlotKey(k);
+              return mm.roles.indexOf(info.roleId) !== -1 && servesAt(mm, info.serviceIndex) && (!cells[k] || !linked(cells[k]));
+            });
+            if (!slot) return;
+            if (cells[slot]) dutyCounts[cells[slot]] = (dutyCounts[cells[slot]] || 1) - 1;
+            cells[slot] = mm.id;
+            dutyCounts[mm.id] = (dutyCounts[mm.id] || 0) + 1;
+          });
+        });
+      }
+
+      function buildWhatsAppText(roster) {
+        var monthTitle = formatMonthTitle(roster.month);
+        var sundays = getSundaysOfMonth(roster.month);
+        var lines = ['*WMC English Worship Roster – ' + monthTitle + '*', ''];
+
+        sundays.forEach(function (date) {
+          lines.push('*' + formatShortSun(date) + '*');
+          SERVICES.forEach(function (svcLabel, sIdx) {
+            lines.push('_' + svcLabel + '_');
+            ROLES.forEach(function (role) {
+              var names = [];
+              for (var i = 0; i < role.slotsPerService; i++) {
+                var key = makeSlotKey(date, sIdx, role.id, i);
+                var memberId = roster.cells[key];
+                var member = memberId ? getMemberById(memberId) : null;
+                names.push(member ? member.name : 'TBC');
+              }
+              lines.push('• ' + role.name + ': ' + names.join(', '));
+            });
+          });
+          lines.push('');
+        });
+
+        lines.push("Can't make it? Please tell the coordinator early so we can arrange a replacement. Thank you for serving!");
+        return lines.join('\n');
+      }
+
+      function hexToRgb(hex) {
+        var h = hex.replace('#', '');
+        return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+      }
+
+      function shortDate(iso) {
+        return parseIso(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+      }
+
+      function buildRosterPdf(roster) {
+        var J = window.jspdf && window.jspdf.jsPDF;
+        if (!J) return null;
+        var doc = new J({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+        if (typeof doc.autoTable !== 'function') return null;
+        var W = 297;
+        var sundays = getSundaysOfMonth(roster.month);
+        var monthTitle = formatMonthTitle(roster.month);
+
+        // Header band
+        doc.setFillColor(30, 77, 183);
+        doc.rect(0, 0, W, 27, 'F');
+        doc.setFillColor(200, 32, 47);
+        doc.rect(0, 27, W, 1.2, 'F');
+        var logo = document.querySelector('.brand-logo');
+        if (logo && logo.src) {
+          try {
+            doc.setFillColor(255, 255, 255);
+            doc.circle(19, 13.5, 9.6, 'F');
+            doc.addImage(logo.src, 'PNG', 10, 4.5, 18, 18);
+          } catch (err) { /* logo is optional */ }
+        }
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(19);
+        doc.text('English Worship Roster - ' + monthTitle, 33, 13);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10.5);
+        doc.text('Wesley Methodist Church Sibu   |   Sunday services at 7:30 am and 5:00 pm', 33, 20.5);
+
+        // Table
+        var head1 = [{ content: 'Role', rowSpan: 2, styles: { valign: 'middle', halign: 'left' } }];
+        var head2 = [];
+        sundays.forEach(function (d) {
+          head1.push({ content: formatShortSun(d) + '\n' + getLiturgicalInfo(d).name, colSpan: 2, styles: { halign: 'center' } });
+          head2.push('7:30 am', '5:00 pm');
+        });
+        var body = [];
+        ROLES.forEach(function (role) {
+          for (var i = 0; i < role.slotsPerService; i++) {
+            var row = [role.name + (role.slotsPerService > 1 ? ' ' + (i + 1) : '')];
+            sundays.forEach(function (d) {
+              SERVICES.forEach(function (_, sIdx) {
+                var mid = roster.cells[makeSlotKey(d, sIdx, role.id, i)];
+                var m = mid ? getMemberById(mid) : null;
+                row.push(m ? m.name : 'TBC');
+              });
+            });
+            body.push(row);
+          }
+        });
+
+        doc.autoTable({
+          head: [head1, head2],
+          body: body,
+          startY: 33,
+          margin: { left: 10, right: 10 },
+          theme: 'grid',
+          styles: { font: 'helvetica', fontSize: 10.5, cellPadding: 3.4, lineColor: [200, 214, 240], lineWidth: 0.2, textColor: [20, 27, 45], valign: 'middle', halign: 'center' },
+          headStyles: { fillColor: [30, 77, 183], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 10.5 },
+          columnStyles: { 0: { fontStyle: 'bold', halign: 'left', cellWidth: 34, fillColor: [238, 243, 252] } },
+          alternateRowStyles: { fillColor: [248, 250, 254] },
+          didParseCell: function (data) {
+            if (data.section === 'head' && data.row.index === 0 && data.column.index > 0) {
+              data.cell.styles.cellPadding = { top: 3.6, bottom: 2.2, left: 2, right: 2 };
+            }
+            if (data.section === 'head' && data.row.index === 1) {
+              data.cell.styles.fillColor = [21, 57, 140];
+              data.cell.styles.fontSize = 9.5;
+            }
+            if (data.section === 'body' && data.column.index > 0 && data.cell.raw === 'TBC') {
+              data.cell.styles.fillColor = [255, 245, 222];
+              data.cell.styles.textColor = [107, 61, 0];
+              data.cell.styles.fontStyle = 'bold';
+            }
+          },
+          didDrawCell: function (data) {
+            if (data.section === 'head' && data.row.index === 0 && data.column.index > 0) {
+              var d = sundays[Math.floor((data.column.index - 1) / 2)];
+              if (!d) return;
+              var c = hexToRgb(getLiturgicalInfo(d).swatch);
+              doc.setFillColor(c[0], c[1], c[2]);
+              doc.rect(data.cell.x, data.cell.y, data.cell.width, 1.8, 'F');
+            }
+          }
+        });
+
+        // Notes under the table
+        var y = doc.lastAutoTable.finalY + 8;
+        if (y > 176) { doc.addPage(); y = 18; }
+        var first = roster.month + '-01';
+        var last = sundays.length ? sundays[sundays.length - 1] : first;
+        var awayNow = state.away.filter(function (a) { return a.from <= last && a.to >= first && getMemberById(a.memberId); })
+          .sort(function (a, b) { return a.from.localeCompare(b.from); })
+          .map(function (a) {
+            return getMemberById(a.memberId).name + ' (' + (a.from === a.to ? shortDate(a.from) : shortDate(a.from) + ' to ' + shortDate(a.to)) + ')';
+          });
+        doc.setTextColor(20, 27, 45);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10.5);
+        doc.text('Absent this month', 10, y);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.text(doc.splitTextToSize(awayNow.length ? awayNow.join(',  ') : 'No absences recorded.', 170), 10, y + 5.5);
+
+        doc.setFillColor(238, 243, 252);
+        doc.roundedRect(192, y - 5, 95, 22, 3, 3, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10.5);
+        doc.text("Can't make it?", 197, y + 1);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.text(doc.splitTextToSize('Please tell the worship coordinator as early as possible so we can arrange a replacement. Thank you for serving!', 85), 197, y + 6.5);
+
+        doc.setFontSize(8);
+        doc.setTextColor(70, 83, 112);
+        doc.text('Prepared with Church Scheduling System on ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), 10, 203);
+        return doc;
+      }
+
+      var downloadsPromise = null;
+      function getDownloads() {
+        if (!downloadsPromise && window.claude && typeof window.claude.use === 'function') {
+          downloadsPromise = window.claude.use('downloads').catch(function () { return null; });
+        }
+        return downloadsPromise || Promise.resolve(null);
+      }
+      getDownloads();
+
+      // Application State
+      var state = loadState();
+      var ui = {
+        route: 'roster',
+        justGenerated: false,
+        editingSlotKey: null,
+        lastFocusedElement: null,
+        confirmDeleteMemberId: null,
+        editRolesMemberId: null,
+        memberSearch: '',
+        pairA: '',
+        pairB: '',
+        pairType: 'together',
+        pairError: '',
+        confirmReset: false,
+        copyStatus: '',
+        copyFallbackText: '',
+        pdfStatus: '',
+        memberFormName: '',
+        memberFormRoles: [],
+        memberFormServices: [0, 1],
+        memberFormStage: '',
+        memberFormGifts: '',
+        memberFormInterests: '',
+        memberFormError: '',
+        awayFormMemberId: '',
+        awayFormFrom: state.month + '-01',
+        awayFormTo: state.month + '-01',
+        awayFormNote: '',
+        awayFormError: ''
+      };
+
+      var resetTimer = null;
+      var deleteTimer = null;
+
+      function getRouteFromHash() {
+        var hash = window.location.hash.replace('#', '');
+        if (hash === 'members' || hash === 'availability' || hash === 'roster') {
+          return hash;
+        }
+        return 'roster';
+      }
+
+      function syncNavTabs() {
+        var tabs = document.querySelectorAll('.nav-tab');
+        tabs.forEach(function (tab) {
+          if (tab.getAttribute('data-route') === ui.route) {
+            tab.setAttribute('aria-current', 'page');
+          } else {
+            tab.removeAttribute('aria-current');
+          }
+        });
+      }
+
+      function render() {
+        ui.route = getRouteFromHash();
+        syncNavTabs();
+
+        var container = document.getElementById('app-view');
+        if (!container) return;
+
+        if (ui.route === 'members') {
+          container.innerHTML = renderMembersScreen();
+        } else if (ui.route === 'availability') {
+          container.innerHTML = renderAvailabilityScreen();
+        } else {
+          container.innerHTML = renderRosterScreen();
+        }
+
+        if (ui.editingSlotKey) {
+          renderSlotModal();
+        }
+      }
+
+      function renderRosterScreen() {
+        var hasMatchingRoster = Boolean(state.roster && state.roster.month === state.month);
+        var activeRoster = hasMatchingRoster ? state.roster : null;
+        var sundays = getSundaysOfMonth(state.month);
+
+        var controlsHtml =
+          '<section class="panel" aria-label="Roster settings">' +
+            '<div class="controls-grid">' +
+              '<div class="field">' +
+                '<label for="month-picker">Month</label>' +
+                '<input id="month-picker" class="input" type="month" value="' + escapeHtml(state.month) + '" />' +
+              '</div>' +
+              '<div class="field">' +
+                '<label for="cap-input">Max duties per person each month</label>' +
+                '<input id="cap-input" class="input" type="number" min="1" max="8" value="' + escapeHtml(state.cap) + '" />' +
+              '</div>' +
+              '<div>' +
+                '<button type="button" id="generate-btn" class="btn btn-primary btn-generate' + (ui.justGenerated ? ' shine' : '') + '" style="width: 100%;">' +
+                  (activeRoster ? 'Generate again' : 'Generate roster') +
+                '</button>' +
+              '</div>' +
+            '</div>' +
+          '</section>';
+
+        var noMembersNote = state.members.length === 0
+          ? '<div class="notice-bar" role="status">No members yet. Add members on the <a href="#members">Members</a> page, then generate the roster.<div class="empty-actions"><button type="button" class="btn btn-secondary btn-sm load-example-btn">Load example data (for trying out)</button></div></div>'
+          : '';
+        controlsHtml = noMembersNote + controlsHtml;
+
+        if (!activeRoster) {
+          return (
+            controlsHtml +
+            '<section class="empty-window" aria-label="Empty roster">' +
+              renderTowerWatermarkSvg(false) +
+              '<h2 style="font-size:1.35rem;">No roster for ' + escapeHtml(formatMonthTitle(state.month)) + ' yet</h2>' +
+              '<p style="color: var(--text-muted); max-width: 38ch;">' +
+                'Generate the roster to fill every Sunday service fairly. Absence dates and monthly limits are respected.' +
+              '</p>' +
+              '<button type="button" id="empty-generate-btn" class="btn btn-primary btn-generate">' +
+                'Generate ' + escapeHtml(formatMonthTitle(state.month)) + ' roster' +
+              '</button>' +
+            '</section>'
+          );
+        }
+
+        // Compute roster metrics
+        var allKeys = getRosterSlotKeys(state.month);
+        var dutyCounts = computeDutyCounts(activeRoster);
+        var sundayCountsByDate = {};
+        sundays.forEach(function (date) {
+          sundayCountsByDate[date] = computeSundayCounts(activeRoster, date);
+        });
+
+        var filledCount = 0;
+        var emptyCount = 0;
+        var warningSlotsCount = 0;
+
+        allKeys.forEach(function (key) {
+          var mId = activeRoster.cells[key];
+          if (mId) {
+            filledCount += 1;
+            var w = getSlotWarnings(key, activeRoster, dutyCounts, sundayCountsByDate);
+            if (w.length > 0) warningSlotsCount += 1;
+          } else {
+            emptyCount += 1;
+          }
+        });
+
+        var needLookCount = warningSlotsCount;
+        var maxDuties = 0;
+        var notServingCount = 0;
+        state.members.forEach(function (m) {
+          var c = dutyCounts[m.id] || 0;
+          if (c > maxDuties) maxDuties = c;
+          if (c === 0) notServingCount += 1;
+        });
+
+        var summaryHtml =
+          '<section class="summary-strip" aria-label="Roster summary">' +
+            '<span class="summary-item" title="Roles that already have a person, out of all roles this month">Filled: <span class="summary-num">' + filledCount + ' of ' + allKeys.length + '</span> roles</span>' +
+            '<span class="summary-item ' + (emptyCount > 0 ? 'summary-flag' : '') + '" title="Roles with nobody assigned yet">Still need someone: <span class="summary-num">' + emptyCount + '</span></span>' +
+            '<span class="summary-item ' + (needLookCount > 0 ? 'summary-flag' : '') + '" title="Roles where the person breaks a rule, e.g. absent or serving twice that Sunday">Problems to fix: <span class="summary-num">' + needLookCount + '</span></span>' +
+            '<span class="summary-item ' + (maxDuties > state.cap ? 'summary-flag' : '') + '" title="The highest number of duties any one member has this month">Busiest person: <span class="summary-num">' + maxDuties + '</span> ' + (maxDuties === 1 ? 'duty' : 'duties') + '</span>' +
+            '<span class="summary-item" title="Members with no duty this month, for example paused or absent members">Not on the roster: <span class="summary-num">' + notServingCount + '</span> ' + (notServingCount === 1 ? 'member' : 'members') + '</span>' +
+            (emptyCount > 0 ? '<span class="summary-hint">Tap any amber "Needs someone" role below to choose a person. Fewer members than roles leaves some empty.</span>' : '') +
+          '</section>';
+
+        var celebrationHtml = '';
+        if (emptyCount === 0 && warningSlotsCount === 0 && allKeys.length > 0) {
+          celebrationHtml =
+            '<div class="celebration-banner" role="status">' +
+              renderDoveSvg() +
+              '<span>Every slot is filled. <span class="font-script">Wesley</span> volunteers, thank you for serving!</span>' +
+            '</div>';
+        }
+
+        // Sunday Cards (Royal blue header + thin liturgical colour stripe + church tower watermark)
+        var cardsHtml = sundays.map(function (date, idx) {
+          var lit = getLiturgicalInfo(date);
+          var wreathHtml = lit.adventNum > 0
+            ? '<div class="wreath-wrap">' + renderAdventWreathSvg(lit.adventNum) + '</div>'
+            : '';
+
+          var servicesHtml = SERVICES.map(function (svcLabel, sIdx) {
+            var rowsHtml = ROLES.map(function (role) {
+              var out = '';
+              for (var slotIdx = 0; slotIdx < role.slotsPerService; slotIdx++) {
+                var key = makeSlotKey(date, sIdx, role.id, slotIdx);
+                var memberId = activeRoster.cells[key];
+                var member = memberId ? getMemberById(memberId) : null;
+                var warnings = memberId ? getSlotWarnings(key, activeRoster, dutyCounts, sundayCountsByDate) : [];
+                var roleLabel = role.slotsPerService > 1 ? role.name + ' ' + (slotIdx + 1) : role.name;
+
+                var btnClass = 'slot-btn';
+                if (!memberId) btnClass += ' slot-btn--empty';
+                else if (warnings.length > 0) btnClass += ' slot-btn--warn';
+
+                var personText = !memberId
+                  ? 'Needs someone – tap to assign'
+                  : (member ? escapeHtml(member.name) : 'Deleted member');
+
+                var warnNote = warnings.length > 0
+                  ? '<div class="warn-note">' + escapeHtml(warnings.join(' · ')) + '</div>'
+                  : '';
+
+                var rightSide = !memberId
+                  ? '<span class="slot-right" style="font-weight:700;font-size:0.88rem;">Assign</span>'
+                  : (warnings.length > 0
+                    ? '<span class="slot-right"><span class="warn-badge" title="' + escapeHtml(warnings.join('; ')) + '">! Check</span></span>'
+                    : '<span class="slot-right" style="color:var(--text-muted);font-size:0.86rem;">Edit</span>');
+
+                out +=
+                  '<button type="button" class="' + btnClass + '" data-slot-key="' + escapeHtml(key) + '" aria-label="' + escapeHtml(roleLabel + ', ' + svcLabel + ', ' + formatShortSun(date) + ': ' + (member ? member.name : 'Needs someone')) + '">' +
+                    '<div class="slot-left">' +
+                      renderRoleIcon(role.icon) +
+                      '<div style="min-width:0;">' +
+                        '<div class="slot-role">' + escapeHtml(roleLabel) + '</div>' +
+                        '<div class="slot-person">' + personText + '</div>' +
+                        warnNote +
+                      '</div>' +
+                    '</div>' +
+                    rightSide +
+                  '</button>';
+              }
+              return out;
+            }).join('');
+
+            return (
+              '<div class="service-block">' +
+                '<div class="service-heading">' +
+                  '<span>' + escapeHtml(svcLabel) + ' Service</span>' +
+                  '<span style="font-family:Atkinson Hyperlegible,sans-serif;text-transform:none;letter-spacing:0;font-size:0.85rem;color:var(--text-muted);">8 slots</span>' +
+                '</div>' +
+                '<div class="slots-list">' + rowsHtml + '</div>' +
+              '</div>'
+            );
+          }).join('');
+
+          return (
+            '<article class="sunday-card' + (ui.justGenerated ? ' animate-reveal' : '') + '" style="--card-index:' + idx + ';">' +
+              '<div class="liturgical-stripe" style="background:' + lit.swatch + ';" aria-hidden="true"></div>' +
+              '<div class="card-header-blue">' +
+                '<div class="arch-date">' + escapeHtml(formatShortSun(date)) + '</div>' +
+                '<div class="arch-season">' +
+                  '<span class="season-swatch" style="background:' + lit.swatch + ';" aria-hidden="true"></span>' +
+                  '<span>' + escapeHtml(lit.name) + '</span>' +
+                '</div>' +
+                wreathHtml +
+              '</div>' +
+              '<div class="card-body">' +
+                renderTowerWatermarkSvg(true) +
+                servicesHtml +
+              '</div>' +
+            '</article>'
+          );
+        }).join('');
+
+        // Workload panel
+        var sortedMembers = state.members.slice().sort(function (a, b) {
+          var diff = (dutyCounts[b.id] || 0) - (dutyCounts[a.id] || 0);
+          return diff !== 0 ? diff : a.name.localeCompare(b.name);
+        });
+        var maxScale = Math.max(state.cap, maxDuties, 1);
+
+        var workloadRows = sortedMembers.map(function (m) {
+          var c = dutyCounts[m.id] || 0;
+          var pct = Math.min(100, Math.round((c / maxScale) * 100));
+          var isOver = c > state.cap;
+          return (
+            '<div class="workload-row">' +
+              '<span class="workload-name" title="' + escapeHtml(m.name) + '">' + escapeHtml(m.name) + '</span>' +
+              '<div class="workload-track" aria-hidden="true">' +
+                '<div class="workload-fill' + (isOver ? ' workload-fill--over' : '') + '" style="width:' + pct + '%;"></div>' +
+              '</div>' +
+              '<span class="workload-count' + (isOver ? ' workload-count--over' : '') + '">' + c + (isOver ? ' (!)' : '') + '</span>' +
+            '</div>'
+          );
+        }).join('');
+
+        var workloadPanel =
+          '<section class="panel" aria-labelledby="workload-heading">' +
+            '<h2 id="workload-heading" class="panel-title">Who is serving how often</h2>' +
+            '<p class="panel-sub">Monthly limit is set to ' + state.cap + ' ' + (state.cap === 1 ? 'duty' : 'duties') + '.</p>' +
+            (workloadRows ? '<div class="workload-list">' + workloadRows + '</div>' : '<p class="empty-note">No members yet.</p>') +
+          '</section>';
+
+        // WhatsApp panel
+        var waText = buildWhatsAppText(activeRoster);
+        var fallbackHtml = ui.copyFallbackText
+          ? '<textarea id="wa-fallback-textarea" class="copy-fallback-area" readonly aria-label="Roster text to copy">' + escapeHtml(ui.copyFallbackText) + '</textarea>'
+          : '';
+
+        var ppSundays = getSundaysOfMonth(activeRoster.month);
+        var ppLogo = document.querySelector('.brand-logo');
+        var previewHtml =
+          '<div class="pdf-preview" aria-hidden="true">' +
+            '<div class="pp-band">' + (ppLogo ? '<img src="' + ppLogo.src + '" alt="">' : '') + '<b>English Worship Roster - ' + escapeHtml(formatMonthTitle(activeRoster.month)) + '</b></div>' +
+            '<div class="pp-grid" style="grid-template-columns:repeat(' + ppSundays.length + ',minmax(0,1fr));">' +
+              ppSundays.map(function (d) {
+                var lines = '';
+                ROLES.forEach(function (role) {
+                  for (var i = 0; i < role.slotsPerService; i++) {
+                    var filled = SERVICES.every(function (_, sIdx) { return !!activeRoster.cells[makeSlotKey(d, sIdx, role.id, i)]; });
+                    lines += '<span' + (filled ? '' : ' class="tbc"') + '></span>';
+                  }
+                });
+                return '<div class="pp-col"><i style="background:' + getLiturgicalInfo(d).swatch + ';"></i><b>' + escapeHtml(formatShortSun(d)) + '</b>' + lines + '</div>';
+              }).join('') +
+            '</div>' +
+          '</div>';
+
+        var whatsappPanel =
+          '<section class="panel" aria-labelledby="pdf-heading">' +
+            '<h2 id="pdf-heading" class="panel-title">Download roster</h2>' +
+            '<p class="panel-sub">A one-page PDF of the whole month. Print it for the notice board or send it to volunteers on WhatsApp.</p>' +
+            previewHtml +
+            '<div class="pdf-actions">' +
+              '<button type="button" id="download-pdf-btn" class="btn btn-primary">Download PDF</button>' +
+              (ui.pdfStatus ? '<span class="pdf-status" role="status">' + escapeHtml(ui.pdfStatus) + '</span>' : '') +
+              (ui.copyStatus ? '<span class="pdf-status" role="status">' + escapeHtml(ui.copyStatus) + '</span>' : '') +
+            '</div>' +
+            fallbackHtml +
+          '</section>';
+
+        return (
+          controlsHtml +
+          summaryHtml +
+          celebrationHtml +
+          '<section class="sundays-grid" aria-label="Sunday worship roster">' + cardsHtml + '</section>' +
+          '<div class="lower-panels">' + workloadPanel + whatsappPanel + '</div>'
+        );
+      }
+
+      function renderMembersScreen() {
+        var roleChipsForm = ROLES.map(function (role) {
+          var active = ui.memberFormRoles.indexOf(role.id) !== -1;
+          return (
+            '<button type="button" class="role-chip" data-add-role="' + role.id + '" aria-pressed="' + active + '">' +
+              renderRoleIcon(role.icon) +
+              '<span>' + escapeHtml(role.name) + '</span>' +
+            '</button>'
+          );
+        }).join('');
+
+        var stageOptions = function (selected) {
+          return '<option value="">Not set</option>' + STAGES.map(function (st) {
+            return '<option value="' + escapeHtml(st) + '"' + (selected === st ? ' selected' : '') + '>' + escapeHtml(st) + '</option>';
+          }).join('');
+        };
+        var serviceChips = function (services, attr, memberId) {
+          return SERVICES.map(function (label, sIdx) {
+            var on = !services || services.length === 0 || services.indexOf(sIdx) !== -1;
+            return '<button type="button" class="role-chip" ' + attr + '="' + sIdx + '"' + (memberId ? ' data-member-id="' + escapeHtml(memberId) + '"' : '') + ' aria-pressed="' + on + '">' +
+              '<span>' + (sIdx === 0 ? 'Morning, ' : 'Evening, ') + escapeHtml(label) + '</span></button>';
+          }).join('');
+        };
+
+        var formHtml =
+          '<section class="panel" aria-labelledby="add-member-heading">' +
+            '<h2 id="add-member-heading" class="panel-title">Add Member</h2>' +
+            '<form id="add-member-form" class="member-form">' +
+              '<div class="form-row">' +
+                '<div class="field">' +
+                  '<label for="member-name-input">Full name</label>' +
+                  '<input id="member-name-input" class="input" type="text" placeholder="e.g. Joseph Wong" value="' + escapeHtml(ui.memberFormName) + '" />' +
+                '</div>' +
+                '<div class="field">' +
+                  '<label for="member-stage-input">Age range</label>' +
+                  '<select id="member-stage-input" class="input">' + stageOptions(ui.memberFormStage) + '</select>' +
+                '</div>' +
+              '</div>' +
+              '<div class="field">' +
+                '<label>Serving roles</label>' +
+                '<div class="role-chips">' + roleChipsForm + '</div>' +
+              '</div>' +
+              '<div class="field">' +
+                '<label>Usually available for</label>' +
+                '<div class="role-chips">' + serviceChips(ui.memberFormServices, 'data-add-service') + '</div>' +
+              '</div>' +
+              '<div class="form-row">' +
+                '<div class="field">' +
+                  '<label for="member-gifts-input">Gifts and skills (optional)</label>' +
+                  '<input id="member-gifts-input" class="input" type="text" placeholder="e.g. Piano, public reading" value="' + escapeHtml(ui.memberFormGifts) + '" />' +
+                '</div>' +
+                '<div class="field">' +
+                  '<label for="member-interests-input">Interests (optional)</label>' +
+                  '<input id="member-interests-input" class="input" type="text" placeholder="e.g. Welcoming newcomers" value="' + escapeHtml(ui.memberFormInterests) + '" />' +
+                '</div>' +
+              '</div>' +
+              '<div>' +
+                '<button type="submit" class="btn btn-primary">Add Member</button>' +
+              '</div>' +
+              (ui.memberFormError ? '<div class="form-error" role="alert">' + escapeHtml(ui.memberFormError) + '</div>' : '') +
+            '</form>' +
+          '</section>';
+
+
+        var sorted = state.members.slice().sort(function (a, b) {
+          return a.name.localeCompare(b.name);
+        });
+
+        var listHtml = sorted.map(function (m) {
+          var isConfirming = ui.confirmDeleteMemberId === m.id;
+          var isEditing = ui.editRolesMemberId === m.id;
+          var tags = ROLES.filter(function (role) { return m.roles.indexOf(role.id) !== -1; }).map(function (role) {
+            return '<span class="role-tag">' + renderRoleIcon(role.icon) + '<span>' + escapeHtml(role.name) + '</span></span>';
+          }).join('') || '<span class="role-tag role-tag--none">No roles ticked yet</span>';
+          var infoTags = '';
+          if (m.stage) infoTags += '<span class="role-tag">Age ' + escapeHtml(m.stage) + '</span>';
+          if (serviceLabel(m)) infoTags += '<span class="role-tag">' + serviceLabel(m) + '</span>';
+          tags = infoTags + tags;
+          if (m.onBreak) tags = '<span class="break-tag">Paused, not scheduled</span>' + tags;
+          var extraLine = [m.gifts ? 'Gifts: ' + m.gifts : '', m.interests ? 'Interests: ' + m.interests : ''].filter(Boolean).join('   |   ');
+          var chips = ROLES.map(function (role) {
+            var active = m.roles.indexOf(role.id) !== -1;
+            return (
+              '<button type="button" class="role-chip" data-member-id="' + escapeHtml(m.id) + '" data-toggle-role="' + role.id + '" aria-pressed="' + active + '">' +
+                renderRoleIcon(role.icon) +
+                '<span>' + escapeHtml(role.name) + '</span>' +
+              '</button>'
+            );
+          }).join('');
+
+          return (
+            '<article class="member-card' + (m.onBreak && !isEditing ? ' member-card--break' : '') + '" data-member-name="' + escapeHtml(m.name.toLowerCase()) + '"' + (ui.memberSearch && m.name.toLowerCase().indexOf(ui.memberSearch.toLowerCase()) === -1 ? ' hidden' : '') + '>' +
+              '<div class="member-top">' +
+                '<span class="member-name">' + escapeHtml(m.name) + '</span>' +
+                '<div class="member-actions">' +
+                  '<button type="button" class="btn btn-sm btn-secondary" data-edit-roles="' + escapeHtml(m.id) + '" aria-expanded="' + isEditing + '">' + (isEditing ? 'Done' : 'Edit') + '</button>' +
+                  '<button type="button" class="btn btn-sm ' + (isConfirming ? 'btn-warn-solid' : 'btn-quiet') + '" data-delete-member="' + escapeHtml(m.id) + '">' +
+                    (isConfirming ? 'Tap again to delete' : 'Delete') +
+                  '</button>' +
+                '</div>' +
+              '</div>' +
+              (isEditing
+                ? '<div class="member-edit">' +
+                    '<div class="form-row">' +
+                      '<div class="field"><label for="edit-name-' + escapeHtml(m.id) + '">Full name</label><input id="edit-name-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="name" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.name) + '" /></div>' +
+                      '<div class="field"><label for="edit-stage-' + escapeHtml(m.id) + '">Age range</label><select id="edit-stage-' + escapeHtml(m.id) + '" class="input" data-edit-field="stage" data-member-id="' + escapeHtml(m.id) + '">' + stageOptions(m.stage) + '</select></div>' +
+                    '</div>' +
+                    '<div class="field"><label>Serving roles</label><div class="role-chips">' + chips + '</div></div>' +
+                    '<div class="field"><label>Usually available for</label><div class="role-chips">' + serviceChips(m.services, 'data-toggle-service', m.id) + '</div></div>' +
+                    '<div class="form-row">' +
+                      '<div class="field"><label for="edit-gifts-' + escapeHtml(m.id) + '">Gifts and skills</label><input id="edit-gifts-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="gifts" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.gifts || '') + '" /></div>' +
+                      '<div class="field"><label for="edit-interests-' + escapeHtml(m.id) + '">Interests</label><input id="edit-interests-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="interests" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.interests || '') + '" /></div>' +
+                    '</div>' +
+                    '<div class="field"><label>Serving status</label>' +
+                      '<div class="role-chips">' +
+                        '<button type="button" class="role-chip" data-toggle-break="' + escapeHtml(m.id) + '" data-set="active" aria-pressed="' + !m.onBreak + '"><span>Active</span></button>' +
+                        '<button type="button" class="role-chip" data-toggle-break="' + escapeHtml(m.id) + '" data-set="paused" aria-pressed="' + !!m.onBreak + '"><span>Paused</span></button>' +
+                      '</div>' +
+                      '<p class="panel-sub" style="margin:4px 0 0;">Pause a member who has asked for a rest. They are not scheduled until you set them back to Active.</p>' +
+                    '</div>' +
+                    '<p class="panel-sub" style="margin:0;">Changes save automatically.</p>' +
+                  '</div>'
+                : '<div class="role-tags">' + tags + '</div>' + (extraLine ? '<p class="member-extra">' + escapeHtml(extraLine) + '</p>' : '')) +
+
+            '</article>'
+          );
+        }).join('');
+
+        var pairOptions = function (selected) {
+          return '<option value="">Choose a member</option>' + sorted.map(function (m) {
+            return '<option value="' + escapeHtml(m.id) + '"' + (selected === m.id ? ' selected' : '') + '>' + escapeHtml(m.name) + '</option>';
+          }).join('');
+        };
+        var pairRows = (state.pairs || []).filter(function (p) {
+          return getMemberById(p.a) && getMemberById(p.b);
+        }).map(function (p) {
+          return (
+            '<div class="pair-row">' +
+              '<span class="pair-names">' + escapeHtml(getMemberById(p.a).name) + ' and ' + escapeHtml(getMemberById(p.b).name) + '</span>' +
+              '<span class="pair-type' + (p.type === 'apart' ? ' pair-type--apart' : '') + '">' + (p.type === 'apart' ? 'Keep apart' : 'Serve together') + '</span>' +
+              '<button type="button" class="btn btn-sm btn-quiet" data-remove-pair="' + escapeHtml(p.id) + '">Remove</button>' +
+            '</div>'
+          );
+        }).join('');
+        var pairsHtml =
+          '<section class="panel" aria-labelledby="pairs-heading">' +
+            '<h2 id="pairs-heading" class="panel-title">Special arrangements</h2>' +
+            '<p class="panel-sub">Couples who should serve on the same Sunday, or members who should not serve on the same Sunday.</p>' +
+            (state.members.length < 2 ? '<p class="empty-note">Add at least two members first.</p>' : '<form id="add-pair-form" class="pair-form">' +
+              '<div class="field"><label for="pair-a-select">Member</label><select id="pair-a-select" class="input">' + pairOptions(ui.pairA) + '</select></div>' +
+              '<div class="field"><label for="pair-b-select">And member</label><select id="pair-b-select" class="input">' + pairOptions(ui.pairB) + '</select></div>' +
+              '<div class="field"><label for="pair-type-select">Arrangement</label><select id="pair-type-select" class="input">' +
+                '<option value="together"' + (ui.pairType === 'together' ? ' selected' : '') + '>Serve together</option>' +
+                '<option value="apart"' + (ui.pairType === 'apart' ? ' selected' : '') + '>Keep apart</option>' +
+              '</select></div>' +
+              '<button type="submit" class="btn btn-primary">Add arrangement</button>' +
+            '</form>') +
+            (ui.pairError ? '<div class="form-error" role="alert" style="margin-top:10px;">' + escapeHtml(ui.pairError) + '</div>' : '') +
+            (state.members.length < 2 ? '' : '<div class="pair-list">' + (pairRows || '<p class="empty-note">No special arrangements. Add one only if two members must serve together or apart.</p>') + '</div>') +
+          '</section>';
+
+        return (
+          formHtml +
+          '<section class="panel" aria-labelledby="members-list-heading">' +
+            '<h2 id="members-list-heading" class="panel-title">Church volunteers (' + state.members.length + ')</h2>' +
+            (state.members.length ? '<p class="panel-sub">Tap Edit to change a member\'s details.</p>' : '') +
+            (state.members.length === 0
+              ? '<div class="empty-note">No members yet. Use Add Member above to get started.<div class="empty-actions"><button type="button" class="btn btn-secondary btn-sm load-example-btn">Load example data (for trying out)</button></div></div>'
+              : '<div class="field member-search">' +
+                  '<label for="member-search-input">Find a member</label>' +
+                  '<input id="member-search-input" class="input" type="search" autocomplete="off" placeholder="Type a name" value="' + escapeHtml(ui.memberSearch) + '" />' +
+                '</div>' +
+                '<div class="member-list">' + listHtml + '</div>') +
+            '<p class="member-empty-search" id="member-empty-search"' + (state.members.length === 0 || sorted.some(function (m) { return !ui.memberSearch || m.name.toLowerCase().indexOf(ui.memberSearch.toLowerCase()) !== -1; }) ? ' hidden' : '') + '>No member matches that name.</p>' +
+          '</section>' +
+          pairsHtml
+        );
+      }
+
+      function renderAvailabilityScreen() {
+        var sortedMembers = state.members.slice().sort(function (a, b) {
+          return a.name.localeCompare(b.name);
+        });
+
+        if ((!ui.awayFormMemberId || !getMemberById(ui.awayFormMemberId)) && sortedMembers.length > 0) {
+          ui.awayFormMemberId = sortedMembers[0].id;
+        }
+
+        var optionsHtml = sortedMembers.map(function (m) {
+          var sel = m.id === ui.awayFormMemberId ? ' selected' : '';
+          return '<option value="' + escapeHtml(m.id) + '"' + sel + '>' + escapeHtml(m.name) + '</option>';
+        }).join('');
+
+        if (sortedMembers.length === 0) {
+          return (
+            '<section class="panel" aria-labelledby="add-away-heading">' +
+              '<h2 id="add-away-heading" class="panel-title">Record absence dates</h2>' +
+              '<p class="empty-note">No members yet. Add members on the <a href="#members">Members</a> page first, then record their absence dates here.</p>' +
+            '</section>'
+          );
+        }
+
+        var formHtml =
+          '<section class="panel" aria-labelledby="add-away-heading">' +
+            '<h2 id="add-away-heading" class="panel-title">Record absence dates</h2>' +
+            '<form id="add-away-form" style="margin-top:12px;display:flex;flex-direction:column;gap:12px;">' +
+              '<div class="away-form-grid">' +
+                '<div class="field">' +
+                  '<label for="away-member-select">Member</label>' +
+                  '<select id="away-member-select" class="input">' + optionsHtml + '</select>' +
+                '</div>' +
+                '<div class="field">' +
+                  '<label for="away-from-input">From</label>' +
+                  '<input id="away-from-input" class="input" type="date" required value="' + escapeHtml(ui.awayFormFrom) + '" />' +
+                '</div>' +
+                '<div class="field">' +
+                  '<label for="away-to-input">To</label>' +
+                  '<input id="away-to-input" class="input" type="date" required value="' + escapeHtml(ui.awayFormTo) + '" />' +
+                '</div>' +
+                '<div class="field">' +
+                  '<label for="away-note-input">Reason (optional)</label>' +
+                  '<input id="away-note-input" class="input" type="text" placeholder="e.g. Work trip" value="' + escapeHtml(ui.awayFormNote) + '" />' +
+                '</div>' +
+                '<button type="submit" class="btn btn-primary">Add absence dates</button>' +
+              '</div>' +
+              (ui.awayFormError ? '<div class="form-error" role="alert">' + escapeHtml(ui.awayFormError) + '</div>' : '') +
+            '</form>' +
+          '</section>';
+
+        var sortedAway = state.away.slice().sort(function (a, b) {
+          if (a.from !== b.from) return a.from.localeCompare(b.from);
+          var mA = getMemberById(a.memberId);
+          var mB = getMemberById(b.memberId);
+          return (mA ? mA.name : '').localeCompare(mB ? mB.name : '');
+        });
+
+        var awayItemsHtml = sortedAway.length === 0
+          ? '<p class="empty-note">No absence dates yet. When a member tells you they can\'t serve, add the dates above.</p>'
+          : sortedAway.map(function (a) {
+              var m = getMemberById(a.memberId);
+              var name = m ? m.name : 'Removed member';
+              var range = a.from === a.to
+                ? formatLongDate(a.from)
+                : formatLongDate(a.from) + ' – ' + formatLongDate(a.to);
+              return (
+                '<article class="away-card">' +
+                  '<div class="away-row">' +
+                    '<div>' +
+                      '<div class="away-name">' + escapeHtml(name) + '</div>' +
+                      '<div style="font-size:0.94rem;font-weight:700;color:var(--text-muted);font-variant-numeric:tabular-nums;">' + escapeHtml(range) + '</div>' +
+                      (a.note ? '<div style="font-size:0.92rem;color:var(--text-muted);margin-top:2px;">' + escapeHtml(a.note) + '</div>' : '') +
+                    '</div>' +
+                    '<button type="button" class="btn btn-secondary btn-sm" data-remove-away="' + escapeHtml(a.id) + '">Remove</button>' +
+                  '</div>' +
+                '</article>'
+              );
+            }).join('');
+
+        return (
+          formHtml +
+          '<section class="panel" aria-labelledby="away-list-heading">' +
+            '<h2 id="away-list-heading" class="panel-title">Absence dates (' + sortedAway.length + ')</h2>' +
+            '<p class="panel-sub">Members are not scheduled on their absence dates.</p>' +
+            '<div class="away-list">' + awayItemsHtml + '</div>' +
+          '</section>'
+        );
+      }
+
+      // Slot Editor Modal
+      function openSlotModal(slotKey, triggerEl) {
+        ui.editingSlotKey = slotKey;
+        ui.lastFocusedElement = triggerEl || document.activeElement;
+        var modal = document.getElementById('slot-modal');
+        modal.classList.remove('hidden');
+        renderSlotModal();
+        var closeBtn = document.getElementById('modal-close-btn');
+        if (closeBtn) closeBtn.focus();
+      }
+
+      function closeSlotModal() {
+        ui.editingSlotKey = null;
+        var modal = document.getElementById('slot-modal');
+        modal.classList.add('hidden');
+        if (ui.lastFocusedElement && typeof ui.lastFocusedElement.focus === 'function') {
+          ui.lastFocusedElement.focus();
+        }
+        ui.lastFocusedElement = null;
+      }
+
+      function renderSlotModal() {
+        var slotKey = ui.editingSlotKey;
+        if (!slotKey || !state.roster) return;
+
+        var info = parseSlotKey(slotKey);
+        var role = getRoleById(info.roleId);
+        var roleLabel = role.slotsPerService > 1 ? role.name + ' #' + (info.slotIndex + 1) : role.name;
+        var svcLabel = SERVICES[info.serviceIndex];
+
+        document.getElementById('modal-title').textContent = roleLabel;
+        document.getElementById('modal-sub').textContent = formatShortSun(info.date) + ' · ' + svcLabel;
+
+        var dutyCounts = computeDutyCounts(state.roster);
+        var sundayCounts = computeSundayCounts(state.roster, info.date);
+        var sundayCountsByDate = {};
+        sundayCountsByDate[info.date] = sundayCounts;
+
+        var currentMemberId = state.roster.cells[slotKey];
+        var currentMember = currentMemberId ? getMemberById(currentMemberId) : null;
+        var currentWarnings = currentMemberId ? getSlotWarnings(slotKey, state.roster, dutyCounts, sundayCountsByDate) : [];
+
+        var currentHtml = '';
+        if (currentMemberId) {
+          var warnText = currentWarnings.length > 0
+            ? '<div class="warn-note">' + escapeHtml(currentWarnings.join(' · ')) + '</div>'
+            : '';
+
+          var markAwayBtn = currentMember
+            ? '<button type="button" id="modal-mark-away-btn" class="btn btn-warn btn-sm">Mark absent this Sunday</button>'
+            : '';
+
+          currentHtml =
+            '<div class="current-box">' +
+              '<div>' +
+                '<div style="font-size:0.86rem;font-weight:700;color:var(--text-muted);">Currently assigned</div>' +
+                '<div style="font-size:1.1rem;font-weight:700;">' + (currentMember ? escapeHtml(currentMember.name) : 'Deleted member') + '</div>' +
+                warnText +
+              '</div>' +
+              '<div class="current-actions">' +
+                markAwayBtn +
+                '<button type="button" id="modal-clear-slot-btn" class="btn btn-secondary btn-sm">Clear this slot</button>' +
+              '</div>' +
+            '</div>';
+        } else {
+          currentHtml =
+            '<div class="current-box">' +
+              '<div style="font-weight:700;color:var(--warn-text);">This slot needs someone. Choose a volunteer below.</div>' +
+            '</div>';
+        }
+
+        // Swap with list: everyone with that role except current person
+        var candidates = state.members.filter(function (m) {
+          return m.roles.indexOf(info.roleId) !== -1 && m.id !== currentMemberId;
+        }).map(function (m) {
+          var issues = [];
+          var count = dutyCounts[m.id] || 0;
+          var sunCount = sundayCounts[m.id] || 0;
+
+          if (isMemberAwayOnDate(m.id, info.date)) {
+            issues.push('Absent');
+          }
+          if (!servesAt(m, info.serviceIndex)) {
+            issues.push(m.services[0] === 0 ? 'Morning only' : 'Evening only');
+          }
+          var soft = [];
+          if (count >= state.cap) {
+            soft.push('Will have ' + (count + 1) + ' duties this month');
+          }
+          if (sunCount > 0) {
+            issues.push('Already serving this Sunday');
+          }
+          if (m.onBreak) {
+            issues.push('Paused');
+          }
+          getPartners(m.id, 'apart').forEach(function (pid) {
+            if ((sundayCounts[pid] || 0) > 0) issues.push('Kept apart from ' + getMemberById(pid).name);
+          });
+          var withPartner = getPartners(m.id, 'together').filter(function (pid) {
+            return (sundayCounts[pid] || 0) > 0;
+          }).map(function (pid) { return getMemberById(pid).name; });
+
+          return {
+            member: m,
+            count: count,
+            issues: issues,
+            soft: soft,
+            withPartner: withPartner
+          };
+        });
+
+        candidates.sort(function (a, b) {
+          if (a.issues.length !== b.issues.length) {
+            return a.issues.length - b.issues.length;
+          }
+          if (a.soft.length !== b.soft.length) {
+            return a.soft.length - b.soft.length;
+          }
+          if ((a.withPartner.length > 0) !== (b.withPartner.length > 0)) {
+            return a.withPartner.length > 0 ? -1 : 1;
+          }
+          if (a.count !== b.count) {
+            return a.count - b.count;
+          }
+          return a.member.name.localeCompare(b.member.name);
+        });
+
+        var swapHtml = candidates.length === 0
+          ? '<p style="color:var(--text-muted);">No other volunteers have ' + escapeHtml(role.name) + ' ticked yet.</p>'
+          : candidates.map(function (c, idx) {
+              var hasIssues = c.issues.length > 0;
+              var isBest = idx === 0 && !hasIssues;
+              var issueTags = (isBest ? '<span class="best-tag">Best choice</span>' : '') +
+                c.soft.map(function (tag) {
+                  return '<span class="soft-tag">' + escapeHtml(tag) + '</span>';
+                }).join('') +
+                c.issues.map(function (tag) {
+                  return '<span class="issue-tag">' + escapeHtml(tag) + '</span>';
+                }).join('');
+
+              return (
+                '<button type="button" class="swap-btn' + (hasIssues ? ' swap-btn--has-issues' : '') + (isBest ? ' swap-btn--best' : '') + '" data-pick-member="' + escapeHtml(c.member.id) + '">' +
+                  '<div style="min-width:0;">' +
+                    '<div style="font-weight:700;font-size:1rem;">' + escapeHtml(c.member.name) + '</div>' +
+                    (isBest || hasIssues || c.soft.length || c.withPartner.length ? '<div class="swap-issues">' +
+                      (c.withPartner.length ? '<span class="good-tag">Serves with ' + escapeHtml(c.withPartner.join(', ')) + '</span>' : '') +
+                      issueTags + '</div>' : '') +
+                  '</div>' +
+                  '<span class="swap-count">' + c.count + ' ' + (c.count === 1 ? 'duty' : 'duties') + '</span>' +
+                '</button>'
+              );
+            }).join('');
+
+        document.getElementById('modal-body').innerHTML =
+          currentHtml +
+          '<div>' +
+            '<h3 style="font-size:1.02rem;margin-bottom:4px;">Swap with</h3>' +
+            '<p class="panel-sub" style="margin:0 0 10px;">Best matches are at the top. Amber names are absent, paused or already serving this Sunday.</p>' +
+            '<div class="swap-list">' + swapHtml + '</div>' +
+          '</div>';
+      }
+
+      var renderBase = render;
+      render = function () {
+        if (!sync.loaded) return;
+        renderBase();
+        renderSyncBar();
+      };
+
+      // Event Delegation
+      document.addEventListener('click', function (e) {
+        var target = e.target;
+
+        // Theme toggle
+        if (target.closest('#theme-toggle')) {
+          toggleTheme();
+          return;
+        }
+
+        // Save again after a failed save
+        if (target.closest('#sync-retry-btn')) {
+          pushToServer();
+          return;
+        }
+
+        // Load example data (only offered when there are no members)
+        if (target.closest('.load-example-btn')) {
+          if (state.members.length === 0) {
+            state = createExampleState(state.month, state.cap);
+            ui.justGenerated = false;
+            ui.memberSearch = '';
+            saveState();
+            render();
+          }
+          return;
+        }
+
+        // Clear all data (two-tap confirm)
+        if (target.closest('#reset-sample-btn')) {
+          var btn = document.getElementById('reset-sample-btn');
+          if (!ui.confirmReset) {
+            ui.confirmReset = true;
+            btn.textContent = 'Tap again: this deletes it for everyone';
+            btn.className = 'btn btn-warn-solid btn-sm';
+            clearTimeout(resetTimer);
+            resetTimer = setTimeout(function () {
+              ui.confirmReset = false;
+              btn.textContent = 'Delete all church data';
+              btn.className = 'btn btn-secondary btn-sm';
+            }, 4000);
+          } else {
+            clearTimeout(resetTimer);
+            ui.confirmReset = false;
+            btn.textContent = 'Delete all church data';
+            btn.className = 'btn btn-secondary btn-sm';
+            state = createEmptyState();
+            ui.justGenerated = false;
+            ui.copyStatus = '';
+            ui.copyFallbackText = '';
+            ui.awayFormFrom = state.month + '-01';
+            ui.awayFormTo = state.month + '-01';
+            saveState();
+            if (ui.editingSlotKey) closeSlotModal();
+            render();
+          }
+          return;
+        }
+
+        // Generate roster
+        if (target.closest('#generate-btn') || target.closest('#empty-generate-btn')) {
+          state.roster = generateRosterForMonth(state.month);
+          ui.justGenerated = true;
+          ui.copyStatus = '';
+          ui.copyFallbackText = '';
+          saveState();
+          render();
+          ui.justGenerated = false;
+          return;
+        }
+
+        // Download PDF
+        if (target.closest('#download-pdf-btn')) {
+          if (!state.roster) return;
+          ui.copyStatus = '';
+          var doc = buildRosterPdf(state.roster);
+          if (!doc) {
+            ui.pdfStatus = 'The PDF maker is still loading. Check your internet connection and try again.';
+            render();
+            return;
+          }
+          var fname = 'Church-Roster-' + state.roster.month + '.pdf';
+          getDownloads().then(function (dl) {
+            if (dl) {
+              return dl.save({ filename: fname, data: doc.output('blob') }).then(function () {
+                ui.pdfStatus = 'Downloaded ' + fname + '.';
+              }, function (err) {
+                ui.pdfStatus = err && err.code === 'declined'
+                  ? 'Download cancelled.'
+                  : 'This view cannot save files. Open the page in a web browser to download the PDF.';
+              });
+            }
+            doc.save(fname);
+            ui.pdfStatus = 'Downloaded ' + fname + '.';
+          }).then(render);
+          return;
+        }
+
+        // Copy WhatsApp text
+        if (target.closest('#copy-wa-btn')) {
+          if (!state.roster) return;
+          var text = buildWhatsAppText(state.roster);
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(text).then(function () {
+              ui.pdfStatus = '';
+              ui.copyStatus = 'Copied as text. Paste it into WhatsApp.';
+              ui.copyFallbackText = '';
+              render();
+            }).catch(function () {
+              showCopyFallback(text);
+            });
+          } else {
+            showCopyFallback(text);
+          }
+          return;
+        }
+
+        // Open slot editor
+        var slotBtn = target.closest('[data-slot-key]');
+        if (slotBtn) {
+          openSlotModal(slotBtn.getAttribute('data-slot-key'), slotBtn);
+          return;
+        }
+
+        // Modal close
+        if (target.closest('#modal-close-btn') || target.id === 'slot-modal') {
+          closeSlotModal();
+          return;
+        }
+
+        // Modal: Mark away this Sunday (keeps editor open)
+        if (target.closest('#modal-mark-away-btn')) {
+          if (!ui.editingSlotKey || !state.roster) return;
+          var info = parseSlotKey(ui.editingSlotKey);
+          var personId = state.roster.cells[ui.editingSlotKey];
+          if (!personId) return;
+
+          if (!isMemberAwayOnDate(personId, info.date)) {
+            state.away.push({
+              id: 'a' + Date.now() + Math.random().toString(36).slice(2, 6),
+              memberId: personId,
+              from: info.date,
+              to: info.date,
+              note: 'Marked absent on roster'
+            });
+          }
+
+          // Clear all of that person's slots on that Sunday
+          Object.keys(state.roster.cells).forEach(function (k) {
+            if (k.indexOf(info.date + '|') === 0 && state.roster.cells[k] === personId) {
+              state.roster.cells[k] = null;
+            }
+          });
+
+          ui.copyStatus = '';
+          ui.copyFallbackText = '';
+          saveState();
+          render();
+          return;
+        }
+
+        // Modal: Clear this slot
+        if (target.closest('#modal-clear-slot-btn')) {
+          if (!ui.editingSlotKey || !state.roster) return;
+          state.roster.cells[ui.editingSlotKey] = null;
+          ui.copyStatus = '';
+          ui.copyFallbackText = '';
+          saveState();
+          closeSlotModal();
+          render();
+          return;
+        }
+
+        // Modal: Pick replacement
+        var pickBtn = target.closest('[data-pick-member]');
+        if (pickBtn) {
+          if (!ui.editingSlotKey || !state.roster) return;
+          state.roster.cells[ui.editingSlotKey] = pickBtn.getAttribute('data-pick-member');
+          ui.copyStatus = '';
+          ui.copyFallbackText = '';
+          saveState();
+          closeSlotModal();
+          render();
+          return;
+        }
+
+        // Members: Add form role chip toggle
+        var addRoleBtn = target.closest('[data-add-role]');
+        if (addRoleBtn) {
+          var rId = addRoleBtn.getAttribute('data-add-role');
+          var idx = ui.memberFormRoles.indexOf(rId);
+          if (idx === -1) ui.memberFormRoles.push(rId);
+          else ui.memberFormRoles.splice(idx, 1);
+          render();
+          return;
+        }
+
+        // Members: Add form service availability chips
+        var addSvcBtn = target.closest('[data-add-service]');
+        if (addSvcBtn) {
+          var sv = Number(addSvcBtn.getAttribute('data-add-service'));
+          var list = ui.memberFormServices.slice();
+          var at = list.indexOf(sv);
+          if (at === -1) list.push(sv);
+          else if (list.length > 1) list.splice(at, 1);
+          ui.memberFormServices = list.sort();
+          render();
+          return;
+        }
+
+        // Members: Existing member service availability chips
+        var editSvcBtn = target.closest('[data-toggle-service]');
+        if (editSvcBtn) {
+          var em = getMemberById(editSvcBtn.getAttribute('data-member-id'));
+          if (em) {
+            var sv2 = Number(editSvcBtn.getAttribute('data-toggle-service'));
+            var cur = (em.services && em.services.length ? em.services : [0, 1]).slice();
+            var at2 = cur.indexOf(sv2);
+            if (at2 === -1) cur.push(sv2);
+            else if (cur.length > 1) cur.splice(at2, 1);
+            em.services = cur.sort();
+            saveState();
+            render();
+          }
+          return;
+        }
+
+        // Members: Existing member role chip toggle
+        var memberRoleBtn = target.closest('[data-toggle-role]');
+        if (memberRoleBtn) {
+          var mId = memberRoleBtn.getAttribute('data-member-id');
+          var roleId = memberRoleBtn.getAttribute('data-toggle-role');
+          var member = getMemberById(mId);
+          if (member) {
+            var pos = member.roles.indexOf(roleId);
+            if (pos === -1) member.roles.push(roleId);
+            else member.roles.splice(pos, 1);
+            saveState();
+            render();
+          }
+          return;
+        }
+
+        // Members: Pause serving on / off (US9)
+        var breakBtn = target.closest('[data-toggle-break]');
+        if (breakBtn) {
+          var bm = getMemberById(breakBtn.getAttribute('data-toggle-break'));
+          if (bm) {
+            bm.onBreak = breakBtn.getAttribute('data-set') === 'paused';
+            saveState();
+            render();
+            var bAgain = document.querySelector('[data-toggle-break="' + bm.id + '"][data-set="' + breakBtn.getAttribute('data-set') + '"]');
+            if (bAgain) bAgain.focus();
+          }
+          return;
+        }
+
+        // Members: Remove a special arrangement (US8)
+        var rmPair = target.closest('[data-remove-pair]');
+        if (rmPair) {
+          var pid = rmPair.getAttribute('data-remove-pair');
+          state.pairs = (state.pairs || []).filter(function (p) { return p.id !== pid; });
+          saveState();
+          render();
+          return;
+        }
+
+        // Members: Expand / collapse role editing
+        var editRolesBtn = target.closest('[data-edit-roles]');
+        if (editRolesBtn) {
+          var erId = editRolesBtn.getAttribute('data-edit-roles');
+          ui.editRolesMemberId = ui.editRolesMemberId === erId ? null : erId;
+          render();
+          var again = document.querySelector('[data-edit-roles="' + erId + '"]');
+          if (again) again.focus();
+          return;
+        }
+
+        // Members: Delete member (two-tap confirm)
+        var delBtn = target.closest('[data-delete-member]');
+        if (delBtn) {
+          var delId = delBtn.getAttribute('data-delete-member');
+          if (ui.confirmDeleteMemberId !== delId) {
+            ui.confirmDeleteMemberId = delId;
+            clearTimeout(deleteTimer);
+            deleteTimer = setTimeout(function () {
+              ui.confirmDeleteMemberId = null;
+              render();
+            }, 4000);
+            render();
+          } else {
+            clearTimeout(deleteTimer);
+            ui.confirmDeleteMemberId = null;
+            state.members = state.members.filter(function (m) { return m.id !== delId; });
+            state.away = state.away.filter(function (a) { return a.memberId !== delId; });
+            state.pairs = (state.pairs || []).filter(function (p) { return p.a !== delId && p.b !== delId; });
+            if (state.roster && state.roster.cells) {
+              Object.keys(state.roster.cells).forEach(function (k) {
+                if (state.roster.cells[k] === delId) {
+                  state.roster.cells[k] = null;
+                }
+              });
+            }
+            if (ui.awayFormMemberId === delId) ui.awayFormMemberId = '';
+            saveState();
+            render();
+          }
+          return;
+        }
+
+        // Away: Remove entry
+        var removeAwayBtn = target.closest('[data-remove-away]');
+        if (removeAwayBtn) {
+          var awayId = removeAwayBtn.getAttribute('data-remove-away');
+          state.away = state.away.filter(function (a) { return a.id !== awayId; });
+          saveState();
+          render();
+          return;
+        }
+      });
+
+      function showCopyFallback(text) {
+        ui.copyStatus = 'Press Ctrl+C or long-press to copy';
+        ui.copyFallbackText = text;
+        render();
+        var ta = document.getElementById('wa-fallback-textarea');
+        if (ta) {
+          ta.focus();
+          ta.select();
+        }
+      }
+
+      document.addEventListener('change', function (e) {
+        var target = e.target;
+        if (target.id === 'month-picker') {
+          if (/^\d{4}-\d{2}$/.test(target.value)) {
+            state.month = target.value;
+            ui.awayFormFrom = state.month + '-01';
+            ui.awayFormTo = state.month + '-01';
+            ui.copyStatus = '';
+            ui.copyFallbackText = '';
+            saveState();
+            render();
+          }
+        } else if (target.id === 'cap-input') {
+          state.cap = clampCap(target.value);
+          saveState();
+          render();
+        } else if (target.id === 'away-member-select') {
+          ui.awayFormMemberId = target.value;
+        } else if (target.id === 'away-from-input') {
+          ui.awayFormFrom = target.value;
+        } else if (target.id === 'away-to-input') {
+          ui.awayFormTo = target.value;
+        } else if (target.id === 'member-stage-input') {
+          ui.memberFormStage = target.value;
+        } else if (target.getAttribute && target.getAttribute('data-edit-field') === 'stage') {
+          var sm = getMemberById(target.getAttribute('data-member-id'));
+          if (sm) {
+            sm.stage = target.value;
+            saveState();
+          }
+        } else if (target.id === 'pair-a-select') {
+          ui.pairA = target.value;
+        } else if (target.id === 'pair-b-select') {
+          ui.pairB = target.value;
+        } else if (target.id === 'pair-type-select') {
+          ui.pairType = target.value === 'apart' ? 'apart' : 'together';
+        }
+      });
+
+      document.addEventListener('input', function (e) {
+        var target = e.target;
+        if (target.id === 'member-name-input') {
+          ui.memberFormName = target.value;
+          ui.memberFormError = '';
+        } else if (target.id === 'member-gifts-input') {
+          ui.memberFormGifts = target.value;
+        } else if (target.id === 'member-interests-input') {
+          ui.memberFormInterests = target.value;
+        } else if (target.getAttribute && target.getAttribute('data-edit-field') && target.tagName === 'INPUT') {
+          var im = getMemberById(target.getAttribute('data-member-id'));
+          var field = target.getAttribute('data-edit-field');
+          if (im) {
+            if (field === 'name') {
+              if (target.value.trim()) im.name = target.value.trim();
+            } else {
+              im[field] = target.value;
+            }
+            saveState();
+          }
+        } else if (target.id === 'away-note-input') {
+          ui.awayFormNote = target.value;
+        } else if (target.id === 'member-search-input') {
+          ui.memberSearch = target.value;
+          var q = target.value.trim().toLowerCase();
+          var shown = 0;
+          document.querySelectorAll('.member-card[data-member-name]').forEach(function (card) {
+            var match = !q || card.getAttribute('data-member-name').indexOf(q) !== -1;
+            card.hidden = !match;
+            if (match) shown += 1;
+          });
+          var none = document.getElementById('member-empty-search');
+          if (none) none.hidden = shown > 0;
+        }
+      });
+
+      document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (form.id === 'add-member-form') {
+          e.preventDefault();
+          var name = (ui.memberFormName || '').trim();
+          if (!name) {
+            ui.memberFormError = 'Please enter a name.';
+            render();
+            return;
+          }
+          if (state.members.some(function (m) { return m.name.toLowerCase() === name.toLowerCase(); })) {
+            ui.memberFormError = name + ' is already in the member list.';
+            render();
+            return;
+          }
+          if (ui.memberFormRoles.length === 0) {
+            ui.memberFormError = 'Please choose at least one serving role.';
+            render();
+            return;
+          }
+          state.members.push({
+            id: 'm' + Date.now() + Math.random().toString(36).slice(2, 6),
+            name: name,
+            roles: ui.memberFormRoles.slice(),
+            services: ui.memberFormServices.slice(),
+            stage: ui.memberFormStage,
+            gifts: (ui.memberFormGifts || '').trim(),
+            interests: (ui.memberFormInterests || '').trim()
+          });
+          ui.memberFormName = '';
+          ui.memberFormRoles = [];
+          ui.memberFormServices = [0, 1];
+          ui.memberFormStage = '';
+          ui.memberFormGifts = '';
+          ui.memberFormInterests = '';
+          ui.memberFormError = '';
+          saveState();
+          render();
+        } else if (form.id === 'add-pair-form') {
+          e.preventDefault();
+          var pa = ui.pairA, pb = ui.pairB;
+          if (!pa || !pb) {
+            ui.pairError = 'Choose two members.';
+          } else if (pa === pb) {
+            ui.pairError = 'Choose two different members.';
+          } else if ((state.pairs || []).some(function (p) { return (p.a === pa && p.b === pb) || (p.a === pb && p.b === pa); })) {
+            ui.pairError = 'These two members already have an arrangement. Remove it first to change it.';
+          } else {
+            state.pairs = (state.pairs || []).concat([{ id: 'p' + Date.now(), a: pa, b: pb, type: ui.pairType }]);
+            ui.pairA = '';
+            ui.pairB = '';
+            ui.pairError = '';
+            saveState();
+          }
+          render();
+        } else if (form.id === 'add-away-form') {
+          e.preventDefault();
+          var memberId = ui.awayFormMemberId || (state.members[0] && state.members[0].id);
+          var from = ui.awayFormFrom;
+          var to = ui.awayFormTo;
+          if (!memberId || !from || !to) {
+            ui.awayFormError = 'Please pick a member and both dates.';
+            render();
+            return;
+          }
+          // Swap dates if reversed
+          if (from > to) {
+            var tmp = from;
+            from = to;
+            to = tmp;
+          }
+          state.away.push({
+            id: 'a' + Date.now() + Math.random().toString(36).slice(2, 6),
+            memberId: memberId,
+            from: from,
+            to: to,
+            note: (ui.awayFormNote || '').trim()
+          });
+          ui.awayFormNote = '';
+          ui.awayFormError = '';
+          saveState();
+          render();
+        }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && ui.editingSlotKey) {
+          closeSlotModal();
+        }
+      });
+
+      window.addEventListener('hashchange', function () {
+        if (ui.editingSlotKey) closeSlotModal();
+        render();
+      });
+
+      // Light & Dark Theme
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        var label = document.getElementById('theme-label');
+        var icon = document.getElementById('theme-icon');
+        if (label) {
+          label.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+        }
+        if (icon) {
+          icon.innerHTML = theme === 'dark'
+            ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>'
+            : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+        }
+      }
+
+      function initTheme() {
+        var saved = 'light';
+        try {
+          var stored = window.localStorage.getItem(THEME_KEY);
+          if (stored === 'dark' || stored === 'light') {
+            saved = stored;
+          } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            saved = 'dark';
+          }
+        } catch (err) {
+          saved = 'light';
+        }
+        applyTheme(saved);
+      }
+
+      function toggleTheme() {
+        var current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        var next = current === 'dark' ? 'light' : 'dark';
+        applyTheme(next);
+        try {
+          window.localStorage.setItem(THEME_KEY, next);
+        } catch (err) {
+          // ignore
+        }
+      }
+
+      if (!window.location.hash) {
+        window.location.hash = '#roster';
+      }
+      initTheme();
+      var bootView = document.getElementById('app-view');
+      if (bootView) bootView.innerHTML = '<div class="empty-note">Loading church data…</div>';
+      renderSyncBar();
+      loadFromServer();
+    })();
+  </script>
+</body>
+</html>
