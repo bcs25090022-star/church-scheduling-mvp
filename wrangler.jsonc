@@ -1,6 +1,6 @@
 // Cloudflare settings for the Church Scheduling System MVP.
 // The app files are in /public; the API code is in src/worker.js.
-// The D1 database is created automatically on the first deploy.
+// The D1 database church-scheduling-db already exists on Cloudflare.
 {
   "name": "church-scheduling-mvp",
   "main": "src/worker.js",
@@ -13,7 +13,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "church-scheduling-db"
+      "database_name": "church-scheduling-db",
+      "database_id": "d52fa92d-3ae6-40e3-b6e7-9d18cd2ca3fc"
     }
   ]
 }
