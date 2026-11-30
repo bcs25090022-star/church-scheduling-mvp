@@ -16,5 +16,16 @@
       "database_name": "church-scheduling-db",
       "database_id": "d52fa92d-3ae6-40e3-b6e7-9d18cd2ca3fc"
     }
-  ]
+  ],
+  // Pull request previews use a separate, empty test database,
+  // so trying a change never touches the real church data.
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "church-scheduling",
+        "database_id": "0aa45ab6-bcb7-4dc4-8cc8-dc99428293f9"
+      }
+    ]
+  }
 }
