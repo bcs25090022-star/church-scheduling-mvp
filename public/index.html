@@ -3318,7 +3318,7 @@
       }
 
       // ---- Coordinator accounts: log in, sign up, profile, coordinators (admin) ----
-      var ROLES = ['Church helper', 'Ministry coordinator', 'Pastor', 'Other'];
+      var CHURCH_ROLES = ['Church helper', 'Ministry coordinator', 'Pastor', 'Other'];
       var auth = {
         user: null,
         mode: 'login',        // login | signup | waiting | change | offline
@@ -3369,7 +3369,7 @@
 
       function roleOptions(selected) {
         var html = '<option value="">Choose one</option>';
-        ROLES.forEach(function (r) {
+        CHURCH_ROLES.forEach(function (r) {
           html += '<option value="' + escapeHtml(r) + '"' + (r === selected ? ' selected' : '') + '>' + escapeHtml(r) + '</option>';
         });
         return html;
@@ -3486,7 +3486,7 @@
           html =
             '<section class="panel" aria-labelledby="auth-title">' +
               '<h2 id="auth-title" class="panel-title">Log in</h2>' +
-              '<p class="panel-sub">For church coordinators who plan the roster. Volunteers do not need an account.</p>' +
+              '<p class="panel-sub">For church coordinators who plan the roster.</p>' +
               '<form id="login-form" class="auth-form" novalidate>' +
                 msgHtml(auth.message, auth.messageOk) +
                 '<div class="field"><label for="login-email">Email</label><input id="login-email" name="email" type="email" class="input" autocomplete="email" required></div>' +
