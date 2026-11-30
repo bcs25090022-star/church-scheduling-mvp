@@ -3318,7 +3318,6 @@
       }
 
       // ---- Coordinator accounts: log in, sign up, profile, coordinators (admin) ----
-      var CHURCH_ROLES = ['Church helper', 'Ministry coordinator', 'Pastor', 'Other'];
       var auth = {
         user: null,
         mode: 'login',        // login | signup | waiting | change | offline
@@ -3365,14 +3364,6 @@
       function servicesText(list) {
         if (!list || !list.length) return 'Not set';
         return list.map(function (i) { return SERVICES[i]; }).join(' and ');
-      }
-
-      function roleOptions(selected) {
-        var html = '<option value="">Choose one</option>';
-        CHURCH_ROLES.forEach(function (r) {
-          html += '<option value="' + escapeHtml(r) + '"' + (r === selected ? ' selected' : '') + '>' + escapeHtml(r) + '</option>';
-        });
-        return html;
       }
 
       function serviceChecks(prefix, list) {
@@ -3506,7 +3497,7 @@
                 '<div class="field"><label for="su-name">Full name</label><input id="su-name" name="fullName" class="input" autocomplete="name" maxlength="80" required></div>' +
                 '<div class="field"><label for="su-email">Email</label><input id="su-email" name="email" type="email" class="input" autocomplete="email" maxlength="120" required></div>' +
                 '<div class="field"><label for="su-phone">Phone (WhatsApp)</label><input id="su-phone" name="phone" type="tel" class="input" autocomplete="tel" maxlength="20" placeholder="e.g. 012-345 6789" required></div>' +
-                '<div class="field"><label for="su-role">Your role in church</label><select id="su-role" name="churchRole" class="input" required>' + roleOptions('') + '</select></div>' +
+                '<div class="field"><label for="su-role">Your role in church</label><input id="su-role" name="churchRole" class="input" maxlength="40" placeholder="e.g. Church helper, Worship coordinator" required></div>' +
                 '<div class="field"><span style="font-weight:700;">Services you usually help plan</span>' + serviceChecks('su', [0, 1]) + '</div>' +
                 '<div class="field"><label for="su-password">Password</label><input id="su-password" name="password" type="password" class="input" autocomplete="new-password" minlength="8" required><span class="form-note">At least 8 characters.</span></div>' +
                 '<div class="field"><label for="su-password2">Type the password again</label><input id="su-password2" name="password2" type="password" class="input" autocomplete="new-password" required></div>' +
@@ -3590,7 +3581,7 @@
           fullName: form.fullName.value.trim(),
           email: form.email.value.trim(),
           phone: form.phone.value.trim(),
-          churchRole: form.churchRole.value,
+          churchRole: form.churchRole.value.trim(),
           services: readServices(form, 'su'),
           password: form.password.value
         };
@@ -3598,7 +3589,7 @@
         if (!data.fullName) problem = 'Please type your full name.';
         else if (data.email.indexOf('@') < 1) problem = 'Please type a valid email address.';
         else if (!data.phone) problem = 'Please type your phone number.';
-        else if (!data.churchRole) problem = 'Please choose your role in church.';
+        else if (!data.churchRole) problem = 'Please type your role in church.';
         else if (data.password.length < 8) problem = 'Password must be at least 8 characters.';
         else if (data.password !== form.password2.value) problem = 'The two passwords are different. Please type them again.';
         var keep = function () {
@@ -3686,7 +3677,7 @@
                 '<div class="field"><label for="pf-name">Full name</label><input id="pf-name" name="fullName" class="input" maxlength="80" value="' + escapeHtml(u.fullName) + '" required></div>' +
                 '<div class="field"><label for="pf-email">Email (used to log in)</label><input id="pf-email" class="input" value="' + escapeHtml(u.email) + '" readonly></div>' +
                 '<div class="field"><label for="pf-phone">Phone (WhatsApp)</label><input id="pf-phone" name="phone" type="tel" class="input" maxlength="20" value="' + escapeHtml(u.phone) + '" required></div>' +
-                '<div class="field"><label for="pf-role">Your role in church</label><select id="pf-role" name="churchRole" class="input">' + roleOptions(u.churchRole) + '</select></div>' +
+                '<div class="field"><label for="pf-role">Your role in church</label><input id="pf-role" name="churchRole" class="input" maxlength="40" value="' + escapeHtml(u.churchRole) + '" placeholder="e.g. Church helper"></div>' +
               '</div>' +
               '<div class="field"><span style="font-weight:700;">Services you usually help plan</span>' + serviceChecks('pf', u.services) + '</div>' +
               '<div><button type="submit" class="btn btn-primary">Save profile</button></div>' +
@@ -3711,7 +3702,7 @@
         var data = {
           fullName: form.fullName.value.trim(),
           phone: form.phone.value.trim(),
-          churchRole: form.churchRole.value,
+          churchRole: form.churchRole.value.trim(),
           services: readServices(form, 'pf')
         };
         if (!data.fullName || !data.phone || !data.churchRole) {

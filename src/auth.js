@@ -37,7 +37,6 @@ const SCHEMA = [
   )`
 ];
 
-const ROLES = ['Church helper', 'Ministry coordinator', 'Pastor', 'Other'];
 const SESSION_DAYS = 14;
 const PBKDF2_ITERATIONS = 100000;
 const MAX_FAILS = 5;
@@ -201,13 +200,13 @@ async function signup(request, env) {
   const email = cleanText(body.email, 120).toLowerCase();
   const fullName = cleanText(body.fullName, 80);
   const phone = cleanText(body.phone, 20);
-  const churchRole = ROLES.includes(body.churchRole) ? body.churchRole : '';
+  const churchRole = cleanText(body.churchRole, 40);
   const password = typeof body.password === 'string' ? body.password : '';
 
   if (!fullName) return json({ error: 'invalid', message: 'Please type your full name.' }, 400);
   if (!email || email.indexOf('@') < 1) return json({ error: 'invalid', message: 'Please type a valid email address.' }, 400);
   if (!phone) return json({ error: 'invalid', message: 'Please type your phone number.' }, 400);
-  if (!churchRole) return json({ error: 'invalid', message: 'Please choose your role in church.' }, 400);
+  if (!churchRole) return json({ error: 'invalid', message: 'Please type your role in church.' }, 400);
   if (password.length < 8) return json({ error: 'invalid', message: 'Password must be at least 8 characters.' }, 400);
   if (password.length > 200) return json({ error: 'invalid', message: 'Password is too long.' }, 400);
 
@@ -294,7 +293,7 @@ async function updateProfile(request, env) {
   if (!body) return json({ error: 'bad_json' }, 400);
   const fullName = cleanText(body.fullName, 80);
   const phone = cleanText(body.phone, 20);
-  const churchRole = ROLES.includes(body.churchRole) ? body.churchRole : '';
+  const churchRole = cleanText(body.churchRole, 40);
   if (!fullName || !phone || !churchRole) return json({ error: 'invalid', message: 'Name, phone and church role are needed.' }, 400);
   await env.DB.prepare('UPDATE coordinators SET full_name = ?, phone = ?, church_role = ?, services = ? WHERE id = ?')
     .bind(fullName, phone, churchRole, JSON.stringify(cleanServices(body.services)), g.user.id).run();
