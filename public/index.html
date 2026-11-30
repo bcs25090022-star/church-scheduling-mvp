@@ -1551,6 +1551,138 @@
         transition: none;
       }
     }
+
+    /* ---- Coordinator accounts ---- */
+    body.auth-mode #app-view,
+    body.auth-mode .nav-tabs,
+    body.auth-mode .sync-bar,
+    body.auth-mode .site-footer { display: none !important; }
+    body:not(.auth-mode) #auth-view { display: none; }
+    .nav-tab[hidden] { display: none; }
+
+    .auth-wrap {
+      max-width: 480px;
+      margin: 8px auto 0;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .auth-form .btn-primary { width: 100%; }
+    .auth-switch {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.96rem;
+    }
+    .link-btn {
+      background: none;
+      border: 0;
+      padding: 0 4px;
+      min-height: 44px;
+      color: var(--royal);
+      font: inherit;
+      font-weight: 700;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    html[data-theme="dark"] .link-btn { color: #9DB8F2; }
+    .form-msg {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 2px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      font-weight: 700;
+    }
+    .form-msg.ok {
+      border-color: var(--success-border);
+      background: var(--success-bg);
+      color: var(--success-text);
+    }
+    .form-note {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+    .check-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 18px;
+    }
+    .check-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      font-weight: 400;
+    }
+    .check-row input { width: 20px; height: 20px; }
+    .input[readonly] { background: var(--surface-alt); color: var(--text-muted); }
+    .profile-facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 20px;
+      margin: 0 0 14px;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+    .coord-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .coord-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .coord-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .coord-name { font-weight: 700; font-size: 1.05rem; color: var(--text); }
+    .coord-meta { font-size: 0.92rem; color: var(--text-muted); }
+    .coord-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .status-tag {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 2px solid var(--border-strong);
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .status-pending { border-color: var(--warn-border); background: var(--warn-bg); color: var(--warn-text); }
+    .status-active { border-color: var(--success-border); background: var(--success-bg); color: var(--success-text); }
+    .status-admin { border-color: var(--royal); color: var(--royal); }
+    html[data-theme="dark"] .status-admin { color: #9DB8F2; border-color: #9DB8F2; }
+    .temp-pw {
+      display: inline-block;
+      margin: 6px 0;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 2px solid var(--success-border);
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 1.25rem;
+      letter-spacing: 1px;
+      color: var(--text);
+      user-select: all;
+    }
+    .activity-list { list-style: none; margin: 0; padding: 0; font-size: 0.94rem; }
+    .activity-list li { padding: 8px 0; border-bottom: 1px solid var(--border); color: var(--text); }
+    .activity-list li:last-child { border-bottom: 0; }
+    .activity-when { color: var(--text-muted); font-size: 0.86rem; display: block; }
   </style>
 </head>
 <body>
@@ -1582,19 +1714,22 @@
         <a href="#roster" class="nav-tab" data-route="roster">Roster</a>
         <a href="#members" class="nav-tab" data-route="members">Members</a>
         <a href="#availability" class="nav-tab" data-route="availability">Absence Dates</a>
+        <a href="#profile" class="nav-tab" data-route="profile">My profile</a>
+        <a href="#coordinators" class="nav-tab" data-route="coordinators" id="nav-coordinators" hidden>Coordinators</a>
       </nav>
     </div>
   </header>
 
   <main class="main-wrap">
 
+    <div id="auth-view"></div>
     <div id="app-view"></div>
   </main>
 
   <div id="sync-bar" class="sync-bar" role="status" aria-live="polite"></div>
   <footer class="site-footer">
     <div class="footer-card">
-      <p>Church data is saved online and shared with everyone who can sign in.</p>
+      <p>Church data is saved online and shared with every approved coordinator.</p>
       <button type="button" id="reset-sample-btn" class="btn btn-secondary btn-sm">Delete all church data</button>
     </div>
   </footer>
@@ -1709,8 +1844,8 @@
       var sync = {
         loaded: false,
         version: 0,
-        user: null,
-        protected: false,
+        updatedBy: null,
+        updatedAt: null,
         status: 'loading',   // loading | saved | saving | error | conflict
         message: '',
         timer: null,
@@ -1741,14 +1876,17 @@
         renderSyncBar();
         return fetch('/api/state', { headers: { 'accept': 'application/json' }, cache: 'no-store' })
           .then(function (res) {
+            if (res.status === 401) { authLost(); return null; }
+            if (res.status === 403) { checkAuth(); return null; }
             if (!res.ok) throw new Error('HTTP ' + res.status);
             return res.json();
           })
           .then(function (body) {
+            if (!body) return;
             state = body.data ? normalizeState(body.data) : createEmptyState();
             sync.version = body.version || 0;
-            sync.user = body.user || null;
-            sync.protected = !!body.protected;
+            sync.updatedBy = body.updatedBy || null;
+            sync.updatedAt = body.updatedAt || null;
             sync.loaded = true;
             sync.status = 'saved';
             sync.message = '';
@@ -1787,11 +1925,20 @@
           .then(function (r) {
             if (r.res.ok) {
               sync.version = r.body.version;
+              sync.updatedBy = r.body.updatedBy || null;
+              sync.updatedAt = r.body.updatedAt || null;
               sync.status = 'saved';
               sync.message = '';
+            } else if (r.res.status === 401) {
+              sync.pending = false;
+              authLost();
+            } else if (r.res.status === 403) {
+              sync.pending = false;
+              checkAuth();
             } else if (r.res.status === 409) {
               state = r.body.data ? normalizeState(r.body.data) : createEmptyState();
               sync.version = r.body.version || 0;
+              sync.updatedBy = r.body.updatedBy || null;
               sync.status = 'conflict';
               sync.message = (r.body.updatedBy ? r.body.updatedBy : 'Someone else') + ' changed the data at the same time. You are now seeing the latest version; please redo your last change.';
               sync.pending = false;
@@ -1821,16 +1968,18 @@
           error: 'Not saved',
           conflict: 'Updated by someone else'
         }[sync.status] || '';
-        var who = sync.user
-          ? 'Signed in as <strong>' + escapeHtml(sync.user) + '</strong> · <a href="/cdn-cgi/access/logout">Log out</a>'
+        if (sync.status === 'saved' && sync.updatedBy && sync.updatedAt) {
+          label += '. Last saved by ' + escapeHtml(sync.updatedBy) + ', ' + escapeHtml(fmtWhen(sync.updatedAt));
+        }
+        var who = auth.user
+          ? 'Signed in as <strong>' + escapeHtml(auth.user.fullName) + '</strong> <button type="button" class="btn btn-secondary btn-sm" id="logout-btn">Log out</button>'
           : '';
         bar.className = 'sync-bar sync-' + sync.status;
         bar.innerHTML =
           '<div class="sync-row"><span class="sync-dot" aria-hidden="true"></span><span>' + label + '</span>' +
           (sync.status === 'error' && sync.loaded ? ' <button type="button" class="btn btn-secondary btn-sm" id="sync-retry-btn">Try again</button>' : '') +
           '<span class="sync-who">' + who + '</span></div>' +
-          (sync.message ? '<div class="sync-msg">' + escapeHtml(sync.message) + '</div>' : '') +
-          (sync.loaded && !sync.protected ? '<div class="sync-msg sync-warn">Login is not set up yet: anyone with this link can see and change this data.</div>' : '');
+          (sync.message ? '<div class="sync-msg">' + escapeHtml(sync.message) + '</div>' : '');
       }
 
       function clampCap(val) {
@@ -2441,7 +2590,10 @@
 
       function getRouteFromHash() {
         var hash = window.location.hash.replace('#', '');
-        if (hash === 'members' || hash === 'availability' || hash === 'roster') {
+        if (hash === 'members' || hash === 'availability' || hash === 'roster' || hash === 'profile') {
+          return hash;
+        }
+        if (hash === 'coordinators' && auth.user && auth.user.isAdmin) {
           return hash;
         }
         return 'roster';
@@ -2469,6 +2621,10 @@
           container.innerHTML = renderMembersScreen();
         } else if (ui.route === 'availability') {
           container.innerHTML = renderAvailabilityScreen();
+        } else if (ui.route === 'profile') {
+          container.innerHTML = renderProfileScreen();
+        } else if (ui.route === 'coordinators') {
+          container.innerHTML = renderCoordinatorsScreen();
         } else {
           container.innerHTML = renderRosterScreen();
         }
@@ -3161,9 +3317,632 @@
           '</div>';
       }
 
+      // ---- Coordinator accounts: log in, sign up, profile, coordinators (admin) ----
+      var ROLES = ['Church helper', 'Ministry coordinator', 'Pastor', 'Other'];
+      var auth = {
+        user: null,
+        mode: 'login',        // login | signup | waiting | change | offline
+        message: '',
+        messageOk: false,
+        busy: false,
+        profileMsg: null,     // { text, ok }
+        passwordMsg: null,
+        coordinators: null,
+        activity: null,
+        loadingAdmin: false,
+        adminMsg: null,
+        tempPw: null,         // { name, pw }
+        confirmKey: null
+      };
+
+      function api(method, path, body) {
+        var opts = { method: method, cache: 'no-store', credentials: 'same-origin', headers: { 'accept': 'application/json' } };
+        if (body !== undefined) {
+          opts.headers['content-type'] = 'application/json';
+          opts.body = JSON.stringify(body);
+        }
+        return fetch(path, opts).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (b) {
+            return { status: res.status, ok: res.ok, body: b || {} };
+          });
+        });
+      }
+
+      function fmtWhen(iso) {
+        if (!iso) return '';
+        var d = new Date(iso);
+        if (isNaN(d.getTime())) return '';
+        return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+      }
+
+      function fmtDay(iso) {
+        if (!iso) return '';
+        var d = new Date(iso);
+        if (isNaN(d.getTime())) return '';
+        return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+
+      function servicesText(list) {
+        if (!list || !list.length) return 'Not set';
+        return list.map(function (i) { return SERVICES[i]; }).join(' and ');
+      }
+
+      function roleOptions(selected) {
+        var html = '<option value="">Choose one</option>';
+        ROLES.forEach(function (r) {
+          html += '<option value="' + escapeHtml(r) + '"' + (r === selected ? ' selected' : '') + '>' + escapeHtml(r) + '</option>';
+        });
+        return html;
+      }
+
+      function serviceChecks(prefix, list) {
+        list = list || [];
+        return '<div class="check-row">' +
+          '<label><input type="checkbox" name="' + prefix + '-svc" value="0"' + (list.indexOf(0) > -1 ? ' checked' : '') + '> 7:30 am service</label>' +
+          '<label><input type="checkbox" name="' + prefix + '-svc" value="1"' + (list.indexOf(1) > -1 ? ' checked' : '') + '> 5:00 pm service</label>' +
+          '</div>';
+      }
+
+      function readServices(form, prefix) {
+        var out = [];
+        form.querySelectorAll('input[name="' + prefix + '-svc"]:checked').forEach(function (el) { out.push(parseInt(el.value, 10)); });
+        return out;
+      }
+
+      function msgHtml(text, ok) {
+        if (!text) return '';
+        return '<div class="form-msg' + (ok ? ' ok' : '') + '" role="' + (ok ? 'status' : 'alert') + '">' + escapeHtml(text) + '</div>';
+      }
+
+      // --- moving between the sign-in screens and the app ---
+      function checkAuth() {
+        return api('GET', '/api/auth/me').then(function (r) {
+          if (r.status === 401) {
+            auth.user = null;
+            showAuth(auth.mode === 'signup' ? 'signup' : 'login');
+            return;
+          }
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          auth.user = r.body.user;
+          routeForUser();
+        }).catch(function () {
+          showAuth('offline');
+        });
+      }
+
+      function routeForUser() {
+        var u = auth.user;
+        if (!u) { showAuth('login'); return; }
+        if (u.status === 'pending') { showAuth('waiting'); return; }
+        if (u.status === 'disabled') { auth.user = null; showAuth('login', 'Your account is turned off. Ask an admin to turn it back on.'); return; }
+        if (u.mustChangePassword) { showAuth('change'); return; }
+        enterApp();
+      }
+
+      function authLost() {
+        auth.user = null;
+        resetAppData();
+        showAuth('login', 'You have been logged out. Please log in again.');
+      }
+
+      function resetAppData() {
+        sync.loaded = false;
+        sync.version = 0;
+        sync.updatedBy = null;
+        sync.updatedAt = null;
+        sync.message = '';
+        clearTimeout(sync.timer);
+        state = createEmptyState();
+        auth.coordinators = null;
+        auth.activity = null;
+        auth.tempPw = null;
+        auth.profileMsg = null;
+        auth.passwordMsg = null;
+        auth.adminMsg = null;
+        var view = document.getElementById('app-view');
+        if (view) view.innerHTML = '<div class="empty-note">Loading church data…</div>';
+      }
+
+      function updateNavForUser() {
+        var isAdmin = !!(auth.user && auth.user.isAdmin);
+        var navCoord = document.getElementById('nav-coordinators');
+        if (navCoord) navCoord.hidden = !isAdmin;
+        var resetBtn = document.getElementById('reset-sample-btn');
+        if (resetBtn) resetBtn.style.display = isAdmin ? '' : 'none';
+      }
+
+      function enterApp() {
+        auth.busy = false;
+        var authBox = document.getElementById('auth-view');
+        if (authBox) authBox.innerHTML = '';
+        document.body.classList.remove('auth-mode');
+        updateNavForUser();
+        if (!sync.loaded) {
+          renderSyncBar();
+          loadFromServer();
+        } else {
+          render();
+        }
+      }
+
+      function showAuth(mode, message, ok) {
+        auth.mode = mode;
+        auth.message = message || '';
+        auth.messageOk = !!ok;
+        auth.busy = false;
+        if (ui.editingSlotKey) closeSlotModal();
+        document.body.classList.add('auth-mode');
+        renderAuth();
+      }
+
+      function renderAuth() {
+        var box = document.getElementById('auth-view');
+        if (!box) return;
+        var m = auth.mode;
+        var html = '';
+        var busy = auth.busy ? ' disabled' : '';
+
+        if (m === 'login') {
+          html =
+            '<section class="panel" aria-labelledby="auth-title">' +
+              '<h2 id="auth-title" class="panel-title">Log in</h2>' +
+              '<p class="panel-sub">For church coordinators who plan the roster. Volunteers do not need an account.</p>' +
+              '<form id="login-form" class="auth-form" novalidate>' +
+                msgHtml(auth.message, auth.messageOk) +
+                '<div class="field"><label for="login-email">Email</label><input id="login-email" name="email" type="email" class="input" autocomplete="email" required></div>' +
+                '<div class="field"><label for="login-password">Password</label><input id="login-password" name="password" type="password" class="input" autocomplete="current-password" required></div>' +
+                '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Logging in…' : 'Log in') + '</button>' +
+                '<p class="form-note">Forgot your password? Ask Miss Tian or another admin to reset it.</p>' +
+              '</form>' +
+            '</section>' +
+            '<p class="auth-switch">New coordinator?<button type="button" class="link-btn" data-auth-mode="signup">Create an account</button></p>';
+        } else if (m === 'signup') {
+          html =
+            '<section class="panel" aria-labelledby="auth-title">' +
+              '<h2 id="auth-title" class="panel-title">Create a coordinator account</h2>' +
+              '<p class="panel-sub">An admin approves new accounts before they can see the roster.</p>' +
+              '<form id="signup-form" class="auth-form" novalidate>' +
+                msgHtml(auth.message, auth.messageOk) +
+                '<div class="field"><label for="su-name">Full name</label><input id="su-name" name="fullName" class="input" autocomplete="name" maxlength="80" required></div>' +
+                '<div class="field"><label for="su-email">Email</label><input id="su-email" name="email" type="email" class="input" autocomplete="email" maxlength="120" required></div>' +
+                '<div class="field"><label for="su-phone">Phone (WhatsApp)</label><input id="su-phone" name="phone" type="tel" class="input" autocomplete="tel" maxlength="20" placeholder="e.g. 012-345 6789" required></div>' +
+                '<div class="field"><label for="su-role">Your role in church</label><select id="su-role" name="churchRole" class="input" required>' + roleOptions('') + '</select></div>' +
+                '<div class="field"><span style="font-weight:700;">Services you usually help plan</span>' + serviceChecks('su', [0, 1]) + '</div>' +
+                '<div class="field"><label for="su-password">Password</label><input id="su-password" name="password" type="password" class="input" autocomplete="new-password" minlength="8" required><span class="form-note">At least 8 characters.</span></div>' +
+                '<div class="field"><label for="su-password2">Type the password again</label><input id="su-password2" name="password2" type="password" class="input" autocomplete="new-password" required></div>' +
+                '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Creating account…' : 'Create account') + '</button>' +
+                '<p class="form-note">We keep your name, email and phone only to run the church roster.</p>' +
+              '</form>' +
+            '</section>' +
+            '<p class="auth-switch">Already have an account?<button type="button" class="link-btn" data-auth-mode="login">Log in</button></p>';
+        } else if (m === 'waiting') {
+          html =
+            '<section class="panel" aria-labelledby="auth-title">' +
+              '<h2 id="auth-title" class="panel-title">Waiting for approval</h2>' +
+              msgHtml(auth.message, auth.messageOk) +
+              '<p>Thanks, <strong>' + escapeHtml(auth.user ? auth.user.fullName : '') + '</strong>. Your account is made.</p>' +
+              '<p>Before you can see the roster, an admin (such as Miss Tian) needs to approve you. Ask them to open <strong>Coordinators</strong> and tap <strong>Approve</strong>.</p>' +
+              '<div class="coord-actions" style="margin-top:14px;">' +
+                '<button type="button" class="btn btn-primary" id="auth-recheck-btn"' + busy + '>I have been approved</button>' +
+                '<button type="button" class="btn btn-secondary" id="logout-btn">Log out</button>' +
+              '</div>' +
+            '</section>';
+        } else if (m === 'change') {
+          html =
+            '<section class="panel" aria-labelledby="auth-title">' +
+              '<h2 id="auth-title" class="panel-title">Choose a new password</h2>' +
+              '<p class="panel-sub">An admin reset your password. Type the temporary password they sent you, then choose your own.</p>' +
+              '<form id="change-form" class="auth-form" novalidate>' +
+                msgHtml(auth.message, auth.messageOk) +
+                '<div class="field"><label for="ch-current">Temporary password</label><input id="ch-current" name="currentPassword" type="password" class="input" autocomplete="current-password" required></div>' +
+                '<div class="field"><label for="ch-new">New password</label><input id="ch-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8" required><span class="form-note">At least 8 characters.</span></div>' +
+                '<div class="field"><label for="ch-new2">Type the new password again</label><input id="ch-new2" name="newPassword2" type="password" class="input" autocomplete="new-password" required></div>' +
+                '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Saving…' : 'Save new password') + '</button>' +
+              '</form>' +
+            '</section>' +
+            '<p class="auth-switch"><button type="button" class="link-btn" id="logout-btn">Log out</button></p>';
+        } else {
+          html =
+            '<section class="panel" aria-labelledby="auth-title">' +
+              '<h2 id="auth-title" class="panel-title">Cannot reach the app</h2>' +
+              '<p>Check your internet connection, then try again.</p>' +
+              '<div class="coord-actions" style="margin-top:14px;"><button type="button" class="btn btn-primary" id="auth-recheck-btn">Try again</button></div>' +
+            '</section>';
+        }
+        box.innerHTML = '<div class="auth-wrap">' + html + '</div>';
+      }
+
+      function setAuthBusy(on) {
+        auth.busy = on;
+        var form = document.querySelector('#auth-view form');
+        var btn = form ? form.querySelector('button[type="submit"]') : null;
+        if (btn) btn.disabled = on;
+      }
+
+      function submitLogin(form) {
+        var email = form.email.value.trim();
+        var password = form.password.value;
+        if (!email || !password) { auth.message = 'Please type your email and password.'; auth.messageOk = false; renderAuth(); return; }
+        setAuthBusy(true);
+        api('POST', '/api/auth/login', { email: email, password: password }).then(function (r) {
+          auth.busy = false;
+          if (r.ok) {
+            auth.user = r.body.user;
+            resetAppData();
+            routeForUser();
+            return;
+          }
+          auth.message = r.body.message || 'Could not log in. Please try again.';
+          auth.messageOk = false;
+          renderAuth();
+          var el = document.getElementById('login-email');
+          if (el) el.value = email;
+        }).catch(function () {
+          auth.busy = false;
+          auth.message = 'Could not reach the app. Check your internet connection.';
+          auth.messageOk = false;
+          renderAuth();
+        });
+      }
+
+      function submitSignup(form) {
+        var data = {
+          fullName: form.fullName.value.trim(),
+          email: form.email.value.trim(),
+          phone: form.phone.value.trim(),
+          churchRole: form.churchRole.value,
+          services: readServices(form, 'su'),
+          password: form.password.value
+        };
+        var problem = '';
+        if (!data.fullName) problem = 'Please type your full name.';
+        else if (data.email.indexOf('@') < 1) problem = 'Please type a valid email address.';
+        else if (!data.phone) problem = 'Please type your phone number.';
+        else if (!data.churchRole) problem = 'Please choose your role in church.';
+        else if (data.password.length < 8) problem = 'Password must be at least 8 characters.';
+        else if (data.password !== form.password2.value) problem = 'The two passwords are different. Please type them again.';
+        var keep = function () {
+          var f = document.getElementById('signup-form');
+          if (!f) return;
+          f.fullName.value = data.fullName;
+          f.email.value = data.email;
+          f.phone.value = data.phone;
+          f.churchRole.value = data.churchRole;
+          f.querySelectorAll('input[name="su-svc"]').forEach(function (el) { el.checked = data.services.indexOf(parseInt(el.value, 10)) > -1; });
+        };
+        if (problem) { auth.message = problem; auth.messageOk = false; renderAuth(); keep(); return; }
+        setAuthBusy(true);
+        api('POST', '/api/auth/signup', data).then(function (r) {
+          auth.busy = false;
+          if (r.ok) {
+            auth.user = r.body.user;
+            resetAppData();
+            routeForUser();
+            return;
+          }
+          auth.message = r.body.message || 'Could not create the account. Please try again.';
+          auth.messageOk = false;
+          renderAuth();
+          keep();
+        }).catch(function () {
+          auth.busy = false;
+          auth.message = 'Could not reach the app. Check your internet connection.';
+          auth.messageOk = false;
+          renderAuth();
+          keep();
+        });
+      }
+
+      function submitForcedChange(form) {
+        var cur = form.currentPassword.value;
+        var next = form.newPassword.value;
+        var problem = '';
+        if (!cur) problem = 'Please type the temporary password.';
+        else if (next.length < 8) problem = 'New password must be at least 8 characters.';
+        else if (next !== form.newPassword2.value) problem = 'The two new passwords are different.';
+        if (problem) { auth.message = problem; auth.messageOk = false; renderAuth(); return; }
+        setAuthBusy(true);
+        api('PUT', '/api/profile/password', { currentPassword: cur, newPassword: next }).then(function (r) {
+          auth.busy = false;
+          if (r.ok) {
+            auth.user.mustChangePassword = false;
+            routeForUser();
+            return;
+          }
+          if (r.status === 401) { authLost(); return; }
+          auth.message = r.body.message || 'Could not save the new password.';
+          auth.messageOk = false;
+          renderAuth();
+        }).catch(function () {
+          auth.busy = false;
+          auth.message = 'Could not reach the app. Check your internet connection.';
+          renderAuth();
+        });
+      }
+
+      function logOut() {
+        api('POST', '/api/auth/logout').catch(function () {}).then(function () {
+          auth.user = null;
+          resetAppData();
+          showAuth('login', 'You are logged out.', true);
+        });
+      }
+
+      // --- My profile ---
+      function renderProfileScreen() {
+        var u = auth.user;
+        if (!u) return '';
+        return '' +
+          '<section class="panel" aria-labelledby="profile-heading">' +
+            '<h2 id="profile-heading" class="panel-title">My profile</h2>' +
+            '<div class="profile-facts">' +
+              '<span>Account: <strong>' + (u.isAdmin ? 'Admin' : 'Coordinator') + '</strong></span>' +
+              '<span>Joined ' + escapeHtml(fmtDay(u.createdAt)) + '</span>' +
+              (u.lastLoginAt ? '<span>Last login ' + escapeHtml(fmtWhen(u.lastLoginAt)) + '</span>' : '') +
+            '</div>' +
+            '<form id="profile-form" class="auth-form" novalidate>' +
+              msgHtml(auth.profileMsg && auth.profileMsg.text, auth.profileMsg && auth.profileMsg.ok) +
+              '<div class="form-row">' +
+                '<div class="field"><label for="pf-name">Full name</label><input id="pf-name" name="fullName" class="input" maxlength="80" value="' + escapeHtml(u.fullName) + '" required></div>' +
+                '<div class="field"><label for="pf-email">Email (used to log in)</label><input id="pf-email" class="input" value="' + escapeHtml(u.email) + '" readonly></div>' +
+                '<div class="field"><label for="pf-phone">Phone (WhatsApp)</label><input id="pf-phone" name="phone" type="tel" class="input" maxlength="20" value="' + escapeHtml(u.phone) + '" required></div>' +
+                '<div class="field"><label for="pf-role">Your role in church</label><select id="pf-role" name="churchRole" class="input">' + roleOptions(u.churchRole) + '</select></div>' +
+              '</div>' +
+              '<div class="field"><span style="font-weight:700;">Services you usually help plan</span>' + serviceChecks('pf', u.services) + '</div>' +
+              '<div><button type="submit" class="btn btn-primary">Save profile</button></div>' +
+            '</form>' +
+          '</section>' +
+          '<section class="panel" aria-labelledby="password-heading">' +
+            '<h2 id="password-heading" class="panel-title">Change password</h2>' +
+            '<form id="password-form" class="auth-form" novalidate>' +
+              msgHtml(auth.passwordMsg && auth.passwordMsg.text, auth.passwordMsg && auth.passwordMsg.ok) +
+              '<div class="form-row">' +
+                '<div class="field"><label for="pw-current">Current password</label><input id="pw-current" name="currentPassword" type="password" class="input" autocomplete="current-password"></div>' +
+                '<div class="field"></div>' +
+                '<div class="field"><label for="pw-new">New password</label><input id="pw-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8"></div>' +
+                '<div class="field"><label for="pw-new2">Type the new password again</label><input id="pw-new2" name="newPassword2" type="password" class="input" autocomplete="new-password"></div>' +
+              '</div>' +
+              '<div><button type="submit" class="btn btn-secondary">Change password</button></div>' +
+            '</form>' +
+          '</section>';
+      }
+
+      function submitProfile(form) {
+        var data = {
+          fullName: form.fullName.value.trim(),
+          phone: form.phone.value.trim(),
+          churchRole: form.churchRole.value,
+          services: readServices(form, 'pf')
+        };
+        if (!data.fullName || !data.phone || !data.churchRole) {
+          auth.profileMsg = { text: 'Name, phone and church role are needed.', ok: false };
+          render();
+          return;
+        }
+        api('PUT', '/api/profile', data).then(function (r) {
+          if (r.status === 401) { authLost(); return; }
+          if (r.ok) {
+            auth.user = r.body.user;
+            auth.profileMsg = { text: 'Profile saved.', ok: true };
+          } else {
+            auth.profileMsg = { text: r.body.message || 'Could not save your profile.', ok: false };
+          }
+          render();
+        }).catch(function () {
+          auth.profileMsg = { text: 'Could not reach the app. Check your internet connection.', ok: false };
+          render();
+        });
+      }
+
+      function submitPassword(form) {
+        var cur = form.currentPassword.value;
+        var next = form.newPassword.value;
+        var problem = '';
+        if (!cur) problem = 'Please type your current password.';
+        else if (next.length < 8) problem = 'New password must be at least 8 characters.';
+        else if (next !== form.newPassword2.value) problem = 'The two new passwords are different.';
+        if (problem) { auth.passwordMsg = { text: problem, ok: false }; render(); return; }
+        api('PUT', '/api/profile/password', { currentPassword: cur, newPassword: next }).then(function (r) {
+          if (r.status === 401) { authLost(); return; }
+          auth.passwordMsg = r.ok
+            ? { text: 'Password changed.', ok: true }
+            : { text: r.body.message || 'Could not change your password.', ok: false };
+          render();
+        }).catch(function () {
+          auth.passwordMsg = { text: 'Could not reach the app. Check your internet connection.', ok: false };
+          render();
+        });
+      }
+
+      // --- Coordinators (admins only) ---
+      var ACTION_WORDS = {
+        signup: 'created an account',
+        login: 'logged in',
+        roster_save: 'changed the roster',
+        approve: 'approved',
+        disable: 'turned off',
+        enable: 'turned on',
+        make_admin: 'made admin:',
+        remove_admin: 'removed admin from',
+        reset_pw: 'reset the password of',
+        password_change: 'changed their password',
+        profile_edit: 'updated their profile'
+      };
+
+      function loadAdminData() {
+        if (auth.loadingAdmin) return;
+        auth.loadingAdmin = true;
+        Promise.all([api('GET', '/api/coordinators'), api('GET', '/api/activity')]).then(function (rs) {
+          auth.loadingAdmin = false;
+          if (rs[0].status === 401) { authLost(); return; }
+          if (!rs[0].ok) { auth.adminMsg = { text: 'Only admins can see this page.', ok: false }; auth.coordinators = []; auth.activity = []; render(); return; }
+          auth.coordinators = rs[0].body.coordinators || [];
+          auth.activity = rs[1].ok ? (rs[1].body.activity || []) : [];
+          if (ui.route === 'coordinators') render();
+        }).catch(function () {
+          auth.loadingAdmin = false;
+          auth.adminMsg = { text: 'Could not load the coordinator list. Check your internet connection.', ok: false };
+          auth.coordinators = [];
+          auth.activity = [];
+          render();
+        });
+      }
+
+      function coordCard(c) {
+        var me = auth.user && c.id === auth.user.id;
+        var tags = '<span class="status-tag status-' + c.status + '">' +
+          (c.status === 'pending' ? 'Waiting for approval' : c.status === 'active' ? 'Active' : 'Turned off') + '</span>' +
+          (c.isAdmin ? ' <span class="status-tag status-admin">Admin</span>' : '');
+        var buttons = '';
+        var key = function (a) { return c.id + ':' + a; };
+        var confirmLabel = function (a, normal, sure) { return auth.confirmKey === key(a) ? sure : normal; };
+        if (!me) {
+          if (c.status === 'pending') {
+            buttons += '<button type="button" class="btn btn-primary btn-sm" data-coord-action="approve" data-coord-id="' + c.id + '">Approve</button>';
+            buttons += '<button type="button" class="btn btn-secondary btn-sm" data-coord-action="disable" data-coord-id="' + c.id + '">' + confirmLabel('disable', 'Reject', 'Tap again to reject') + '</button>';
+          } else if (c.status === 'active') {
+            buttons += '<button type="button" class="btn btn-secondary btn-sm" data-coord-action="reset-password" data-coord-id="' + c.id + '">' + confirmLabel('reset-password', 'Reset password', 'Tap again to reset') + '</button>';
+            buttons += '<button type="button" class="btn btn-secondary btn-sm" data-coord-action="admin" data-make-admin="' + (c.isAdmin ? '0' : '1') + '" data-coord-id="' + c.id + '">' + (c.isAdmin ? 'Remove admin' : 'Make admin') + '</button>';
+            buttons += '<button type="button" class="btn btn-warn btn-sm" data-coord-action="disable" data-coord-id="' + c.id + '">' + confirmLabel('disable', 'Turn off account', 'Tap again to turn off') + '</button>';
+          } else {
+            buttons += '<button type="button" class="btn btn-secondary btn-sm" data-coord-action="enable" data-coord-id="' + c.id + '">Turn on account</button>';
+          }
+        }
+        return '<div class="coord-card">' +
+          '<div class="coord-head"><span class="coord-name">' + escapeHtml(c.fullName) + (me ? ' (you)' : '') + '</span>' + tags + '</div>' +
+          '<div class="coord-meta">' + escapeHtml(c.churchRole) + ' · ' + escapeHtml(servicesText(c.services)) + '</div>' +
+          '<div class="coord-meta">' + escapeHtml(c.email) + ' · ' + escapeHtml(c.phone) + '</div>' +
+          '<div class="coord-meta">' + (c.lastLoginAt ? 'Last login ' + escapeHtml(fmtWhen(c.lastLoginAt)) : 'Joined ' + escapeHtml(fmtDay(c.createdAt))) + '</div>' +
+          (buttons ? '<div class="coord-actions">' + buttons + '</div>' : '') +
+        '</div>';
+      }
+
+      function renderCoordinatorsScreen() {
+        if (!auth.coordinators) {
+          loadAdminData();
+          return '<div class="empty-note">Loading coordinators…</div>';
+        }
+        var pending = auth.coordinators.filter(function (c) { return c.status === 'pending'; });
+        var others = auth.coordinators.filter(function (c) { return c.status !== 'pending'; });
+        var html = '';
+        if (auth.tempPw) {
+          html += '<section class="panel" aria-labelledby="temp-heading">' +
+            '<h2 id="temp-heading" class="panel-title">Temporary password for ' + escapeHtml(auth.tempPw.name) + '</h2>' +
+            '<div class="temp-pw">' + escapeHtml(auth.tempPw.pw) + '</div>' +
+            '<p class="panel-sub" style="margin-top:8px;">Send it to them on WhatsApp. They will choose their own password when they log in. This is shown only once.</p>' +
+            '<button type="button" class="btn btn-secondary btn-sm" id="temp-done-btn">Done</button>' +
+          '</section>';
+        }
+        if (auth.adminMsg) html += msgHtml(auth.adminMsg.text, auth.adminMsg.ok);
+        html += '<section class="panel" aria-labelledby="pending-heading">' +
+          '<h2 id="pending-heading" class="panel-title">Waiting for approval (' + pending.length + ')</h2>' +
+          (pending.length
+            ? '<p class="panel-sub">Only approve people you know are helping plan the roster.</p><div class="coord-list">' + pending.map(coordCard).join('') + '</div>'
+            : '<p class="panel-sub" style="margin:0;">No one is waiting. New sign-ups will show here.</p>') +
+        '</section>';
+        html += '<section class="panel" aria-labelledby="coord-heading">' +
+          '<h2 id="coord-heading" class="panel-title">Coordinators (' + others.length + ')</h2>' +
+          '<p class="panel-sub">People who can log in and change the roster.</p>' +
+          '<div class="coord-list">' + others.map(coordCard).join('') + '</div>' +
+        '</section>';
+        var acts = (auth.activity || []).slice(0, 20);
+        html += '<section class="panel" aria-labelledby="activity-heading">' +
+          '<h2 id="activity-heading" class="panel-title">Recent activity</h2>' +
+          (acts.length
+            ? '<ul class="activity-list">' + acts.map(function (a) {
+                return '<li>' + escapeHtml(a.by || 'Someone') + ' ' + escapeHtml(ACTION_WORDS[a.action] || a.action) +
+                  (a.detail && ['approve', 'disable', 'enable', 'make_admin', 'remove_admin', 'reset_pw'].indexOf(a.action) > -1 ? ' ' + escapeHtml(a.detail) : '') +
+                  '<span class="activity-when">' + escapeHtml(fmtWhen(a.at)) + '</span></li>';
+              }).join('') + '</ul>'
+            : '<p class="panel-sub" style="margin:0;">Nothing yet.</p>') +
+        '</section>';
+        return html;
+      }
+
+      function runCoordAction(btn) {
+        var id = btn.getAttribute('data-coord-id');
+        var action = btn.getAttribute('data-coord-action');
+        var key = id + ':' + action;
+        if ((action === 'disable' || action === 'reset-password') && auth.confirmKey !== key) {
+          auth.confirmKey = key;
+          render();
+          return;
+        }
+        auth.confirmKey = null;
+        var body = action === 'admin' ? { isAdmin: btn.getAttribute('data-make-admin') === '1' } : {};
+        var target = (auth.coordinators || []).filter(function (c) { return String(c.id) === id; })[0];
+        btn.disabled = true;
+        api('POST', '/api/coordinators/' + id + '/' + action, body).then(function (r) {
+          if (r.status === 401) { authLost(); return; }
+          auth.adminMsg = r.ok ? null : { text: r.body.message || 'That did not work. Please try again.', ok: false };
+          if (r.ok && action === 'reset-password') {
+            auth.tempPw = { name: target ? target.fullName : 'this coordinator', pw: r.body.temporaryPassword };
+          }
+          if (r.ok && action === 'admin' && auth.user && String(auth.user.id) === id) {
+            auth.user.isAdmin = body.isAdmin;
+          }
+          auth.coordinators = null;
+          render();
+        }).catch(function () {
+          auth.adminMsg = { text: 'Could not reach the app. Check your internet connection.', ok: false };
+          render();
+        });
+      }
+
+      function handleAuthClick(target) {
+        var modeBtn = target.closest('[data-auth-mode]');
+        if (modeBtn) {
+          showAuth(modeBtn.getAttribute('data-auth-mode'));
+          var first = document.querySelector('#auth-view input');
+          if (first) first.focus();
+          return true;
+        }
+        if (target.closest('#logout-btn')) { logOut(); return true; }
+        if (target.closest('#auth-recheck-btn')) {
+          auth.busy = true;
+          renderAuth();
+          checkAuth().then(function () {
+            if (auth.mode === 'waiting') {
+              auth.message = 'Not approved yet. Please ask an admin.';
+              auth.messageOk = false;
+              renderAuth();
+            }
+          });
+          return true;
+        }
+        if (target.closest('#temp-done-btn')) { auth.tempPw = null; render(); return true; }
+        var coordBtn = target.closest('[data-coord-action]');
+        if (coordBtn) { runCoordAction(coordBtn); return true; }
+        if (auth.confirmKey) { auth.confirmKey = null; if (ui.route === 'coordinators') render(); }
+        return false;
+      }
+
+      document.addEventListener('submit', function (e) {
+        var form = e.target;
+        var handlers = {
+          'login-form': submitLogin,
+          'signup-form': submitSignup,
+          'change-form': submitForcedChange,
+          'profile-form': submitProfile,
+          'password-form': submitPassword
+        };
+        var fn = handlers[form.id];
+        if (!fn) return;
+        e.preventDefault();
+        if (auth.busy && form.closest('#auth-view')) return;
+        fn(form);
+      });
+
+      window.addEventListener('hashchange', function () {
+        auth.profileMsg = null;
+        auth.passwordMsg = null;
+        if (getRouteFromHash() === 'coordinators') auth.coordinators = null;
+      });
+
       var renderBase = render;
       render = function () {
         if (!sync.loaded) return;
+        if (document.body.classList.contains('auth-mode')) return;
         renderBase();
         renderSyncBar();
       };
@@ -3181,6 +3960,10 @@
         // Save again after a failed save
         if (target.closest('#sync-retry-btn')) {
           pushToServer();
+          return;
+        }
+
+        if (handleAuthClick(target)) {
           return;
         }
 
@@ -3718,8 +4501,10 @@
       initTheme();
       var bootView = document.getElementById('app-view');
       if (bootView) bootView.innerHTML = '<div class="empty-note">Loading church data…</div>';
-      renderSyncBar();
-      loadFromServer();
+      document.body.classList.add('auth-mode');
+      var bootAuth = document.getElementById('auth-view');
+      if (bootAuth) bootAuth.innerHTML = '<div class="auth-wrap"><div class="empty-note">Checking your account…</div></div>';
+      checkAuth();
     })();
   </script>
 </body>
