@@ -1,5 +1,6 @@
 import { onRequestGet, onRequestPut } from '../functions/api/state.js';
 import { handleAuthRoutes, json } from './auth.js';
+import { handlePrototypeRoutes } from './prototype.js';
 
 export default {
   async fetch(request, env) {
@@ -9,6 +10,8 @@ export default {
     if (path.startsWith('/api/')) {
       if (!env.DB) return json({ error: 'no_database' }, 500);
       try {
+        const proto = await handlePrototypeRoutes(request, env, path);
+        if (proto) return proto;
         if (path === '/api/state') {
           if (request.method === 'GET') return await onRequestGet({ request, env });
           if (request.method === 'PUT') return await onRequestPut({ request, env });
