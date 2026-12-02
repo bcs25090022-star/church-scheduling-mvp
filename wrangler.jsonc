@@ -1,6 +1,6 @@
 // Cloudflare settings for the Church Scheduling System MVP.
 // The app files are in /public; the API code is in src/worker.js.
-// The D1 database is created automatically on the first deploy.
+// The D1 database church-scheduling-db already exists on Cloudflare.
 {
   "name": "church-scheduling-mvp",
   "main": "src/worker.js",
@@ -13,7 +13,30 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "church-scheduling-db"
+      "database_name": "church-scheduling-db",
+      "database_id": "d52fa92d-3ae6-40e3-b6e7-9d18cd2ca3fc"
+    },
+    {
+      // Test database: shared coordinator list for the GitHub Pages prototype
+      "binding": "PROTO_DB",
+      "database_name": "church-scheduling",
+      "database_id": "0aa45ab6-bcb7-4dc4-8cc8-dc99428293f9"
     }
-  ]
+  ],
+  // Pull request previews use a separate, empty test database,
+  // so trying a change never touches the real church data.
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "church-scheduling",
+        "database_id": "0aa45ab6-bcb7-4dc4-8cc8-dc99428293f9"
+      },
+      {
+        "binding": "PROTO_DB",
+        "database_name": "church-scheduling",
+        "database_id": "0aa45ab6-bcb7-4dc4-8cc8-dc99428293f9"
+      }
+    ]
+  }
 }

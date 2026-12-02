@@ -1,0 +1,406 @@
+// Church Scheduling System - coordinator accounts
+// Sign up, log in, log out, profile, admin approval and an activity log.
+// Uses only Workers built-ins: Web Crypto (PBKDF2, SHA-256, random bytes) and D1.
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS coordinators (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL UNIQUE,
+    full_name TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    church_role TEXT NOT NULL,
+    services TEXT NOT NULL DEFAULT '[]',
+    pw_hash TEXT NOT NULL,
+    pw_salt TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    is_admin INTEGER NOT NULL DEFAULT 0,
+    must_change_pw INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    last_login_at TEXT
+  )`,
+  `CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    coordinator_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS activity_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    coordinator_id INTEGER,
+    action TEXT NOT NULL,
+    detail TEXT,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS login_attempts (
+    email TEXT NOT NULL,
+    attempted_at TEXT NOT NULL
+  )`
+];
+
+const SESSION_DAYS = 14;
+const PBKDF2_ITERATIONS = 100000;
+const MAX_FAILS = 5;
+const LOCK_MINUTES = 15;
+
+let schemaReady = false;
+
+export async function ensureSchema(db) {
+  if (schemaReady) return;
+  await db.batch(SCHEMA.map(function (sql) { return db.prepare(sql); }));
+  schemaReady = true;
+}
+
+export function json(body, status = 200, extraHeaders) {
+  const headers = new Headers({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  if (extraHeaders) for (const [k, v] of Object.entries(extraHeaders)) headers.append(k, v);
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+function nowIso() { return new Date().toISOString(); }
+
+// ---------- crypto helpers ----------
+function toB64(bytes) {
+  let s = '';
+  const arr = new Uint8Array(bytes);
+  for (let i = 0; i < arr.length; i++) s += String.fromCharCode(arr[i]);
+  return btoa(s);
+}
+function fromB64(str) {
+  const s = atob(str);
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+function randomBytes(n) { return crypto.getRandomValues(new Uint8Array(n)); }
+function toHex(bytes) { return [...new Uint8Array(bytes)].map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); }
+
+async function hashPassword(password, saltBytes) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: saltBytes, iterations: PBKDF2_ITERATIONS }, key, 256);
+  return toB64(bits);
+}
+
+function sameString(a, b) {
+  // constant-time compare for equal-length strings
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function sha256Hex(text) {
+  return toHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+}
+
+function tempPassword() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  const bytes = randomBytes(10);
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) out += chars.charAt(bytes[i] % chars.length);
+  return out;
+}
+
+// ---------- request helpers ----------
+function getCookie(request, name) {
+  const header = request.headers.get('cookie') || '';
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx > -1 && part.slice(0, idx).trim() === name) return part.slice(idx + 1).trim();
+  }
+  return null;
+}
+
+function sessionCookie(token, maxAge, request) {
+  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
+  return 'session=' + token + '; HttpOnly' + secure + '; SameSite=Lax; Path=/; Max-Age=' + maxAge;
+}
+
+// Reject cross-site form posts: a write must come from this app's own page.
+export function sameOrigin(request) {
+  const origin = request.headers.get('origin');
+  if (!origin) return true; // same-origin fetch from some browsers omits it on same-site requests
+  return origin === new URL(request.url).origin;
+}
+
+async function readJson(request) {
+  try { return await request.json(); } catch (err) { return null; }
+}
+
+function cleanText(value, max) {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+function cleanServices(value) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  if (value.includes(0)) out.push(0);
+  if (value.includes(1)) out.push(1);
+  return out;
+}
+
+function publicProfile(row) {
+  if (!row) return null;
+  let services = [];
+  try { services = JSON.parse(row.services || '[]'); } catch (err) { services = []; }
+  return {
+    id: row.id,
+    email: row.email,
+    fullName: row.full_name,
+    phone: row.phone,
+    churchRole: row.church_role,
+    services: services,
+    status: row.status,
+    isAdmin: !!row.is_admin,
+    mustChangePassword: !!row.must_change_pw,
+    createdAt: row.created_at,
+    lastLoginAt: row.last_login_at || null
+  };
+}
+
+async function log(db, coordinatorId, action, detail) {
+  await db.prepare('INSERT INTO activity_log (coordinator_id, action, detail, created_at) VALUES (?, ?, ?, ?)')
+    .bind(coordinatorId || null, action, detail || null, nowIso()).run();
+}
+
+async function startSession(db, coordinatorId, request) {
+  const token = toHex(randomBytes(32));
+  const now = new Date();
+  const expires = new Date(now.getTime() + SESSION_DAYS * 86400000);
+  await db.prepare('INSERT INTO sessions (token_hash, coordinator_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+    .bind(await sha256Hex(token), coordinatorId, now.toISOString(), expires.toISOString()).run();
+  return sessionCookie(token, SESSION_DAYS * 86400, request);
+}
+
+// Returns the signed-in coordinator row, or null.
+export async function currentCoordinator(request, env) {
+  const token = getCookie(request, 'session');
+  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
+  await ensureSchema(env.DB);
+  const row = await env.DB.prepare(
+    'SELECT c.* FROM sessions s JOIN coordinators c ON c.id = s.coordinator_id WHERE s.token_hash = ? AND s.expires_at > ?'
+  ).bind(await sha256Hex(token), nowIso()).first();
+  return row || null;
+}
+
+// Guard for routes that need an approved coordinator. Returns {user} or {response}.
+export async function requireActive(request, env, opts) {
+  const user = await currentCoordinator(request, env);
+  if (!user) return { response: json({ error: 'not_signed_in' }, 401) };
+  if (user.status === 'pending') return { response: json({ error: 'pending' }, 403) };
+  if (user.status !== 'active') return { response: json({ error: 'disabled' }, 403) };
+  if (user.must_change_pw && !(opts && opts.allowMustChange)) return { response: json({ error: 'must_change_password' }, 403) };
+  if (opts && opts.admin && !user.is_admin) return { response: json({ error: 'admins_only' }, 403) };
+  return { user };
+}
+
+// ---------- endpoints ----------
+async function signup(request, env) {
+  const body = await readJson(request);
+  if (!body) return json({ error: 'bad_json' }, 400);
+  const email = cleanText(body.email, 120).toLowerCase();
+  const fullName = cleanText(body.fullName, 80);
+  const phone = cleanText(body.phone, 20);
+  const churchRole = cleanText(body.churchRole, 40);
+  const password = typeof body.password === 'string' ? body.password : '';
+
+  if (!fullName) return json({ error: 'invalid', message: 'Please type your full name.' }, 400);
+  if (!email || email.indexOf('@') < 1) return json({ error: 'invalid', message: 'Please type a valid email address.' }, 400);
+  if (!phone) return json({ error: 'invalid', message: 'Please type your phone number.' }, 400);
+  if (!churchRole) return json({ error: 'invalid', message: 'Please type your role in church.' }, 400);
+  if (password.length < 8) return json({ error: 'invalid', message: 'Password must be at least 8 characters.' }, 400);
+  if (password.length > 200) return json({ error: 'invalid', message: 'Password is too long.' }, 400);
+
+  await ensureSchema(env.DB);
+  const exists = await env.DB.prepare('SELECT id FROM coordinators WHERE email = ?').bind(email).first();
+  if (exists) return json({ error: 'email_taken', message: 'An account with this email already exists. Log in instead.' }, 409);
+
+  const salt = randomBytes(16);
+  const hash = await hashPassword(password, salt);
+  const now = nowIso();
+  // The very first account becomes an active Admin. The check and insert happen in one statement.
+  const result = await env.DB.prepare(
+    `INSERT INTO coordinators (email, full_name, phone, church_role, services, pw_hash, pw_salt, status, is_admin, created_at, last_login_at)
+     SELECT ?, ?, ?, ?, ?, ?, ?,
+       CASE WHEN (SELECT COUNT(*) FROM coordinators) = 0 THEN 'active' ELSE 'pending' END,
+       CASE WHEN (SELECT COUNT(*) FROM coordinators) = 0 THEN 1 ELSE 0 END,
+       ?, ?`
+  ).bind(email, fullName, phone, churchRole, JSON.stringify(cleanServices(body.services)), hash, toB64(salt), now, now).run();
+
+  const id = result.meta.last_row_id;
+  const row = await env.DB.prepare('SELECT * FROM coordinators WHERE id = ?').bind(id).first();
+  await log(env.DB, id, 'signup', row.is_admin ? 'First account, made Admin' : 'Waiting for approval');
+  const cookie = await startSession(env.DB, id, request);
+  return json({ user: publicProfile(row) }, 201, { 'set-cookie': cookie });
+}
+
+async function login(request, env) {
+  const body = await readJson(request);
+  if (!body) return json({ error: 'bad_json' }, 400);
+  const email = cleanText(body.email, 120).toLowerCase();
+  const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
+  await ensureSchema(env.DB);
+
+  const since = new Date(Date.now() - LOCK_MINUTES * 60000).toISOString();
+  const fails = await env.DB.prepare('SELECT COUNT(*) AS n FROM login_attempts WHERE email = ? AND attempted_at > ?').bind(email, since).first();
+  if (fails && fails.n >= MAX_FAILS) {
+    return json({ error: 'locked', message: 'Too many tries. Wait 15 minutes, then try again.' }, 429);
+  }
+
+  const row = email ? await env.DB.prepare('SELECT * FROM coordinators WHERE email = ?').bind(email).first() : null;
+  let ok = false;
+  if (row) {
+    ok = sameString(await hashPassword(password, fromB64(row.pw_salt)), row.pw_hash);
+  } else {
+    await hashPassword(password, randomBytes(16)); // same work either way
+  }
+  if (!ok) {
+    await env.DB.prepare('INSERT INTO login_attempts (email, attempted_at) VALUES (?, ?)').bind(email, nowIso()).run();
+    return json({ error: 'wrong', message: 'Email or password is wrong.' }, 401);
+  }
+  if (row.status === 'disabled') {
+    return json({ error: 'disabled', message: 'Your account is turned off. Ask an admin to turn it back on.' }, 403);
+  }
+
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM login_attempts WHERE email = ?').bind(email),
+    env.DB.prepare('UPDATE coordinators SET last_login_at = ? WHERE id = ?').bind(nowIso(), row.id),
+    env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(nowIso())
+  ]);
+  await log(env.DB, row.id, 'login', null);
+  const cookie = await startSession(env.DB, row.id, request);
+  return json({ user: publicProfile(row) }, 200, { 'set-cookie': cookie });
+}
+
+async function logout(request, env) {
+  const token = getCookie(request, 'session');
+  if (token && /^[0-9a-f]{64}$/.test(token)) {
+    await ensureSchema(env.DB);
+    await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256Hex(token)).run();
+  }
+  return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0, request) });
+}
+
+async function me(request, env) {
+  const user = await currentCoordinator(request, env);
+  if (!user) return json({ error: 'not_signed_in' }, 401);
+  return json({ user: publicProfile(user) });
+}
+
+async function updateProfile(request, env) {
+  const g = await requireActive(request, env);
+  if (g.response) return g.response;
+  const body = await readJson(request);
+  if (!body) return json({ error: 'bad_json' }, 400);
+  const fullName = cleanText(body.fullName, 80);
+  const phone = cleanText(body.phone, 20);
+  const churchRole = cleanText(body.churchRole, 40);
+  if (!fullName || !phone || !churchRole) return json({ error: 'invalid', message: 'Name, phone and church role are needed.' }, 400);
+  await env.DB.prepare('UPDATE coordinators SET full_name = ?, phone = ?, church_role = ?, services = ? WHERE id = ?')
+    .bind(fullName, phone, churchRole, JSON.stringify(cleanServices(body.services)), g.user.id).run();
+  await log(env.DB, g.user.id, 'profile_edit', null);
+  const row = await env.DB.prepare('SELECT * FROM coordinators WHERE id = ?').bind(g.user.id).first();
+  return json({ user: publicProfile(row) });
+}
+
+async function changePassword(request, env) {
+  const g = await requireActive(request, env, { allowMustChange: true });
+  if (g.response) return g.response;
+  const body = await readJson(request);
+  if (!body) return json({ error: 'bad_json' }, 400);
+  const current = typeof body.currentPassword === 'string' ? body.currentPassword.slice(0, 200) : '';
+  const next = typeof body.newPassword === 'string' ? body.newPassword : '';
+  const okCurrent = sameString(await hashPassword(current, fromB64(g.user.pw_salt)), g.user.pw_hash);
+  if (!okCurrent) return json({ error: 'wrong', message: 'Your current password is wrong.' }, 400);
+  if (next.length < 8 || next.length > 200) return json({ error: 'invalid', message: 'New password must be at least 8 characters.' }, 400);
+  if (next === current) return json({ error: 'invalid', message: 'Choose a password different from the old one.' }, 400);
+  const salt = randomBytes(16);
+  await env.DB.prepare('UPDATE coordinators SET pw_hash = ?, pw_salt = ?, must_change_pw = 0 WHERE id = ?')
+    .bind(await hashPassword(next, salt), toB64(salt), g.user.id).run();
+  await log(env.DB, g.user.id, 'password_change', null);
+  return json({ ok: true });
+}
+
+async function listCoordinators(request, env) {
+  const g = await requireActive(request, env, { admin: true });
+  if (g.response) return g.response;
+  const rows = await env.DB.prepare('SELECT * FROM coordinators ORDER BY CASE status WHEN \'pending\' THEN 0 WHEN \'active\' THEN 1 ELSE 2 END, full_name').all();
+  return json({ coordinators: rows.results.map(publicProfile) });
+}
+
+async function adminAction(request, env, id, action) {
+  const g = await requireActive(request, env, { admin: true });
+  if (g.response) return g.response;
+  const target = await env.DB.prepare('SELECT * FROM coordinators WHERE id = ?').bind(id).first();
+  if (!target) return json({ error: 'not_found', message: 'That account no longer exists.' }, 404);
+  const admins = await env.DB.prepare("SELECT COUNT(*) AS n FROM coordinators WHERE is_admin = 1 AND status = 'active'").first();
+  const lastAdmin = target.is_admin && target.status === 'active' && admins.n <= 1;
+  const name = target.full_name;
+
+  if (action === 'approve') {
+    if (target.status !== 'pending') return json({ error: 'invalid', message: name + ' is not waiting for approval.' }, 400);
+    await env.DB.prepare("UPDATE coordinators SET status = 'active' WHERE id = ?").bind(id).run();
+    await log(env.DB, g.user.id, 'approve', name);
+  } else if (action === 'disable') {
+    if (lastAdmin) return json({ error: 'last_admin', message: 'You are the only admin. Make someone else admin first.' }, 400);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE coordinators SET status = 'disabled' WHERE id = ?").bind(id),
+      env.DB.prepare('DELETE FROM sessions WHERE coordinator_id = ?').bind(id)
+    ]);
+    await log(env.DB, g.user.id, 'disable', name);
+  } else if (action === 'enable') {
+    if (target.status !== 'disabled') return json({ error: 'invalid', message: name + ' is not turned off.' }, 400);
+    await env.DB.prepare("UPDATE coordinators SET status = 'active' WHERE id = ?").bind(id).run();
+    await log(env.DB, g.user.id, 'enable', name);
+  } else if (action === 'admin') {
+    const body = await readJson(request);
+    const makeAdmin = !!(body && body.isAdmin);
+    if (makeAdmin && target.status !== 'active') return json({ error: 'invalid', message: 'Approve ' + name + ' first.' }, 400);
+    if (!makeAdmin && lastAdmin) return json({ error: 'last_admin', message: 'You are the only admin. Make someone else admin first.' }, 400);
+    await env.DB.prepare('UPDATE coordinators SET is_admin = ? WHERE id = ?').bind(makeAdmin ? 1 : 0, id).run();
+    await log(env.DB, g.user.id, makeAdmin ? 'make_admin' : 'remove_admin', name);
+  } else if (action === 'reset-password') {
+    if (target.id === g.user.id) return json({ error: 'invalid', message: 'Use My profile to change your own password.' }, 400);
+    const temp = tempPassword();
+    const salt = randomBytes(16);
+    await env.DB.batch([
+      env.DB.prepare('UPDATE coordinators SET pw_hash = ?, pw_salt = ?, must_change_pw = 1 WHERE id = ?').bind(await hashPassword(temp, salt), toB64(salt), id),
+      env.DB.prepare('DELETE FROM sessions WHERE coordinator_id = ?').bind(id),
+      env.DB.prepare('DELETE FROM login_attempts WHERE email = ?').bind(target.email)
+    ]);
+    await log(env.DB, g.user.id, 'reset_pw', name);
+    return json({ ok: true, temporaryPassword: temp });
+  } else {
+    return json({ error: 'not_found' }, 404);
+  }
+  return json({ ok: true });
+}
+
+async function activity(request, env) {
+  const g = await requireActive(request, env, { admin: true });
+  if (g.response) return g.response;
+  const rows = await env.DB.prepare(
+    'SELECT a.id, a.action, a.detail, a.created_at, c.full_name FROM activity_log a LEFT JOIN coordinators c ON c.id = a.coordinator_id ORDER BY a.id DESC LIMIT 100'
+  ).all();
+  return json({ activity: rows.results.map(function (r) { return { id: r.id, action: r.action, detail: r.detail, at: r.created_at, by: r.full_name || null }; }) });
+}
+
+// Router for /api/auth/*, /api/profile*, /api/coordinators*, /api/activity. Returns null if not matched.
+export async function handleAuthRoutes(request, env, path) {
+  const method = request.method;
+  if (method !== 'GET' && !sameOrigin(request)) return json({ error: 'bad_origin' }, 403);
+
+  if (path === '/api/auth/signup' && method === 'POST') return signup(request, env);
+  if (path === '/api/auth/login' && method === 'POST') return login(request, env);
+  if (path === '/api/auth/logout' && method === 'POST') return logout(request, env);
+  if (path === '/api/auth/me' && method === 'GET') return me(request, env);
+  if (path === '/api/profile' && method === 'PUT') return updateProfile(request, env);
+  if (path === '/api/profile/password' && method === 'PUT') return changePassword(request, env);
+  if (path === '/api/coordinators' && method === 'GET') return listCoordinators(request, env);
+  if (path === '/api/activity' && method === 'GET') return activity(request, env);
+
+  const m = path.match(/^\/api\/coordinators\/(\d+)\/(approve|disable|enable|admin|reset-password)$/);
+  if (m && method === 'POST') return adminAction(request, env, parseInt(m[1], 10), m[2]);
+  return null;
+}
+
+export { log, publicProfile };
