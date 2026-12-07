@@ -1778,6 +1778,53 @@
     .link-box p { margin: 0 0 6px; }
     .link-box .coord-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 
+  
+    /* ===== Sprint 2: calendar ===== */
+    .cal-panel .cal-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .cal-legend { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.85rem; color: var(--text-muted); }
+    .cal-key { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-left: 6px; }
+    .cal-key--ok { background: var(--success-border); }
+    .cal-key--warn { background: var(--warn-border); }
+    .cal-key--event { background: var(--accent); }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    .cal-h { text-align: center; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); padding-bottom: 2px; }
+    .cal-day { min-height: 64px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); padding: 5px 6px; text-align: left; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .cal-day[disabled] { cursor: default; opacity: 0.55; }
+    .cal-day:not([disabled]):hover { border-color: var(--accent); }
+    .cal-num { font-weight: 700; font-size: 0.95rem; }
+    .cal-sub { font-size: 0.72rem; line-height: 1.2; color: var(--accent); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cal-pill { align-self: flex-start; border-radius: 999px; padding: 0 6px; font-size: 0.74rem; font-weight: 700; }
+    .cal-day--plain { border: 2px solid var(--border-strong); }
+    .cal-day--event { border: 2px solid var(--accent); }
+    .cal-day--ok { border: 2px solid var(--success-border); background: var(--success-bg); }
+    .cal-day--ok .cal-pill { background: var(--success-border); color: #FFFFFF; }
+    .cal-day--warn { border: 2px solid var(--warn-border); background: var(--warn-bg); }
+    .cal-day--warn .cal-pill { background: var(--warn-solid); color: var(--warn-solid-text); }
+    .cal-day.is-selected { outline: 3px solid var(--accent); outline-offset: 1px; }
+    .day-panel { margin-top: 14px; }
+    .day-title { font-size: 1.15rem; margin: 0 0 10px; }
+    .day-panel .sunday-card { max-width: 640px; }
+    .event-manager { margin-top: 12px; }
+    .event-list { list-style: none; padding: 0; margin: 6px 0 10px; }
+    .event-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .event-row small { color: var(--text-muted); }
+    .event-form { display: flex; flex-direction: column; gap: 10px; border: 2px dashed var(--accent); border-radius: 12px; padding: 12px; }
+    .ev-roles { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+    .ev-roles legend { font-weight: 700; margin-bottom: 6px; }
+    .ev-role { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.92rem; }
+    .ev-role .input { width: 64px; }
+    .no-free { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); border-radius: 10px; padding: 8px 10px; font-weight: 700; margin: 0 0 8px; }
+    .welcome-choices--small .welcome-choice { padding: 10px 12px; }
+    @media (max-width: 520px) {
+      .cal-grid { gap: 3px; }
+      .cal-day { min-height: 52px; padding: 3px; border-radius: 8px; }
+      .cal-sub { display: none; }
+      .cal-pill { font-size: 0.66rem; padding: 0 4px; }
+      .brand-title { font-size: 1.15rem; }
+      .brand-logo { width: 44px; height: 44px; }
+      .brand-sub { font-size: 0.8rem; }
+    }
+
   </style>
 </head>
 <body>
@@ -1893,7 +1940,8 @@
           cap: 3,
           month: currentMonth(),
           roster: null,
-          published: {}
+          published: {},
+          events: []
         };
       }
 
@@ -1921,7 +1969,8 @@
           cap: clampCap(parsed.cap),
           month: typeof parsed.month === 'string' && /^\d{4}-\d{2}$/.test(parsed.month) ? parsed.month : currentMonth(),
           roster: parsed.roster && typeof parsed.roster === 'object' ? parsed.roster : null,
-          published: parsed.published && typeof parsed.published === 'object' ? parsed.published : {}
+          published: parsed.published && typeof parsed.published === 'object' ? parsed.published : {},
+          events: Array.isArray(parsed.events) ? parsed.events : []
         };
       }
 
@@ -2099,7 +2148,8 @@
         var dt = parseIso(iso);
         var day = dt.getDate();
         var mon = dt.toLocaleDateString('en-GB', { month: 'short' });
-        return 'Sun, ' + day + ' ' + mon;
+        var wd = dt.toLocaleDateString('en-GB', { weekday: 'short' });
+        return wd + ', ' + day + ' ' + mon;
       }
 
       function formatLongDate(iso) {
@@ -2241,6 +2291,7 @@
 
       // Which services a member can usually serve (0 = 7:30 am, 1 = 5:00 pm). Missing = both.
       function servesAt(member, sIdx) {
+        if (typeof sIdx !== 'number') return true; // events: anyone with the role
         return !member.services || member.services.length === 0 || member.services.indexOf(sIdx) !== -1;
       }
 
@@ -2268,20 +2319,59 @@
         var parts = key.split('|');
         return {
           date: parts[0],
-          serviceIndex: Number(parts[1]),
+          serviceIndex: /^\d+$/.test(parts[1]) ? Number(parts[1]) : parts[1],
           roleId: parts[2],
           slotIndex: Number(parts[3])
         };
       }
 
+      // ---- Sundays plus special events (any day) ----
+      function isSundayIso(iso) { return parseIso(iso).getDay() === 0; }
+
+      function eventsInMonth(monthStr) {
+        return (state.events || []).filter(function (e) { return e.date.slice(0, 7) === monthStr; })
+          .sort(function (a, b) { return (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')); });
+      }
+
+      function getRosterDates(monthStr) {
+        var dates = getSundaysOfMonth(monthStr).slice();
+        eventsInMonth(monthStr).forEach(function (e) { if (dates.indexOf(e.date) === -1) dates.push(e.date); });
+        return dates.sort();
+      }
+
+      // The services on a date: the two Sunday services, plus any events that day
+      function getServicesForDate(date) {
+        var out = [];
+        if (isSundayIso(date)) {
+          SERVICES.forEach(function (label, i) {
+            out.push({ sid: i, label: label, roles: ROLES.map(function (r) { return { role: r, count: r.slotsPerService }; }) });
+          });
+        }
+        (state.events || []).filter(function (e) { return e.date === date; }).forEach(function (e) {
+          out.push({
+            sid: 'e:' + e.id,
+            label: e.name + (e.time ? ' · ' + e.time : ''),
+            isEvent: true,
+            event: e,
+            roles: (e.roles || []).map(function (x) { return { role: getRoleById(x.roleId), count: x.count }; })
+              .filter(function (x) { return x.role && x.count > 0; })
+          });
+        });
+        return out;
+      }
+
+      function serviceLabelFor(date, sid) {
+        var svc = getServicesForDate(date).find(function (x) { return String(x.sid) === String(sid); });
+        return svc ? (svc.isEvent ? svc.label : svc.label + ' service') : '';
+      }
+
       function getRosterSlotKeys(monthStr) {
-        var sundays = getSundaysOfMonth(monthStr);
         var keys = [];
-        sundays.forEach(function (date) {
-          SERVICES.forEach(function (_, sIdx) {
-            ROLES.forEach(function (role) {
-              for (var i = 0; i < role.slotsPerService; i++) {
-                keys.push(makeSlotKey(date, sIdx, role.id, i));
+        getRosterDates(monthStr).forEach(function (date) {
+          getServicesForDate(date).forEach(function (svc) {
+            svc.roles.forEach(function (rc) {
+              for (var i = 0; i < rc.count; i++) {
+                keys.push(makeSlotKey(date, svc.sid, rc.role.id, i));
               }
             });
           });
@@ -2362,16 +2452,18 @@
 
       // Core roster generation rules (Section 5)
       function generateRosterForMonth(monthStr) {
-        var sundays = getSundaysOfMonth(monthStr);
+        var sundays = getRosterDates(monthStr);
         var cells = {};
         var dutyCounts = {};
         state.members.forEach(function (m) { dutyCounts[m.id] = 0; });
 
         sundays.forEach(function (date) {
           var assignedThisSunday = {};
-          SERVICES.forEach(function (_, sIdx) {
-            ROLES.forEach(function (role) {
-              for (var slotIdx = 0; slotIdx < role.slotsPerService; slotIdx++) {
+          getServicesForDate(date).forEach(function (svc) {
+            var sIdx = svc.sid;
+            svc.roles.forEach(function (rc) {
+              var role = rc.role;
+              for (var slotIdx = 0; slotIdx < rc.count; slotIdx++) {
                 var key = makeSlotKey(date, sIdx, role.id, slotIdx);
                 var candidates = state.members.filter(function (m) {
                   return (
@@ -2452,16 +2544,18 @@
 
       function buildWhatsAppText(roster) {
         var monthTitle = formatMonthTitle(roster.month);
-        var sundays = getSundaysOfMonth(roster.month);
+        var sundays = getRosterDates(roster.month);
         var lines = ['*WMC English Worship Roster – ' + monthTitle + '*', ''];
 
         sundays.forEach(function (date) {
           lines.push('*' + formatShortSun(date) + '*');
-          SERVICES.forEach(function (svcLabel, sIdx) {
-            lines.push('_' + svcLabel + '_');
-            ROLES.forEach(function (role) {
+          getServicesForDate(date).forEach(function (svc) {
+            var sIdx = svc.sid;
+            lines.push('_' + svc.label + '_');
+            svc.roles.forEach(function (rc) {
+              var role = rc.role;
               var names = [];
-              for (var i = 0; i < role.slotsPerService; i++) {
+              for (var i = 0; i < rc.count; i++) {
                 var key = makeSlotKey(date, sIdx, role.id, i);
                 var memberId = roster.cells[key];
                 var member = memberId ? getMemberById(memberId) : null;
@@ -2576,6 +2670,36 @@
         // Notes under the table
         var y = doc.lastAutoTable.finalY + 8;
         if (y > 176) { doc.addPage(); y = 18; }
+        var monthEvents = eventsInMonth(roster.month);
+        if (monthEvents.length) {
+          doc.setTextColor(20, 27, 45);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10.5);
+          doc.text('Special events', 10, y);
+          y += 5.5;
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9.5);
+          monthEvents.forEach(function (ev) {
+            var parts = [];
+            (ev.roles || []).forEach(function (x) {
+              var r = getRoleById(x.roleId);
+              if (!r) return;
+              var names = [];
+              for (var i = 0; i < x.count; i++) {
+                var mid = roster.cells[makeSlotKey(ev.date, 'e:' + ev.id, x.roleId, i)];
+                var m = mid ? getMemberById(mid) : null;
+                names.push(m ? m.name : 'TBC');
+              }
+              parts.push(r.name + ': ' + names.join(', '));
+            });
+            var line = shortDate(ev.date) + ' - ' + ev.name + (ev.time ? ' (' + ev.time + ')' : '') + '.  ' + parts.join('   ');
+            var wrapped = doc.splitTextToSize(line, 275);
+            doc.text(wrapped, 10, y);
+            y += 4.8 * wrapped.length + 1.5;
+          });
+          y += 4;
+          if (y > 176) { doc.addPage(); y = 18; }
+        }
         var first = roster.month + '-01';
         var last = sundays.length ? sundays[sundays.length - 1] : first;
         var awayNow = state.away.filter(function (a) { return a.from <= last && a.to >= first && getMemberById(a.memberId); })
@@ -2699,7 +2823,8 @@
       function renderRosterScreen() {
         var hasMatchingRoster = Boolean(state.roster && state.roster.month === state.month);
         var activeRoster = hasMatchingRoster ? state.roster : null;
-        var sundays = getSundaysOfMonth(state.month);
+        var sundays = getRosterDates(state.month);
+        var calDate = pickCalDate(state.month, sundays);
 
         var controlsHtml =
           '<section class="panel" aria-label="Roster settings">' +
@@ -2734,10 +2859,10 @@
               '<p style="color: var(--text-muted); max-width: 38ch;">' +
                 'Generate the roster to fill every Sunday service fairly. Absence dates and monthly limits are respected.' +
               '</p>' +
-              '<button type="button" id="empty-generate-btn" class="btn btn-primary btn-generate">' +
-                'Generate ' + escapeHtml(formatMonthTitle(state.month)) + ' roster' +
-              '</button>' +
-            '</section>'
+              '<p style="color: var(--text-muted);">Add any special events on the calendar first, then tap <strong>Generate roster</strong> above.</p>' +
+            '</section>' +
+            coordCalendarHtml(null) +
+            dayPanelHtml(calDate, '', false)
           );
         }
 
@@ -2804,21 +2929,25 @@
         }
 
         // Sunday Cards (Royal blue header + thin liturgical colour stripe + church tower watermark)
-        var cardsHtml = sundays.map(function (date, idx) {
+        var cardsHtml = sundays.filter(function (d) { return d === calDate; }).map(function (date, idx) {
           var lit = getLiturgicalInfo(date);
           var wreathHtml = lit.adventNum > 0
             ? '<div class="wreath-wrap">' + renderAdventWreathSvg(lit.adventNum) + '</div>'
             : '';
 
-          var servicesHtml = SERVICES.map(function (svcLabel, sIdx) {
-            var rowsHtml = ROLES.map(function (role) {
+          var servicesHtml = getServicesForDate(date).map(function (svc) {
+            var svcLabel = svc.label;
+            var sIdx = svc.sid;
+            var slotTotal = svc.roles.reduce(function (n, rc) { return n + rc.count; }, 0);
+            var rowsHtml = svc.roles.map(function (rc) {
+              var role = rc.role;
               var out = '';
-              for (var slotIdx = 0; slotIdx < role.slotsPerService; slotIdx++) {
+              for (var slotIdx = 0; slotIdx < rc.count; slotIdx++) {
                 var key = makeSlotKey(date, sIdx, role.id, slotIdx);
                 var memberId = activeRoster.cells[key];
                 var member = memberId ? getMemberById(memberId) : null;
                 var warnings = memberId ? getSlotWarnings(key, activeRoster, dutyCounts, sundayCountsByDate) : [];
-                var roleLabel = role.slotsPerService > 1 ? role.name + ' ' + (slotIdx + 1) : role.name;
+                var roleLabel = rc.count > 1 ? role.name + ' ' + (slotIdx + 1) : role.name;
 
                 var btnClass = 'slot-btn';
                 if (!memberId) btnClass += ' slot-btn--empty';
@@ -2857,8 +2986,8 @@
             return (
               '<div class="service-block">' +
                 '<div class="service-heading">' +
-                  '<span>' + escapeHtml(svcLabel) + ' Service</span>' +
-                  '<span style="font-family:Atkinson Hyperlegible,sans-serif;text-transform:none;letter-spacing:0;font-size:0.85rem;color:var(--text-muted);">8 slots</span>' +
+                  '<span>' + escapeHtml(svcLabel) + (svc.isEvent ? '' : ' Service') + '</span>' +
+                  '<span style="font-family:Atkinson Hyperlegible,sans-serif;text-transform:none;letter-spacing:0;font-size:0.85rem;color:var(--text-muted);">' + slotTotal + (slotTotal === 1 ? ' slot' : ' slots') + '</span>' +
                 '</div>' +
                 '<div class="slots-list">' + rowsHtml + '</div>' +
               '</div>'
@@ -2872,7 +3001,7 @@
                 '<div class="arch-date">' + escapeHtml(formatShortSun(date)) + '</div>' +
                 '<div class="arch-season">' +
                   '<span class="season-swatch" style="background:' + lit.swatch + ';" aria-hidden="true"></span>' +
-                  '<span>' + escapeHtml(lit.name) + '</span>' +
+                  '<span>' + escapeHtml(isSundayIso(date) ? lit.name : 'Special event') + '</span>' +
                 '</div>' +
                 wreathHtml +
               '</div>' +
@@ -2955,7 +3084,8 @@
           controlsHtml +
           summaryHtml +
           celebrationHtml +
-          '<section class="sundays-grid" aria-label="Sunday worship roster">' + cardsHtml + '</section>' +
+          coordCalendarHtml(activeRoster) +
+          dayPanelHtml(calDate, cardsHtml, true) +
           '<div class="lower-panels">' + workloadPanel + whatsappPanel + '</div>'
         );
       }
@@ -3252,8 +3382,8 @@
 
         var info = parseSlotKey(slotKey);
         var role = getRoleById(info.roleId);
-        var roleLabel = role.slotsPerService > 1 ? role.name + ' #' + (info.slotIndex + 1) : role.name;
-        var svcLabel = SERVICES[info.serviceIndex];
+        var roleLabel = (role.slotsPerService > 1 || info.slotIndex > 0) ? role.name + ' #' + (info.slotIndex + 1) : role.name;
+        var svcLabel = serviceLabelFor(info.date, info.serviceIndex);
 
         document.getElementById('modal-title').textContent = roleLabel;
         document.getElementById('modal-sub').textContent = formatShortSun(info.date) + ' · ' + svcLabel;
@@ -3352,6 +3482,7 @@
           return a.member.name.localeCompare(b.member.name);
         });
 
+        var allClash = candidates.length > 0 && candidates.every(function (c) { return c.issues.length > 0; });
         var swapHtml = candidates.length === 0
           ? '<p style="color:var(--text-muted);">No other volunteers have ' + escapeHtml(role.name) + ' ticked yet.</p>'
           : candidates.map(function (c, idx) {
@@ -3383,6 +3514,7 @@
           '<div>' +
             '<h3 style="font-size:1.02rem;margin-bottom:4px;">Swap with</h3>' +
             '<p class="panel-sub" style="margin:0 0 10px;">Best matches are at the top. Amber names are absent, paused or already serving this Sunday.</p>' +
+            (allClash ? '<p class="no-free">No free ' + escapeHtml(role.name.toLowerCase()) + ' this day. Everyone below has a clash, so pick carefully or ask someone new.</p>' : '') +
             '<div class="swap-list">' + swapHtml + '</div>' +
           '</div>';
       }
@@ -4578,7 +4710,12 @@
       }
 
       function slotWords(key) {
+        if (vol.active && vol.me && vol.me.info && vol.me.info[key]) return vol.me.info[key];
         var p = parseSlotKey(key);
+        if (typeof p.serviceIndex !== 'number') {
+          var rr = getRoleById(p.roleId);
+          return { date: formatShortSun(p.date), svc: serviceLabelFor(p.date, p.serviceIndex), role: rr ? rr.name : p.roleId };
+        }
         var role = ROLES.find(function (r) { return r.id === p.roleId; });
         var roleName = role ? (role.slotsPerService > 1 ? role.name + ' ' + (p.slotIndex + 1) : role.name) : p.roleId;
         return { date: formatShortSun(p.date), svc: (SERVICES[p.serviceIndex] || '') + ' service', role: roleName };
@@ -4666,12 +4803,14 @@
           return;
         }
         var box = document.getElementById('auth-view');
+        if (!pub.data && !pub.loading) loadPublic();
         box.innerHTML =
+          (auth.message ? msgHtml(auth.message, auth.messageOk) : '') +
+          publicCalendarHtml() +
           '<section class="panel welcome" aria-labelledby="welcome-title">' +
-            '<h2 id="welcome-title" class="panel-title">Plan the Sunday roster together</h2>' +
+            '<h2 id="welcome-title" class="panel-title">Serving rosters, made together</h2>' +
             '<p>Coordinators make a fair monthly roster in minutes. Volunteers see their own serving dates, tell us when they are away, and confirm, all from their phone.</p>' +
-            (auth.message ? msgHtml(auth.message, auth.messageOk) : '') +
-            '<div class="welcome-choices">' +
+            '<div class="welcome-choices welcome-choices--small">' +
               '<div class="welcome-choice"><h3>Coordinators</h3><p>Plan the roster, members and absence dates.</p>' +
                 '<button type="button" class="btn btn-primary" data-auth-mode="login">Coordinator log in</button>' +
                 '<button type="button" class="link-btn" data-auth-mode="signup">New coordinator? Create an account</button></div>' +
@@ -4756,7 +4895,7 @@
           return html + '<section class="panel"><h3 class="panel-title">The ' + escapeHtml(month) + ' roster is not out yet</h3>' +
             (me.reply
               ? '<p class="v-done">You told us your away dates (' + escapeHtml(timeAgo(me.reply.repliedAt)) + '). Thank you!</p><p class="panel-sub">You can still change them until the roster is out.</p><a class="btn btn-secondary" href="#my-dates">Change my away dates</a>'
-              : '<p>The coordinator is planning it now. Which Sundays are you away? It takes 10 seconds.</p><a class="btn btn-primary" href="#my-dates">Tell us your away dates</a>') +
+              : '<p>The coordinator is planning it now. Which days are you away? It takes 10 seconds.</p><a class="btn btn-primary" href="#my-dates">Tell us your away dates</a>') +
             '</section>';
         }
         var dis = vol.busy ? ' disabled' : '';
@@ -4801,7 +4940,7 @@
         return '<section class="panel"><h2 class="panel-title">My away dates · ' + escapeHtml(formatMonthTitle(me.month)) + '</h2>' +
           (locked
             ? '<p class="panel-sub">The roster is already out. If you can\'t make a date, go to <a href="#me">My serving</a> and tap "I can\'t make it".</p>'
-            : '<p class="panel-sub">Tap a Sunday you are <strong>away</strong>. Green means you can serve.</p>') +
+            : '<p class="panel-sub">Tap each day you are <strong>away</strong>. Green means you can serve.</p>') +
           volNotice() +
           '<div class="v-days">' + days + '</div>' +
           (locked ? '' : '<button type="button" class="btn btn-primary" id="v-send-dates"' + (vol.busy ? ' disabled' : '') + '>' + (me.reply ? 'Update my reply' : 'Send my reply') + '</button>') +
@@ -4831,21 +4970,20 @@
       function renderVolRoster() {
         var me = vol.me;
         if (!me.published) return '<section class="panel"><h2 class="panel-title">Roster</h2><p class="empty-note">The roster for ' + escapeHtml(formatMonthTitle(me.month)) + ' is not out yet.</p></section>';
-        var byKey = {};
-        me.roster.forEach(function (r) { byKey[r.slotKey] = r; });
-        var days = me.dates.map(function (d) {
-          var svcs = SERVICES.map(function (label, sIdx) {
-            var rows = '';
-            ROLES.forEach(function (role) {
-              for (var i = 0; i < role.slotsPerService; i++) {
-                var r = byKey[makeSlotKey(d, sIdx, role.id, i)] || {};
-                rows += '<div class="v-roster-row' + (r.me ? ' me' : '') + '"><span>' + escapeHtml(role.slotsPerService > 1 ? role.name + ' ' + (i + 1) : role.name) + '</span>' +
-                  (r.name ? '<span>' + escapeHtml(r.name) + '</span>' : '<span class="tbc">Needs someone</span>') + '</div>';
-              }
-            });
-            return '<div class="v-roster-svc"><h4>' + escapeHtml(label) + ' service</h4>' + rows + '</div>';
-          }).join('');
-          return '<div class="v-roster-day"><h3>' + escapeHtml(formatShortSun(d)) + '</h3>' + svcs + '</div>';
+        var groups = [];
+        me.roster.forEach(function (r) {
+          var info = me.info[r.slotKey] || {};
+          var g = groups[groups.length - 1];
+          if (!g || g.iso !== info.iso) { g = { iso: info.iso, date: info.date, svcs: [] }; groups.push(g); }
+          var sv = g.svcs[g.svcs.length - 1];
+          if (!sv || sv.sid !== info.sid) { sv = { sid: info.sid, label: info.svc, rows: [] }; g.svcs.push(sv); }
+          sv.rows.push('<div class="v-roster-row' + (r.me ? ' me' : '') + '"><span>' + escapeHtml(info.role || '') + '</span>' +
+            (r.name ? '<span>' + escapeHtml(r.name) + '</span>' : '<span class="tbc">Needs someone</span>') + '</div>');
+        });
+        var days = groups.map(function (g) {
+          return '<div class="v-roster-day"><h3>' + escapeHtml(g.date) + '</h3>' + g.svcs.map(function (sv) {
+            return '<div class="v-roster-svc"><h4>' + escapeHtml(sv.label) + '</h4>' + sv.rows.join('') + '</div>';
+          }).join('') + '</div>';
         }).join('');
         return '<section class="panel"><h2 class="panel-title">Full roster · ' + escapeHtml(formatMonthTitle(me.month)) + '</h2>' +
           '<p class="panel-sub">Your name is highlighted. This page always shows the latest version.</p>' + days + '</section>';
@@ -5142,6 +5280,7 @@
       });
 
       window.addEventListener('hashchange', function () {
+        if (/^#v=[0-9a-f]{64}$/.test(window.location.hash)) { startApp(); return; }
         if (vol.active) { vol.msg = ''; vol.err = ''; if (window.location.hash !== '#my-dates') vol.draft = null; }
         ui.v2CopyMsg = '';
       });
@@ -5164,6 +5303,225 @@
         }
         checkAuth();
       }
+
+      // =====================================================================
+      // Sprint 2: calendar view, special events on any day, public calendar
+      // =====================================================================
+      var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+      function formatLongDay(iso) {
+        return parseIso(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+      }
+
+      // A month grid. dayInfo(iso) -> { cls, pill, sub } or null; empty days are clickable only when allowEmpty
+      function calendarGridHtml(monthStr, dayInfo, selected, allowEmpty) {
+        var first = parseIso(monthStr + '-01');
+        var startDow = first.getDay();
+        var daysIn = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+        var html = WEEKDAYS.map(function (d) { return '<div class="cal-h" aria-hidden="true">' + d + '</div>'; }).join('');
+        for (var b = 0; b < startDow; b++) html += '<div class="cal-blank" aria-hidden="true"></div>';
+        for (var d = 1; d <= daysIn; d++) {
+          var iso = monthStr + '-' + String(d).padStart(2, '0');
+          var info = dayInfo(iso);
+          var can = !!info || allowEmpty;
+          html += '<button type="button" class="cal-day' + (info ? ' cal-day--' + info.cls : '') + (iso === selected ? ' is-selected' : '') + '"' +
+            ' data-cal-date="' + iso + '"' + (can ? '' : ' disabled') + ' aria-pressed="' + (iso === selected) + '"' +
+            ' aria-label="' + escapeHtml(formatLongDay(iso) + (info && info.aria ? ', ' + info.aria : '')) + '">' +
+            '<span class="cal-num">' + d + '</span>' +
+            (info && info.sub ? '<span class="cal-sub">' + escapeHtml(info.sub) + '</span>' : '') +
+            (info && info.pill ? '<span class="cal-pill">' + escapeHtml(info.pill) + '</span>' : '') +
+            '</button>';
+        }
+        return '<div class="cal-grid" role="group" aria-label="' + escapeHtml(formatMonthTitle(monthStr)) + '">' + html + '</div>';
+      }
+
+      function pickCalDate(monthStr, dates) {
+        if (ui.calDate && ui.calDate.slice(0, 7) === monthStr) return ui.calDate;
+        var today = toIsoDate(new Date());
+        var next = dates.find(function (d) { return d >= today; });
+        ui.calDate = next || dates[0] || (monthStr + '-01');
+        return ui.calDate;
+      }
+
+      function moveMonth(monthStr, step) {
+        var p = monthStr.split('-').map(Number);
+        var dt = new Date(p[0], p[1] - 1 + step, 1);
+        return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
+      }
+
+      // ---------- coordinator calendar ----------
+      function coordCalendarHtml(roster) {
+        var month = state.month;
+        var dates = getRosterDates(month);
+        var sel = pickCalDate(month, dates);
+        var keys = roster ? getRosterSlotKeys(month) : [];
+        var grid = calendarGridHtml(month, function (iso) {
+          if (dates.indexOf(iso) === -1) return null;
+          var evs = (state.events || []).filter(function (e) { return e.date === iso; });
+          var sub = evs.length ? evs[0].name + (evs.length > 1 ? ' +' + (evs.length - 1) : '') : '';
+          if (!roster) return { cls: evs.length && !isSundayIso(iso) ? 'event' : 'plain', sub: sub, aria: sub || 'Sunday services' };
+          var dayKeys = keys.filter(function (k) { return k.indexOf(iso + '|') === 0; });
+          var filled = dayKeys.filter(function (k) { return roster.cells[k]; }).length;
+          var full = filled === dayKeys.length;
+          return { cls: full ? 'ok' : 'warn', pill: filled + '/' + dayKeys.length, sub: sub, aria: filled + ' of ' + dayKeys.length + ' roles filled' + (sub ? ', ' + sub : '') };
+        }, sel, true);
+        return '<section class="panel cal-panel" aria-label="Roster calendar">' +
+            '<div class="cal-top"><h2 class="panel-title" style="margin:0;">' + escapeHtml(formatMonthTitle(month)) + '</h2>' +
+            '<span class="cal-legend"><span class="cal-key cal-key--ok"></span>All filled <span class="cal-key cal-key--warn"></span>Needs people <span class="cal-key cal-key--event"></span>Event</span></div>' +
+            grid +
+            '<p class="panel-sub" style="margin:10px 0 0;">Tap a day to see its roles. Tap any other day to add a special event.</p>' +
+          '</section>';
+      }
+
+      function eventManagerHtml(date) {
+        var evs = (state.events || []).filter(function (e) { return e.date === date; });
+        var list = evs.map(function (e) {
+          var roles = (e.roles || []).map(function (x) { var r = getRoleById(x.roleId); return r ? x.count + ' ' + r.name.toLowerCase() : ''; }).filter(Boolean).join(', ');
+          var confirming = ui.confirmEvent === e.id;
+          return '<li class="event-row"><div><strong>' + escapeHtml(e.name) + '</strong>' + (e.time ? ' · ' + escapeHtml(e.time) : '') +
+            '<br><small>' + escapeHtml(roles || 'No roles') + '</small></div>' +
+            '<button type="button" class="btn btn-sm ' + (confirming ? 'btn-warn-solid' : 'btn-quiet') + '" data-remove-event="' + escapeHtml(e.id) + '">' + (confirming ? 'Tap again to remove' : 'Remove') + '</button></li>';
+        }).join('');
+        var form = ui.eventFormOpen
+          ? '<form id="add-event-form" class="event-form" novalidate>' +
+              (ui.eventError ? '<div class="form-msg" role="alert">' + escapeHtml(ui.eventError) + '</div>' : '') +
+              '<div class="form-row">' +
+                '<div class="field"><label for="ev-name">Event name</label><input id="ev-name" class="input" maxlength="50" placeholder="Christmas carol night" required></div>' +
+                '<div class="field"><label for="ev-time">Time (optional)</label><input id="ev-time" class="input" maxlength="20" placeholder="7:30 pm"></div>' +
+              '</div>' +
+              '<fieldset class="ev-roles"><legend>How many people for each role?</legend>' +
+                ROLES.map(function (r) {
+                  return '<label class="ev-role"><span>' + escapeHtml(r.name) + '</span><input type="number" class="input" min="0" max="10" value="0" data-ev-role="' + r.id + '"></label>';
+                }).join('') +
+              '</fieldset>' +
+              '<div class="coord-actions"><button type="submit" class="btn btn-primary">Add event</button>' +
+              '<button type="button" class="btn btn-secondary" id="cancel-event-btn">Cancel</button></div>' +
+            '</form>'
+          : '<button type="button" class="btn btn-secondary btn-sm" id="open-event-btn">Add an event on ' + escapeHtml(formatShortSun(date)) + '</button>';
+        return '<div class="event-manager">' + (list ? '<h3 class="feed-title">Events on this day</h3><ul class="event-list">' + list + '</ul>' : '') + form + '</div>';
+      }
+
+      function dayPanelHtml(date, cardHtml, hasRoster) {
+        var services = getServicesForDate(date);
+        var body;
+        if (!services.length) body = '<p class="empty-note">No services on this day.</p>';
+        else if (!hasRoster) body = '<p class="empty-note">Generate the roster to fill this day.</p>';
+        else body = cardHtml;
+        return '<section class="day-panel" aria-label="' + escapeHtml(formatLongDay(date)) + '">' +
+          '<h2 class="day-title">' + escapeHtml(formatLongDay(date)) + '</h2>' + body + eventManagerHtml(date) + '</section>';
+      }
+
+      function addEventFromForm(form) {
+        var name = form.querySelector('#ev-name').value.trim().slice(0, 50);
+        var time = form.querySelector('#ev-time').value.trim().slice(0, 20);
+        var roles = [];
+        form.querySelectorAll('[data-ev-role]').forEach(function (inp) {
+          var n = Math.max(0, Math.min(10, parseInt(inp.value, 10) || 0));
+          if (n > 0) roles.push({ roleId: inp.getAttribute('data-ev-role'), count: n });
+        });
+        if (!name) { ui.eventError = 'Enter a name for the event.'; render(); return; }
+        if (!roles.length) { ui.eventError = 'Choose at least one role (for example 2 ushers).'; render(); return; }
+        state.events = state.events || [];
+        state.events.push({ id: 'ev' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), date: ui.calDate, name: name, time: time, roles: roles });
+        if (state.roster && state.roster.month === ui.calDate.slice(0, 7)) {
+          getRosterSlotKeys(state.month).forEach(function (k) { if (!(k in state.roster.cells)) state.roster.cells[k] = null; });
+        }
+        ui.eventFormOpen = false;
+        ui.eventError = '';
+        saveState();
+        render();
+      }
+
+      function removeEvent(id) {
+        state.events = (state.events || []).filter(function (e) { return e.id !== id; });
+        if (state.roster && state.roster.cells) {
+          Object.keys(state.roster.cells).forEach(function (k) {
+            if (k.indexOf('|e:' + id + '|') !== -1) delete state.roster.cells[k];
+          });
+        }
+        ui.confirmEvent = null;
+        saveState();
+        render();
+      }
+
+      // ---------- public calendar (not signed in): dates and counts, never names ----------
+      var pub = { data: null, month: null, loading: false, sel: null };
+
+      function loadPublic(month) {
+        pub.loading = true;
+        return api('GET', '/api/public/calendar' + (month ? '?month=' + month : '')).then(function (r) {
+          pub.loading = false;
+          if (r.ok) { pub.data = r.body; pub.month = r.body.month; }
+          if (auth.mode === 'welcome') renderAuth();
+        }).catch(function () { pub.loading = false; });
+      }
+
+      function publicCalendarHtml() {
+        var d = pub.data;
+        if (!d) return '<section class="panel"><p class="empty-note">' + (pub.loading ? 'Loading the calendar…' : 'The calendar is not set up yet.') + '</p></section>';
+        if (!d.month) return '<section class="panel"><p class="empty-note">The church has not set up a roster yet.</p></section>';
+        var byDate = {};
+        d.days.forEach(function (x) { byDate[x.date] = x; });
+        var dates = d.days.map(function (x) { return x.date; });
+        if (!pub.sel || pub.sel.slice(0, 7) !== d.month) {
+          var today = toIsoDate(new Date());
+          pub.sel = dates.find(function (x) { return x >= today; }) || dates[0] || null;
+        }
+        var grid = calendarGridHtml(d.month, function (iso) {
+          var day = byDate[iso];
+          if (!day) return null;
+          var total = 0, filled = 0;
+          day.services.forEach(function (s) { total += s.total; filled += s.filled || 0; });
+          var ev = day.services.filter(function (s) { return !/service$/.test(s.label); });
+          var sub = ev.length ? ev[0].label.replace(/ \(.*\)$/, '') : '';
+          if (!d.published) return { cls: !day.sunday ? 'event' : 'plain', sub: sub, aria: sub || 'Sunday services' };
+          return { cls: filled === total ? 'ok' : 'warn', pill: filled + '/' + total, sub: sub, aria: filled + ' of ' + total + ' roles filled' };
+        }, pub.sel, false);
+        var day = pub.sel && byDate[pub.sel];
+        var detail = day
+          ? '<div class="day-panel"><h3 class="day-title">' + escapeHtml(formatLongDay(day.date)) + '</h3><ul class="reply-list">' +
+              day.services.map(function (s) {
+                return '<li><span>' + escapeHtml(s.label) + '</span><small>' + (d.published ? s.filled + ' of ' + s.total + ' roles filled' : 'Roster being planned') + '</small></li>';
+              }).join('') + '</ul>' +
+              '<p class="panel-sub" style="margin:8px 0 0;">Names are shown only to coordinators and to volunteers through their personal link.</p></div>'
+          : '';
+        return '<section class="panel cal-panel" aria-label="Church calendar">' +
+            '<div class="cal-top">' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-pub-month="' + moveMonth(d.month, -1) + '" aria-label="Previous month">&lsaquo;</button>' +
+              '<h2 class="panel-title" style="margin:0;">' + escapeHtml(formatMonthTitle(d.month)) + '</h2>' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-pub-month="' + moveMonth(d.month, 1) + '" aria-label="Next month">&rsaquo;</button>' +
+            '</div>' +
+            (d.published ? '' : '<p class="panel-sub" style="margin:0 0 8px;">The roster for this month is not out yet.</p>') +
+            grid + detail +
+          '</section>';
+      }
+
+      document.addEventListener('click', function (e) {
+        var t = e.target;
+        var el;
+        if ((el = t.closest('[data-pub-month]'))) { pub.sel = null; loadPublic(el.getAttribute('data-pub-month')); return; }
+        if ((el = t.closest('[data-cal-date]'))) {
+          if (document.body.classList.contains('auth-mode')) { pub.sel = el.getAttribute('data-cal-date'); renderAuth(); return; }
+          ui.calDate = el.getAttribute('data-cal-date');
+          ui.eventFormOpen = false; ui.eventError = ''; ui.confirmEvent = null;
+          render();
+          var panel = document.querySelector('.day-panel');
+          if (panel && window.innerWidth < 720) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        if (t.closest('#open-event-btn')) { ui.eventFormOpen = true; ui.eventError = ''; render(); var n = document.getElementById('ev-name'); if (n) n.focus(); return; }
+        if (t.closest('#cancel-event-btn')) { ui.eventFormOpen = false; ui.eventError = ''; render(); return; }
+        if ((el = t.closest('[data-remove-event]'))) {
+          var id = el.getAttribute('data-remove-event');
+          if (ui.confirmEvent === id) removeEvent(id); else { ui.confirmEvent = id; render(); }
+          return;
+        }
+      });
+      document.addEventListener('submit', function (e) {
+        if (e.target.id !== 'add-event-form') return;
+        e.preventDefault();
+        addEventFromForm(e.target);
+      });
 
       startApp();
     })();

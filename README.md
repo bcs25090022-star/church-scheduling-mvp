@@ -63,3 +63,14 @@ the coordinator's roster, so they never clash with a coordinator's save. Link to
 only as SHA-256 hashes (`volunteer_links`, `volunteer_sessions`). See `src/volunteer.js`.
 
 The app starts empty: there is no sample data.
+
+## Calendar and special events (Sprint 2)
+
+The roster is a month calendar. Each day with services shows how many roles are filled (green = all filled,
+orange = needs people). Tap a day to see and change its roles.
+
+Coordinators can tap any day to add a **special event** (name, time, and how many people for each role).
+Generate fills events as well as Sunday services, and events show for volunteers and in the PDF.
+
+People who are not signed in see the calendar with dates and counts only, never names
+(`GET /api/public/calendar`). Names are shown only to coordinators and to volunteers through their link.
