@@ -45,3 +45,21 @@ latest data, so nobody silently overwrites someone else's work.
 ```
 npx wrangler dev
 ```
+
+## Volunteers (Sprint 1)
+
+Volunteers do not create accounts. On the **Members** page a coordinator taps **Get link** and sends the
+personal link on WhatsApp. Opening it signs that volunteer in on their phone for 60 days. Making a new link
+stops the old one.
+
+Volunteers can see their own serving dates, confirm them or say "I can't make it", tell the coordinator
+which Sundays they are away, take open slots that fit them, and see the published roster.
+
+Coordinators see replies on the **Replies** tab, publish the roster with **Publish roster**, and see each
+slot's status and the latest volunteer updates on the Roster page.
+
+Volunteer actions are stored in their own tables (`vol_away`, `vol_slots`, `vol_log`) and laid on top of
+the coordinator's roster, so they never clash with a coordinator's save. Link tokens and sessions are stored
+only as SHA-256 hashes (`volunteer_links`, `volunteer_sessions`). See `src/volunteer.js`.
+
+The app starts empty: there is no sample data.

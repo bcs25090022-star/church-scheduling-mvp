@@ -1,0 +1,451 @@
+// Church Scheduling System - volunteers (Sprint 1)
+//
+// Volunteers sign in with a personal link a coordinator sends them (no password).
+// Their actions are kept in their own tables, separate from the coordinator's roster
+// record (app_state), so a volunteer tapping "I'll be there" never clashes with a
+// coordinator who is editing the roster at the same time. The roster everyone sees is
+// the coordinator's roster with the volunteer changes laid on top (see effectiveCells).
+//
+// Coordinator routes (need a signed-in, approved coordinator):
+//   GET    /api/vol/summary            links, replies, away dates, slot changes, latest updates
+//   POST   /api/vol/links              { memberId } -> creates or resets that member's link
+//   DELETE /api/vol/links/:memberId    turns the link off
+//   POST   /api/vol/reset              { month } -> clears confirmations etc. (after Generate)
+//   POST   /api/vol/clear              { slotKey } -> coordinator changed that slot by hand
+// Volunteer routes (need a volunteer session from a link):
+//   POST /api/v/session { token }   GET /api/v/me   POST /api/v/away { month, dates }
+//   POST /api/v/confirm | /api/v/cant | /api/v/take { slotKey }   POST /api/v/logout
+
+import {
+  json, sameOrigin, requireActive, ensureSchema,
+  getCookie, sha256Hex, randomBytes, toHex, readJson
+} from './auth.js';
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS volunteer_links (
+    member_id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_by INTEGER,
+    created_at TEXT NOT NULL,
+    last_used_at TEXT
+  )`,
+  `CREATE TABLE IF NOT EXISTS volunteer_sessions (
+    token_hash TEXT PRIMARY KEY,
+    member_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS vol_away (
+    member_id TEXT NOT NULL,
+    month TEXT NOT NULL,
+    dates TEXT NOT NULL,
+    replied_at TEXT NOT NULL,
+    PRIMARY KEY (member_id, month)
+  )`,
+  `CREATE TABLE IF NOT EXISTS vol_slots (
+    slot_key TEXT PRIMARY KEY,
+    member_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS vol_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    text TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS vol_writes (
+    member_id TEXT NOT NULL,
+    at TEXT NOT NULL
+  )`
+];
+
+const VOL_SESSION_DAYS = 60;
+const WRITES_PER_HOUR = 30;
+
+// Same roles and services as the page (public/index.html)
+const ROLES = [
+  { id: 'lit', name: 'Liturgist', slots: 1 },
+  { id: 'wl', name: 'Worship leader', slots: 1 },
+  { id: 'sr', name: 'Scripture reader', slots: 1 },
+  { id: 'us', name: 'Usher', slots: 2 },
+  { id: 'pia', name: 'Pianist', slots: 1 },
+  { id: 'pa', name: 'PA controller', slots: 1 },
+  { id: 'pc', name: 'PC controller', slots: 1 }
+];
+const SERVICES = ['7:30 am', '5:00 pm'];
+
+let ready = false;
+async function ensureVolSchema(db) {
+  await ensureSchema(db);
+  if (ready) return;
+  await db.batch(SCHEMA.map(function (sql) { return db.prepare(sql); }));
+  ready = true;
+}
+
+function nowIso() { return new Date().toISOString(); }
+
+// ---------- roster helpers (kept in step with the page) ----------
+function sundaysOf(month) {
+  const [y, m] = month.split('-').map(Number);
+  const out = [];
+  const d = new Date(Date.UTC(y, m - 1, 1));
+  while (d.getUTCMonth() === m - 1) {
+    if (d.getUTCDay() === 0) out.push(d.toISOString().slice(0, 10));
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return out;
+}
+
+function parseKey(key) {
+  const p = String(key).split('|');
+  return { date: p[0], service: p[1], roleId: p[2], slot: Number(p[3]) };
+}
+
+function slotKeysOf(month) {
+  const keys = [];
+  sundaysOf(month).forEach(function (date) {
+    SERVICES.forEach(function (_, s) {
+      ROLES.forEach(function (r) {
+        for (let i = 0; i < r.slots; i++) keys.push(date + '|' + s + '|' + r.id + '|' + i);
+      });
+    });
+  });
+  return keys;
+}
+
+function roleName(roleId, slot) {
+  const r = ROLES.find(function (x) { return x.id === roleId; });
+  if (!r) return roleId;
+  return r.slots > 1 ? r.name + ' ' + (slot + 1) : r.name;
+}
+
+function serviceLabel(service) {
+  const i = Number(service);
+  return Number.isInteger(i) && SERVICES[i] ? SERVICES[i] + ' service' : 'Event';
+}
+
+function prettyDate(iso) {
+  const d = new Date(iso + 'T00:00:00Z');
+  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+
+function describeSlot(key) {
+  const p = parseKey(key);
+  return roleName(p.roleId, p.slot) + ', ' + prettyDate(p.date) + ' (' + serviceLabel(p.service) + ')';
+}
+
+async function loadAll(db) {
+  const row = await db.prepare('SELECT data FROM app_state WHERE id = 1').first().catch(function () { return null; });
+  const state = row ? JSON.parse(row.data) : null;
+  const slots = await db.prepare('SELECT slot_key, member_id, kind, at FROM vol_slots').all();
+  const away = await db.prepare('SELECT member_id, month, dates, replied_at FROM vol_away').all();
+  return {
+    state: state,
+    slots: (slots.results || []),
+    away: (away.results || []).map(function (r) {
+      return { memberId: r.member_id, month: r.month, dates: JSON.parse(r.dates), repliedAt: r.replied_at };
+    })
+  };
+}
+
+// The coordinator's roster with volunteer changes laid on top.
+// "cant": the volunteer gave the slot back -> empty (only while they are still in it)
+// "took": a volunteer took an empty slot -> them (only while it is still empty)
+export function effectiveCells(cells, slots) {
+  const out = Object.assign({}, cells || {});
+  slots.forEach(function (s) {
+    if (s.kind === 'cant' && out[s.slot_key] === s.member_id) out[s.slot_key] = null;
+    if (s.kind === 'took' && !out[s.slot_key]) out[s.slot_key] = s.member_id;
+  });
+  return out;
+}
+
+function isAway(all, memberId, date) {
+  const st = all.state;
+  const fromCoord = (st.away || []).some(function (a) { return a.memberId === memberId && a.from <= date && date <= a.to; });
+  if (fromCoord) return true;
+  return all.away.some(function (a) { return a.memberId === memberId && a.dates.indexOf(date) !== -1; });
+}
+
+function servesAt(member, service) {
+  const i = Number(service);
+  if (!Number.isInteger(i)) return true;
+  return !member.services || member.services.length === 0 || member.services.indexOf(i) !== -1;
+}
+
+function activeMonth(all) {
+  const st = all.state;
+  if (!st || !st.month || !st.roster || st.roster.month !== st.month) return null;
+  return st.month;
+}
+
+function isPublished(all) {
+  const m = activeMonth(all);
+  return !!(m && all.state.published && all.state.published[m]);
+}
+
+function fitsSlot(all, cells, member, key) {
+  if (cells[key]) return false;
+  const p = parseKey(key);
+  if (member.onBreak) return false;
+  if ((member.roles || []).indexOf(p.roleId) === -1) return false;
+  if (!servesAt(member, p.service)) return false;
+  if (isAway(all, member.id, p.date)) return false;
+  // said "can't make it" for something that day
+  if (all.slots.some(function (s) { return s.kind === 'cant' && s.member_id === member.id && s.slot_key.indexOf(p.date + '|') === 0; })) return false;
+  const keys = Object.keys(cells);
+  if (keys.some(function (k) { return k.indexOf(p.date + '|') === 0 && cells[k] === member.id; })) return false;
+  const count = keys.filter(function (k) { return cells[k] === member.id; }).length;
+  return count < (all.state.cap || 3);
+}
+
+async function addLog(db, text) {
+  await db.prepare('INSERT INTO vol_log (at, text) VALUES (?, ?)').bind(nowIso(), text).run();
+  await db.prepare('DELETE FROM vol_log WHERE id NOT IN (SELECT id FROM vol_log ORDER BY id DESC LIMIT 50)').run();
+}
+
+// ---------- sessions ----------
+function volCookie(token, maxAge, request) {
+  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
+  return 'vsession=' + token + '; HttpOnly' + secure + '; SameSite=Lax; Path=/; Max-Age=' + maxAge;
+}
+
+async function currentVolunteer(request, env) {
+  const token = getCookie(request, 'vsession');
+  if (!token) return null;
+  const hash = await sha256Hex(token);
+  const row = await env.DB.prepare('SELECT member_id, expires_at FROM volunteer_sessions WHERE token_hash = ?').bind(hash).first();
+  if (!row || row.expires_at < nowIso()) return null;
+  // the link must still be on (a reset link signs everyone out of that member)
+  const link = await env.DB.prepare('SELECT member_id FROM volunteer_links WHERE member_id = ?').bind(row.member_id).first();
+  if (!link) return null;
+  return row.member_id;
+}
+
+async function tooManyWrites(db, memberId) {
+  const since = new Date(Date.now() - 3600000).toISOString();
+  const r = await db.prepare('SELECT COUNT(*) AS n FROM vol_writes WHERE member_id = ? AND at > ?').bind(memberId, since).first();
+  if (r && r.n >= WRITES_PER_HOUR) return true;
+  await db.prepare('INSERT INTO vol_writes (member_id, at) VALUES (?, ?)').bind(memberId, nowIso()).run();
+  await db.prepare('DELETE FROM vol_writes WHERE at < ?').bind(since).run();
+  return false;
+}
+
+// ---------- coordinator routes ----------
+async function coordSummary(env) {
+  const all = await loadAll(env.DB);
+  const links = await env.DB.prepare('SELECT member_id, created_at, last_used_at FROM volunteer_links').all();
+  const log = await env.DB.prepare('SELECT at, text FROM vol_log ORDER BY id DESC LIMIT 15').all();
+  return json({
+    links: (links.results || []).map(function (r) { return { memberId: r.member_id, createdAt: r.created_at, lastUsedAt: r.last_used_at }; }),
+    away: all.away,
+    slots: all.slots.map(function (s) { return { slotKey: s.slot_key, memberId: s.member_id, kind: s.kind, at: s.at }; }),
+    log: (log.results || [])
+  });
+}
+
+async function makeLink(request, env, user) {
+  const body = await readJson(request);
+  const memberId = body && typeof body.memberId === 'string' ? body.memberId.slice(0, 40) : '';
+  const all = await loadAll(env.DB);
+  const member = all.state && (all.state.members || []).find(function (m) { return m.id === memberId; });
+  if (!member) return json({ error: 'no_member', message: 'That member was not found. Save your changes and try again.' }, 404);
+  const token = toHex(randomBytes(32));
+  const hash = await sha256Hex(token);
+  await env.DB.prepare(
+    'INSERT INTO volunteer_links (member_id, token_hash, created_by, created_at, last_used_at) VALUES (?, ?, ?, ?, NULL) ' +
+    'ON CONFLICT(member_id) DO UPDATE SET token_hash = excluded.token_hash, created_by = excluded.created_by, created_at = excluded.created_at, last_used_at = NULL'
+  ).bind(memberId, hash, user.id, nowIso()).run();
+  // a new link signs the old phone out
+  await env.DB.prepare('DELETE FROM volunteer_sessions WHERE member_id = ?').bind(memberId).run();
+  return json({ memberId: memberId, token: token });
+}
+
+async function dropLink(env, memberId) {
+  await env.DB.prepare('DELETE FROM volunteer_links WHERE member_id = ?').bind(memberId).run();
+  await env.DB.prepare('DELETE FROM volunteer_sessions WHERE member_id = ?').bind(memberId).run();
+  return json({ ok: true });
+}
+
+async function resetMonth(request, env) {
+  const body = await readJson(request);
+  const month = body && /^\d{4}-\d{2}$/.test(body.month || '') ? body.month : null;
+  if (!month) return json({ error: 'bad_request' }, 400);
+  await env.DB.prepare('DELETE FROM vol_slots WHERE slot_key LIKE ?').bind(month + '-%').run();
+  return json({ ok: true });
+}
+
+async function clearSlot(request, env) {
+  const body = await readJson(request);
+  const key = body && typeof body.slotKey === 'string' ? body.slotKey.slice(0, 80) : '';
+  if (!key) return json({ error: 'bad_request' }, 400);
+  await env.DB.prepare('DELETE FROM vol_slots WHERE slot_key = ?').bind(key).run();
+  return json({ ok: true });
+}
+
+// ---------- volunteer routes ----------
+async function startVolSession(request, env) {
+  const body = await readJson(request);
+  const token = body && typeof body.token === 'string' ? body.token.trim() : '';
+  if (!/^[0-9a-f]{64}$/.test(token)) return json({ error: 'bad_link', message: 'This link does not work. Ask your coordinator for a new one.' }, 400);
+  const hash = await sha256Hex(token);
+  const link = await env.DB.prepare('SELECT member_id FROM volunteer_links WHERE token_hash = ?').bind(hash).first();
+  if (!link) return json({ error: 'bad_link', message: 'This link no longer works. Ask your coordinator for a new one.' }, 404);
+  const session = toHex(randomBytes(32));
+  const now = new Date();
+  await env.DB.prepare('INSERT INTO volunteer_sessions (token_hash, member_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+    .bind(await sha256Hex(session), link.member_id, now.toISOString(), new Date(now.getTime() + VOL_SESSION_DAYS * 86400000).toISOString()).run();
+  await env.DB.prepare('UPDATE volunteer_links SET last_used_at = ? WHERE member_id = ?').bind(now.toISOString(), link.member_id).run();
+  return json({ ok: true }, 200, { 'set-cookie': volCookie(session, VOL_SESSION_DAYS * 86400, request) });
+}
+
+async function volMe(env, memberId) {
+  const all = await loadAll(env.DB);
+  const st = all.state;
+  const member = st && (st.members || []).find(function (m) { return m.id === memberId; });
+  if (!member) return json({ error: 'no_member', message: 'You are no longer on the member list. Ask your coordinator.' }, 404);
+
+  const month = st.month;
+  const published = isPublished(all);
+  const awayRow = all.away.find(function (a) { return a.memberId === memberId && a.month === month; });
+  const coordAway = sundaysOf(month).filter(function (d) {
+    return (st.away || []).some(function (a) { return a.memberId === memberId && a.from <= d && d <= a.to; });
+  });
+
+  const out = {
+    member: { id: member.id, name: member.name, roles: member.roles || [] },
+    month: month,
+    cap: st.cap || 3,
+    dates: sundaysOf(month),
+    published: published,
+    reply: awayRow ? { dates: awayRow.dates, repliedAt: awayRow.repliedAt } : null,
+    coordAway: coordAway,
+    mine: [],
+    open: [],
+    otherOpen: [],
+    roster: null
+  };
+
+  if (published) {
+    const cells = effectiveCells(st.roster.cells, all.slots);
+    const names = {};
+    (st.members || []).forEach(function (m) { names[m.id] = m.name; });
+    const keys = slotKeysOf(month);
+    out.mine = keys.filter(function (k) { return cells[k] === memberId; }).map(function (k) {
+      const s = all.slots.find(function (x) { return x.slot_key === k && x.member_id === memberId; });
+      return { slotKey: k, confirmed: !!(s && (s.kind === 'ok' || s.kind === 'took')) };
+    });
+    keys.filter(function (k) { return !cells[k]; }).forEach(function (k) {
+      (fitsSlot(all, cells, member, k) ? out.open : out.otherOpen).push(k);
+    });
+    out.roster = keys.map(function (k) { return { slotKey: k, name: cells[k] ? (names[cells[k]] || '') : null, me: cells[k] === memberId }; });
+  }
+  return json(out);
+}
+
+async function volAway(request, env, memberId) {
+  const body = await readJson(request);
+  const all = await loadAll(env.DB);
+  const st = all.state;
+  const member = st && (st.members || []).find(function (m) { return m.id === memberId; });
+  if (!member) return json({ error: 'no_member' }, 404);
+  if (!body || body.month !== st.month) return json({ error: 'wrong_month', message: 'The month has changed. Reload the page.' }, 409);
+  if (isPublished(all)) return json({ error: 'published', message: 'The roster is already out. Tap "I can\'t make it" on a date instead.' }, 409);
+  const allowed = sundaysOf(st.month);
+  const dates = Array.isArray(body.dates) ? body.dates.filter(function (d, i, a) { return allowed.indexOf(d) !== -1 && a.indexOf(d) === i; }) : [];
+  await env.DB.prepare(
+    'INSERT INTO vol_away (member_id, month, dates, replied_at) VALUES (?, ?, ?, ?) ' +
+    'ON CONFLICT(member_id, month) DO UPDATE SET dates = excluded.dates, replied_at = excluded.replied_at'
+  ).bind(memberId, st.month, JSON.stringify(dates), nowIso()).run();
+  await addLog(env.DB, member.name + ' replied: ' + (dates.length ? 'away ' + dates.map(prettyDate).join(', ') : 'free every Sunday') + '.');
+  return json({ ok: true });
+}
+
+async function volSlotAction(request, env, memberId, action) {
+  const body = await readJson(request);
+  const key = body && typeof body.slotKey === 'string' ? body.slotKey.slice(0, 80) : '';
+  const all = await loadAll(env.DB);
+  const st = all.state;
+  const member = st && (st.members || []).find(function (m) { return m.id === memberId; });
+  if (!member) return json({ error: 'no_member' }, 404);
+  if (!isPublished(all)) return json({ error: 'not_published', message: 'The roster is not out yet.' }, 409);
+  if (slotKeysOf(st.month).indexOf(key) === -1) return json({ error: 'bad_slot' }, 400);
+  const cells = effectiveCells(st.roster.cells, all.slots);
+  const now = nowIso();
+  const put = function (kind) {
+    return env.DB.prepare(
+      'INSERT INTO vol_slots (slot_key, member_id, kind, at) VALUES (?, ?, ?, ?) ' +
+      'ON CONFLICT(slot_key) DO UPDATE SET member_id = excluded.member_id, kind = excluded.kind, at = excluded.at'
+    ).bind(key, memberId, kind, now).run();
+  };
+
+  if (action === 'confirm') {
+    if (cells[key] !== memberId) return json({ error: 'not_yours', message: 'That slot is no longer yours. Reload the page.' }, 409);
+    const existing = all.slots.find(function (s) { return s.slot_key === key; });
+    if (!(existing && existing.kind === 'took' && existing.member_id === memberId)) await put('ok');
+    await addLog(env.DB, member.name + ' confirmed ' + describeSlot(key) + '.');
+    return json({ ok: true });
+  }
+  if (action === 'cant') {
+    if (cells[key] !== memberId) return json({ error: 'not_yours', message: 'That slot is no longer yours. Reload the page.' }, 409);
+    const existing = all.slots.find(function (s) { return s.slot_key === key; });
+    if (existing && existing.kind === 'took' && existing.member_id === memberId && st.roster.cells[key] !== memberId) {
+      await env.DB.prepare('DELETE FROM vol_slots WHERE slot_key = ?').bind(key).run(); // give back a slot they took
+    } else {
+      await put('cant');
+    }
+    await addLog(env.DB, member.name + ' can\'t make ' + describeSlot(key) + '. The slot is now open.');
+    return json({ ok: true });
+  }
+  if (action === 'take') {
+    if (!fitsSlot(all, cells, member, key)) return json({ error: 'cannot_take', message: 'Someone else may have taken it, or it no longer fits you. Reload the page.' }, 409);
+    const before = all.slots.find(function (s) { return s.slot_key === key && s.kind === 'cant'; });
+    await put('took');
+    let who = '';
+    if (before) {
+      const prev = (st.members || []).find(function (m) { return m.id === before.member_id; });
+      if (prev) who = ' for ' + prev.name.split(' ')[0];
+    }
+    await addLog(env.DB, member.name + ' took ' + describeSlot(key) + who + '.');
+    return json({ ok: true });
+  }
+  return json({ error: 'not_found' }, 404);
+}
+
+export async function handleVolunteerRoutes(request, env, path) {
+  if (!path.startsWith('/api/vol/') && !path.startsWith('/api/v/')) return null;
+  await ensureVolSchema(env.DB);
+  const write = request.method !== 'GET';
+  if (write && !sameOrigin(request)) return json({ error: 'bad_origin' }, 403);
+
+  if (path.startsWith('/api/vol/')) {
+    const g = await requireActive(request, env);
+    if (g.response) return g.response;
+    if (path === '/api/vol/summary' && request.method === 'GET') return coordSummary(env);
+    if (path === '/api/vol/links' && request.method === 'POST') return makeLink(request, env, g.user);
+    const m = path.match(/^\/api\/vol\/links\/([A-Za-z0-9_-]{1,40})$/);
+    if (m && request.method === 'DELETE') return dropLink(env, m[1]);
+    if (path === '/api/vol/reset' && request.method === 'POST') return resetMonth(request, env);
+    if (path === '/api/vol/clear' && request.method === 'POST') return clearSlot(request, env);
+    return json({ error: 'not_found' }, 404);
+  }
+
+  if (path === '/api/v/session' && request.method === 'POST') return startVolSession(request, env);
+  if (path === '/api/v/logout' && request.method === 'POST') {
+    const token = getCookie(request, 'vsession');
+    if (token) await env.DB.prepare('DELETE FROM volunteer_sessions WHERE token_hash = ?').bind(await sha256Hex(token)).run();
+    return json({ ok: true }, 200, { 'set-cookie': volCookie('', 0, request) });
+  }
+
+  const memberId = await currentVolunteer(request, env);
+  if (!memberId) return json({ error: 'not_signed_in', message: 'Open the link your coordinator sent you.' }, 401);
+  if (path === '/api/v/me' && request.method === 'GET') return volMe(env, memberId);
+  if (write && await tooManyWrites(env.DB, memberId)) {
+    return json({ error: 'slow_down', message: 'Too many changes in a short time. Please wait a while and try again.' }, 429);
+  }
+  if (path === '/api/v/away' && request.method === 'POST') return volAway(request, env, memberId);
+  if (path === '/api/v/confirm' && request.method === 'POST') return volSlotAction(request, env, memberId, 'confirm');
+  if (path === '/api/v/cant' && request.method === 'POST') return volSlotAction(request, env, memberId, 'cant');
+  if (path === '/api/v/take' && request.method === 'POST') return volSlotAction(request, env, memberId, 'take');
+  return json({ error: 'not_found' }, 404);
+}

@@ -1,6 +1,7 @@
 import { onRequestGet, onRequestPut } from '../functions/api/state.js';
 import { handleAuthRoutes, json } from './auth.js';
 import { handlePrototypeRoutes } from './prototype.js';
+import { handleVolunteerRoutes } from './volunteer.js';
 
 export default {
   async fetch(request, env) {
@@ -12,6 +13,8 @@ export default {
       try {
         const proto = await handlePrototypeRoutes(request, env, path);
         if (proto) return proto;
+        const vol = await handleVolunteerRoutes(request, env, path);
+        if (vol) return vol;
         if (path === '/api/state') {
           if (request.method === 'GET') return await onRequestGet({ request, env });
           if (request.method === 'PUT') return await onRequestPut({ request, env });

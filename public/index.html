@@ -1714,6 +1714,70 @@
       color: var(--warn-text);
       font-size: 0.95rem;
     }
+  
+    /* ===== Sprint 1: menu, welcome, volunteers ===== */
+    .top-menu { position: relative; }
+    .menu-panel { position: absolute; right: 0; top: calc(100% + 8px); min-width: 210px; background: var(--surface); color: var(--text); border: 2px solid var(--border-strong); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.18); padding: 6px; z-index: 60; display: flex; flex-direction: column; }
+    .menu-panel[hidden] { display: none; }
+    .menu-item { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 0; background: transparent; color: var(--text); font: inherit; font-weight: 700; text-decoration: none; text-align: left; cursor: pointer; }
+    .menu-item:hover, .menu-item:focus-visible { background: var(--surface-tint); }
+    .menu-item[hidden] { display: none; }
+    .nav-tab.vtab { display: none; }
+    body.vol-mode .nav-tab:not(.vtab) { display: none !important; }
+    body.vol-mode .nav-tab.vtab { display: inline-flex; }
+    body.vol-mode .sync-bar, body.vol-mode .site-footer { display: none !important; }
+    .nav-count { background: #FFFFFF; color: var(--royal-dark); border-radius: 999px; font-size: 0.78rem; padding: 1px 8px; margin-left: 6px; }
+    .nav-count[hidden] { display: none; }
+    .welcome p { font-size: 1.05rem; }
+    .welcome-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 14px; }
+    .welcome-choice { border: 2px solid var(--border); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+    .welcome-choice h3 { margin: 0; }
+    .welcome-choice p { margin: 0; color: var(--text-muted); font-size: 0.98rem; }
+    .v-hello { font-size: 1.45rem; margin: 0 0 4px; }
+    .v-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .v-duty { border: 2px solid var(--border); border-radius: 14px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; background: var(--surface); }
+    .v-duty--ok { border-color: var(--success-border); background: var(--success-bg); }
+    .v-duty--cant { border-color: var(--warn-border); background: var(--warn-bg); }
+    .v-duty-date { font-weight: 800; }
+    .v-duty-role { color: var(--text-muted); font-size: 0.95rem; }
+    .v-duty-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .v-pill { display: inline-block; border-radius: 999px; padding: 3px 10px; font-size: 0.82rem; font-weight: 700; }
+    .v-pill--ok { background: var(--success-border); color: #FFFFFF; }
+    .v-pill--cant { background: var(--warn-solid); color: var(--warn-solid-text); }
+    .v-pill--wait { background: var(--surface-alt); color: var(--text); }
+    .v-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+    .v-day { border: 2px solid var(--success-border); background: var(--success-bg); color: var(--success-text); border-radius: 14px; padding: 12px; text-align: left; cursor: pointer; font: inherit; min-height: 64px; }
+    .v-day b { display: block; font-size: 1.05rem; color: var(--text); }
+    .v-day[aria-pressed="true"] { border-color: var(--warn-border); background: var(--warn-bg); color: var(--warn-text); }
+    .v-day[disabled] { cursor: not-allowed; opacity: 0.85; }
+    .v-done { color: var(--success-text); font-weight: 700; margin: 10px 0 0; }
+    .v-roster-day { border: 2px solid var(--border); border-radius: 14px; overflow: hidden; margin-top: 12px; }
+    .v-roster-day h3 { margin: 0; padding: 10px 14px; background: var(--royal); color: #FFFFFF; font-size: 1rem; }
+    .v-roster-svc { padding: 8px 14px 12px; }
+    .v-roster-svc h4 { margin: 6px 0; font-size: 0.9rem; color: var(--text-muted); }
+    .v-roster-row { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--border); font-size: 0.95rem; }
+    .v-roster-row:last-child { border-bottom: 0; }
+    .v-roster-row.me { font-weight: 800; color: var(--accent); }
+    .v-roster-row .tbc { color: var(--warn-text); font-weight: 700; }
+    .slot-v2 { display: inline-block; margin-top: 3px; border-radius: 999px; padding: 1px 8px; font-size: 0.76rem; font-weight: 700; }
+    .slot-v2--ok { background: var(--success-bg); color: var(--success-text); border: 1px solid var(--success-border); }
+    .slot-v2--cant { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+    .pub-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .pub-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .feed-title { margin: 16px 0 0; font-size: 1rem; }
+    .v-log { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; font-size: 0.93rem; }
+    .v-log li { border-left: 4px solid var(--accent); padding: 4px 10px; background: var(--surface-tint); border-radius: 0 8px 8px 0; }
+    .v-log time { color: var(--text-muted); font-size: 0.82rem; margin-right: 6px; }
+    .reply-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .reply-list { list-style: none; padding: 0; margin: 8px 0 0; }
+    .reply-list li { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+    .reply-list small { color: var(--text-muted); }
+    .reminder-box { width: 100%; min-height: 120px; margin-top: 10px; font: inherit; padding: 10px; border-radius: 12px; border: 2px solid var(--border); background: var(--surface); color: var(--text); box-sizing: border-box; }
+    .link-info { margin: 4px 0 0; font-size: 0.85rem; color: var(--text-muted); }
+    .link-box { margin-top: 12px; padding: 12px; border: 2px dashed var(--accent); border-radius: 12px; }
+    .link-box p { margin: 0 0 6px; }
+    .link-box .coord-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+
   </style>
 </head>
 <body>
@@ -1735,18 +1799,31 @@
           </div>
         </div>
 
-        <button type="button" id="theme-toggle" class="theme-btn" aria-label="Switch colour mode">
-          <span id="theme-icon" aria-hidden="true"></span>
-          <span id="theme-label">Dark mode</span>
-        </button>
+        <div class="top-menu">
+          <button type="button" id="menu-btn" class="theme-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu-panel">
+            <span id="menu-name">Menu</span> <span aria-hidden="true">&#9662;</span>
+          </button>
+          <div id="menu-panel" class="menu-panel" hidden>
+            <a href="#profile" class="menu-item menu-coord" hidden>My profile</a>
+            <a href="#coordinators" class="menu-item" id="menu-coordinators" hidden>Coordinators</a>
+            <button type="button" id="theme-toggle" class="menu-item" aria-label="Switch colour mode">
+              <span id="theme-icon" aria-hidden="true"></span>
+              <span id="theme-label">Dark mode</span>
+            </button>
+            <button type="button" id="menu-logout" class="menu-item" hidden>Log out</button>
+          </div>
+        </div>
       </div>
 
       <nav class="nav-tabs" aria-label="Main pages">
         <a href="#roster" class="nav-tab" data-route="roster">Roster</a>
         <a href="#members" class="nav-tab" data-route="members">Members</a>
         <a href="#availability" class="nav-tab" data-route="availability">Absence Dates</a>
-        <a href="#profile" class="nav-tab" data-route="profile">My profile</a>
-        <a href="#coordinators" class="nav-tab" data-route="coordinators" id="nav-coordinators" hidden>Coordinators</a>
+        <a href="#replies" class="nav-tab" data-route="replies">Replies <span class="nav-count" id="reply-count" hidden></span></a>
+        <a href="#me" class="nav-tab vtab" data-route="me">My serving</a>
+        <a href="#my-dates" class="nav-tab vtab" data-route="my-dates">Away dates</a>
+        <a href="#open" class="nav-tab vtab" data-route="open">Open slots <span class="nav-count" id="v-open-count" hidden></span></a>
+        <a href="#team-roster" class="nav-tab vtab" data-route="team-roster">Full roster</a>
       </nav>
     </div>
   </header>
@@ -1808,58 +1885,6 @@
         return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
       }
 
-      // Example data for demos and testing (loaded only when the user asks)
-      var EXAMPLE_MEMBERS = [
-        ['Grace Lau', ['lit', 'sr'], '41–60', [0, 1], 'Public reading', 'Bible study'],
-        ['Daniel Ting', ['wl', 'lit'], '26–40', [0, 1], 'Leading worship, guitar', 'Music'],
-        ['Ruth Tiong', ['sr', 'wl'], '18–25', [1], 'Singing', 'Youth ministry'],
-        ['Samuel Hii', ['pia'], '13–17', [0, 1], 'Piano', 'Music'],
-        ['Joshua Chan', ['pia', 'us'], '18–25', [0, 1], 'Keyboard', 'Music'],
-        ['Michael Wong', ['pc', 'us'], '26–40', [0, 1], 'Computers', 'Technology'],
-        ['Sarah Lau', ['us'], '26–40', [0, 1], 'Hospitality', 'Welcoming newcomers'],
-        ['Peter Ling', ['pa'], '41–60', [0], 'Sound systems', 'Technology'],
-        ['Stephen Lim', ['pa', 'pc'], '18–25', [0, 1], 'Sound mixing', 'Media'],
-        ['Mary Wong', ['us', 'lit'], '61 and above', [0, 1], 'Welcoming', 'Prayer ministry'],
-        ['Rebecca Sia', ['us', 'sr'], '41–60', [0, 1], 'Hospitality', 'Welcoming newcomers'],
-        ['Jonathan Yii', ['us', 'lit'], '13–17', [0, 1], '', 'Leading'],
-        ['Naomi Hii', ['pia', 'wl'], '18–25', [0, 1], 'Piano, singing', 'Music'],
-        ['Philip Ding', ['pa', 'pc'], '26–40', [0, 1], 'Audio, slides', 'Media'],
-        ['Lois Chua', ['us'], '26–40', [0, 1], 'Welcoming', 'Children'],
-        ['Nathan Ho', ['wl', 'sr'], '18–25', [0, 1], 'Leading worship', 'Youth ministry']
-      ];
-
-      function createExampleState(month, cap) {
-        var members = EXAMPLE_MEMBERS.map(function (e, idx) {
-          return { id: 'm' + (idx + 1), name: e[0], roles: e[1].slice(), stage: e[2], services: e[3].slice(), gifts: e[4], interests: e[5] };
-        });
-        var id = function (name) {
-          var f = members.find(function (m) { return m.name === name; });
-          return f ? f.id : '';
-        };
-        members.find(function (m) { return m.name === 'Mary Wong'; }).onBreak = true;
-
-        // Absence dates placed inside the chosen month so they show up straight away
-        var sundays = getSundaysOfMonth(month);
-        var sun2 = sundays[1] || sundays[0];
-        var sun3 = sundays[2] || sundays[sundays.length - 1];
-        var weekEnd = toIsoDate(new Date(parseIso(sun3).getTime() + 6 * 86400000));
-
-        return {
-          members: members,
-          away: [
-            { id: 'a1', memberId: id('Daniel Ting'), from: sun2, to: sun2, note: 'Work trip' },
-            { id: 'a2', memberId: id('Grace Lau'), from: sun3, to: weekEnd, note: 'Balik kampung' }
-          ],
-          pairs: [
-            { id: 'p1', a: id('Michael Wong'), b: id('Sarah Lau'), type: 'together' },
-            { id: 'p2', a: id('Peter Ling'), b: id('Stephen Lim'), type: 'apart' }
-          ],
-          cap: cap || 3,
-          month: month,
-          roster: null
-        };
-      }
-
       function createEmptyState() {
         return {
           members: [],
@@ -1867,7 +1892,8 @@
           pairs: [],
           cap: 3,
           month: currentMonth(),
-          roster: null
+          roster: null,
+          published: {}
         };
       }
 
@@ -1894,7 +1920,8 @@
           pairs: Array.isArray(parsed.pairs) ? parsed.pairs : [],
           cap: clampCap(parsed.cap),
           month: typeof parsed.month === 'string' && /^\d{4}-\d{2}$/.test(parsed.month) ? parsed.month : currentMonth(),
-          roster: parsed.roster && typeof parsed.roster === 'object' ? parsed.roster : null
+          roster: parsed.roster && typeof parsed.roster === 'object' ? parsed.roster : null,
+          published: parsed.published && typeof parsed.published === 'object' ? parsed.published : {}
         };
       }
 
@@ -1921,7 +1948,10 @@
             sync.loaded = true;
             sync.status = 'saved';
             sync.message = '';
+            applyVolOverlay();
             render();
+            refreshVolData();
+            startVolPolling();
           })
           .catch(function () {
             sync.status = 'error';
@@ -1968,6 +1998,7 @@
               checkAuth();
             } else if (r.res.status === 409) {
               state = r.body.data ? normalizeState(r.body.data) : createEmptyState();
+              applyVolOverlay();
               sync.version = r.body.version || 0;
               sync.updatedBy = r.body.updatedBy || null;
               sync.status = 'conflict';
@@ -2226,7 +2257,7 @@
       function isMemberAwayOnDate(memberId, isoDate) {
         return state.away.some(function (a) {
           return a.memberId === memberId && a.from <= isoDate && isoDate <= a.to;
-        });
+        }) || volAwayHas(memberId, isoDate);
       }
 
       function makeSlotKey(date, serviceIndex, roleId, slotIndex) {
@@ -2690,7 +2721,7 @@
           '</section>';
 
         var noMembersNote = state.members.length === 0
-          ? '<div class="notice-bar" role="status">No members yet. Add members on the <a href="#members">Members</a> page, then generate the roster.<div class="empty-actions"><button type="button" class="btn btn-secondary btn-sm load-example-btn">Load example data (for trying out)</button></div></div>'
+          ? '<div class="notice-bar" role="status">No members yet. Add members on the <a href="#members">Members</a> page, then generate the roster.</div>'
           : '';
         controlsHtml = noMembersNote + controlsHtml;
 
@@ -3076,15 +3107,12 @@
         var pairsHtml =
           '<section class="panel" aria-labelledby="pairs-heading">' +
             '<h2 id="pairs-heading" class="panel-title">Special arrangements</h2>' +
-            '<p class="panel-sub">Couples who should serve on the same Sunday, or members who should not serve on the same Sunday.</p>' +
+            '<p class="panel-sub">Link two members who should serve on the same Sunday, such as married couples.</p>' +
             (state.members.length < 2 ? '<p class="empty-note">Add at least two members first.</p>' : '<form id="add-pair-form" class="pair-form">' +
               '<div class="field"><label for="pair-a-select">Member</label><select id="pair-a-select" class="input">' + pairOptions(ui.pairA) + '</select></div>' +
               '<div class="field"><label for="pair-b-select">And member</label><select id="pair-b-select" class="input">' + pairOptions(ui.pairB) + '</select></div>' +
-              '<div class="field"><label for="pair-type-select">Arrangement</label><select id="pair-type-select" class="input">' +
-                '<option value="together"' + (ui.pairType === 'together' ? ' selected' : '') + '>Serve together</option>' +
-                '<option value="apart"' + (ui.pairType === 'apart' ? ' selected' : '') + '>Keep apart</option>' +
-              '</select></div>' +
-              '<button type="submit" class="btn btn-primary">Add arrangement</button>' +
+              '<input type="hidden" id="pair-type-select" value="together" />' +
+              '<button type="submit" class="btn btn-primary">Serve together</button>' +
             '</form>') +
             (ui.pairError ? '<div class="form-error" role="alert" style="margin-top:10px;">' + escapeHtml(ui.pairError) + '</div>' : '') +
             (state.members.length < 2 ? '' : '<div class="pair-list">' + (pairRows || '<p class="empty-note">No special arrangements. Add one only if two members must serve together or apart.</p>') + '</div>') +
@@ -3096,7 +3124,7 @@
             '<h2 id="members-list-heading" class="panel-title">Church volunteers (' + state.members.length + ')</h2>' +
             (state.members.length ? '<p class="panel-sub">Tap Edit to change a member\'s details.</p>' : '') +
             (state.members.length === 0
-              ? '<div class="empty-note">No members yet. Use Add Member above to get started.<div class="empty-actions"><button type="button" class="btn btn-secondary btn-sm load-example-btn">Load example data (for trying out)</button></div></div>'
+              ? '<div class="empty-note">No members yet. Use Add Member above to get started.</div>'
               : '<div class="field member-search">' +
                   '<label for="member-search-input">Find a member</label>' +
                   '<input id="member-search-input" class="input" type="search" autocomplete="off" placeholder="Type a name" value="' + escapeHtml(ui.memberSearch) + '" />' +
@@ -3362,7 +3390,7 @@
       // ---- Coordinator accounts: log in, sign up, profile, coordinators (admin) ----
       var auth = {
         user: null,
-        mode: 'login',        // login | signup | waiting | change | offline
+        mode: 'welcome',       // login | signup | waiting | change | offline
         message: '',
         messageOk: false,
         busy: false,
@@ -3432,8 +3460,7 @@
         return api('GET', '/api/auth/me').then(function (r) {
           if (r.status === 401) {
             auth.user = null;
-            showAuth(auth.mode === 'signup' ? 'signup' : 'login');
-            return;
+            return volOrWelcome();
           }
           if (!r.ok) throw new Error('HTTP ' + r.status);
           auth.user = r.body.user;
@@ -3525,7 +3552,7 @@
                 '<div class="field"><label for="login-email">Email</label><input id="login-email" name="email" type="email" class="input" autocomplete="email" required></div>' +
                 '<div class="field"><label for="login-password">Password</label><input id="login-password" name="password" type="password" class="input" autocomplete="current-password" required></div>' +
                 '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Logging in…' : 'Log in') + '</button>' +
-                '<p class="form-note">Forgot your password? Ask Miss Tian or another admin to reset it.</p>' +
+                '<p class="form-note">Forgot your password? Ask an admin to reset it.</p>' +
               '</form>' +
             '</section>' +
             '<p class="auth-switch">New coordinator?<button type="button" class="link-btn" data-auth-mode="signup">Create an account</button></p>';
@@ -3554,7 +3581,7 @@
               '<h2 id="auth-title" class="panel-title">Waiting for approval</h2>' +
               msgHtml(auth.message, auth.messageOk) +
               '<p>Thanks, <strong>' + escapeHtml(auth.user ? auth.user.fullName : '') + '</strong>. Your account is made.</p>' +
-              '<p>Before you can see the roster, an admin (such as Miss Tian) needs to approve you. Ask them to open <strong>Coordinators</strong> and tap <strong>Approve</strong>.</p>' +
+              '<p>Before you can see the roster, an admin needs to approve you. Ask them to open <strong>Coordinators</strong> and tap <strong>Approve</strong>.</p>' +
               '<div class="coord-actions" style="margin-top:14px;">' +
                 '<button type="button" class="btn btn-primary" id="auth-recheck-btn"' + busy + '>I have been approved</button>' +
                 '<button type="button" class="btn btn-secondary" id="logout-btn">Log out</button>' +
@@ -3697,7 +3724,8 @@
         api('POST', '/api/auth/logout').catch(function () {}).then(function () {
           auth.user = null;
           resetAppData();
-          showAuth('login', 'You are logged out.', true);
+          clearInterval(volData.timer);
+          showAuth('welcome', 'You are logged out.', true);
         });
       }
 
@@ -3997,18 +4025,6 @@
         }
 
         if (handleAuthClick(target)) {
-          return;
-        }
-
-        // Load example data (only offered when there are no members)
-        if (target.closest('.load-example-btn')) {
-          if (state.members.length === 0) {
-            state = createExampleState(state.month, state.cap);
-            ui.justGenerated = false;
-            ui.memberSearch = '';
-            saveState();
-            render();
-          }
           return;
         }
 
@@ -4537,7 +4553,619 @@
       document.body.classList.add('auth-mode');
       var bootAuth = document.getElementById('auth-view');
       if (bootAuth) bootAuth.innerHTML = '<div class="auth-wrap"><div class="empty-note">Checking your account…</div></div>';
-      checkAuth();
+
+      // =====================================================================
+      // Sprint 1: volunteers use the app too
+      //   Volunteers: personal link sign-in, My serving (confirm / can't make it),
+      //   Away dates, Open slots, Full roster.
+      //   Coordinators: Get link per member, Volunteer replies tab, Publish roster,
+      //   live slot status and a feed of the latest volunteer updates.
+      // Volunteer actions live in their own tables on the server and are laid on top
+      // of the coordinator's roster, so they never clash with a coordinator's save.
+      // =====================================================================
+      var volData = { links: [], away: [], slots: [], log: [], loaded: false, timer: null };
+      var vol = { active: false, me: null, msg: '', err: '', draft: null, busy: false, loading: false };
+
+      function nowIso() { return new Date().toISOString(); }
+
+      function timeAgo(iso) {
+        if (!iso) return '';
+        var s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+        if (s < 60) return 'just now';
+        if (s < 3600) return Math.round(s / 60) + ' min ago';
+        if (s < 86400) return Math.round(s / 3600) + ' h ago';
+        return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+      }
+
+      function slotWords(key) {
+        var p = parseSlotKey(key);
+        var role = ROLES.find(function (r) { return r.id === p.roleId; });
+        var roleName = role ? (role.slotsPerService > 1 ? role.name + ' ' + (p.slotIndex + 1) : role.name) : p.roleId;
+        return { date: formatShortSun(p.date), svc: (SERVICES[p.serviceIndex] || '') + ' service', role: roleName };
+      }
+
+      function firstNameOf(id) {
+        var m = getMemberById(id);
+        return m ? m.name.split(' ')[0] : 'Someone';
+      }
+
+      // ---------- coordinator: volunteer data from the server ----------
+      function volAwayHas(memberId, isoDate) {
+        return volData.away.some(function (a) { return a.memberId === memberId && a.dates.indexOf(isoDate) !== -1; });
+      }
+
+      // Lay volunteer changes on top of the roster (same rules as the server)
+      function applyVolOverlay() {
+        if (!state.roster || !state.roster.cells) return;
+        volData.slots.forEach(function (s) {
+          if (!(s.slotKey in state.roster.cells)) return;
+          if (s.kind === 'cant' && state.roster.cells[s.slotKey] === s.memberId) state.roster.cells[s.slotKey] = null;
+          if (s.kind === 'took' && !state.roster.cells[s.slotKey]) state.roster.cells[s.slotKey] = s.memberId;
+        });
+      }
+
+      function slotStatus(key) {
+        var s = volData.slots.find(function (x) { return x.slotKey === key; });
+        if (!s || !state.roster) return null;
+        var cell = state.roster.cells[key];
+        if ((s.kind === 'ok' || s.kind === 'took') && cell === s.memberId) return { kind: 'ok', by: s.memberId };
+        if (s.kind === 'cant' && !cell) return { kind: 'cant', by: s.memberId };
+        return null;
+      }
+
+      function refreshVolData(rerender) {
+        if (!auth.user || vol.active) return Promise.resolve();
+        return api('GET', '/api/vol/summary').then(function (r) {
+          if (!r.ok) return;
+          volData.links = r.body.links || [];
+          volData.away = r.body.away || [];
+          volData.slots = r.body.slots || [];
+          volData.log = r.body.log || [];
+          volData.loaded = true;
+          applyVolOverlay();
+          if (rerender !== false && !ui.editingSlotKey && !document.activeElement.matches('input, textarea, select')) render();
+        }).catch(function () {});
+      }
+
+      function startVolPolling() {
+        clearInterval(volData.timer);
+        volData.timer = setInterval(function () { if (!document.hidden) refreshVolData(); }, 30000);
+      }
+
+      // ---------- top-right menu ----------
+      function updateMenu() {
+        var who = document.getElementById('menu-name');
+        var isCoord = !!auth.user && !vol.active && !document.body.classList.contains('auth-mode');
+        var isVol = vol.active;
+        if (who) who.textContent = isCoord ? auth.user.fullName.split(' ')[0] : (isVol && vol.me ? vol.me.member.name.split(' ')[0] : 'Menu');
+        document.querySelectorAll('.menu-coord').forEach(function (el) { el.hidden = !isCoord; });
+        var admin = document.getElementById('menu-coordinators');
+        if (admin) admin.hidden = !(isCoord && auth.user.isAdmin);
+        var out = document.getElementById('menu-logout');
+        if (out) out.hidden = !(isCoord || isVol);
+      }
+
+      function closeMenu() {
+        var panel = document.getElementById('menu-panel');
+        var btn = document.getElementById('menu-btn');
+        if (panel) panel.hidden = true;
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+      }
+
+      // ---------- welcome page (not signed in) ----------
+      var renderAuthV1 = renderAuth;
+      renderAuth = function () {
+        updateMenu();
+        if (auth.mode !== 'welcome') {
+          renderAuthV1();
+          var box0 = document.getElementById('auth-view');
+          var sw = box0 && box0.querySelector('.auth-switch');
+          if (sw && (auth.mode === 'login' || auth.mode === 'signup')) {
+            sw.insertAdjacentHTML('afterend', '<p class="auth-switch"><button type="button" class="link-btn" data-auth-mode="welcome">Back to start</button></p>');
+          }
+          return;
+        }
+        var box = document.getElementById('auth-view');
+        box.innerHTML =
+          '<section class="panel welcome" aria-labelledby="welcome-title">' +
+            '<h2 id="welcome-title" class="panel-title">Plan the Sunday roster together</h2>' +
+            '<p>Coordinators make a fair monthly roster in minutes. Volunteers see their own serving dates, tell us when they are away, and confirm, all from their phone.</p>' +
+            (auth.message ? msgHtml(auth.message, auth.messageOk) : '') +
+            '<div class="welcome-choices">' +
+              '<div class="welcome-choice"><h3>Coordinators</h3><p>Plan the roster, members and absence dates.</p>' +
+                '<button type="button" class="btn btn-primary" data-auth-mode="login">Coordinator log in</button>' +
+                '<button type="button" class="link-btn" data-auth-mode="signup">New coordinator? Create an account</button></div>' +
+              '<div class="welcome-choice"><h3>Volunteers</h3><p>No account needed. Open the personal link your coordinator sent you on WhatsApp.</p></div>' +
+            '</div>' +
+          '</section>';
+      };
+
+      function volOrWelcome() {
+        return api('GET', '/api/v/me').then(function (r) {
+          if (r.ok) { enterVolunteer(r.body); return; }
+          showAuth(auth.mode === 'signup' || auth.mode === 'login' ? auth.mode : 'welcome', auth.mode === 'welcome' ? auth.message : '');
+        }).catch(function () { showAuth('offline'); });
+      }
+
+      // ---------- volunteer mode ----------
+      function enterVolunteer(me) {
+        vol.active = true;
+        vol.me = me;
+        auth.user = null;
+        document.body.classList.remove('auth-mode');
+        document.body.classList.add('vol-mode');
+        var authBox = document.getElementById('auth-view');
+        if (authBox) authBox.innerHTML = '';
+        if (!/^#(me|my-dates|open|team-roster)$/.test(window.location.hash)) {
+          history.replaceState(null, '', window.location.pathname + '#me');
+        }
+        render();
+      }
+
+      function loadMe() {
+        vol.loading = true;
+        return api('GET', '/api/v/me').then(function (r) {
+          vol.loading = false;
+          if (r.status === 401) { leaveVolunteer('This link no longer works. Ask your coordinator for a new one.'); return; }
+          if (!r.ok) { vol.err = (r.body && r.body.message) || 'Could not load your roster. Try again.'; render(); return; }
+          vol.me = r.body;
+          render();
+        }).catch(function () { vol.loading = false; vol.err = 'Could not reach the app. Check your internet connection.'; render(); });
+      }
+
+      function leaveVolunteer(message) {
+        vol.active = false;
+        vol.me = null;
+        vol.draft = null;
+        document.body.classList.remove('vol-mode');
+        history.replaceState(null, '', window.location.pathname);
+        showAuth('welcome', message || '', !message);
+      }
+
+      function volAction(path, body, okMsg, after) {
+        if (vol.busy) return;
+        vol.busy = true;
+        vol.err = '';
+        render();
+        api('POST', path, body).then(function (r) {
+          vol.busy = false;
+          if (r.status === 401) { leaveVolunteer('This link no longer works. Ask your coordinator for a new one.'); return; }
+          if (!r.ok) { vol.err = (r.body && r.body.message) || 'That did not work. Please try again.'; vol.msg = ''; return loadMe(); }
+          vol.msg = okMsg;
+          if (after) after();
+          return loadMe();
+        }).catch(function () { vol.busy = false; vol.err = 'Could not reach the app. Check your internet connection.'; render(); });
+      }
+
+      function volRoute() {
+        var h = window.location.hash.replace('#', '');
+        return ['me', 'my-dates', 'open', 'team-roster'].indexOf(h) !== -1 ? h : 'me';
+      }
+
+      function volNotice() {
+        return (vol.msg ? '<p class="v-done" role="status">' + escapeHtml(vol.msg) + '</p>' : '') +
+          (vol.err ? '<div class="form-msg" role="alert">' + escapeHtml(vol.err) + '</div>' : '');
+      }
+
+      function renderVolHome() {
+        var me = vol.me;
+        var month = formatMonthTitle(me.month);
+        var html = '<section class="panel"><h2 class="v-hello">Hi ' + escapeHtml(me.member.name.split(' ')[0]) + '</h2>' +
+          '<p class="panel-sub" style="margin:0;">Your serving for ' + escapeHtml(month) + '.</p>' + volNotice() + '</section>';
+        if (!me.published) {
+          return html + '<section class="panel"><h3 class="panel-title">The ' + escapeHtml(month) + ' roster is not out yet</h3>' +
+            (me.reply
+              ? '<p class="v-done">You told us your away dates (' + escapeHtml(timeAgo(me.reply.repliedAt)) + '). Thank you!</p><p class="panel-sub">You can still change them until the roster is out.</p><a class="btn btn-secondary" href="#my-dates">Change my away dates</a>'
+              : '<p>The coordinator is planning it now. Which Sundays are you away? It takes 10 seconds.</p><a class="btn btn-primary" href="#my-dates">Tell us your away dates</a>') +
+            '</section>';
+        }
+        var dis = vol.busy ? ' disabled' : '';
+        var toConfirm = me.mine.filter(function (d) { return !d.confirmed; }).length;
+        html += '<section class="panel"><h3 class="panel-title">My serving dates</h3>' +
+          (me.mine.length
+            ? '<p class="panel-sub" style="margin:0;">' + (toConfirm ? toConfirm + ' to confirm. Tap "I\'ll be there" so the coordinator knows.' : 'All confirmed. Thank you for serving!') + '</p>' +
+              '<ul class="v-list">' + me.mine.map(function (d) {
+                var t = slotWords(d.slotKey);
+                return '<li class="v-duty' + (d.confirmed ? ' v-duty--ok' : '') + '">' +
+                  '<div class="v-duty-main"><div class="v-duty-date">' + escapeHtml(t.date) + ' · ' + escapeHtml(t.svc) + '</div>' +
+                  '<div class="v-duty-role">' + escapeHtml(t.role) + ' ' + (d.confirmed ? '<span class="v-pill v-pill--ok">Confirmed</span>' : '<span class="v-pill v-pill--wait">Please confirm</span>') + '</div></div>' +
+                  '<div class="v-duty-actions">' +
+                    (d.confirmed ? '' : '<button type="button" class="btn btn-primary btn-sm" data-v-ok="' + escapeHtml(d.slotKey) + '"' + dis + '>I\'ll be there</button>') +
+                    '<button type="button" class="btn btn-secondary btn-sm" data-v-cant="' + escapeHtml(d.slotKey) + '"' + dis + '>I can\'t make it</button>' +
+                  '</div></li>';
+              }).join('') + '</ul>'
+            : '<p class="empty-note">You are not on the roster this month. Want to help? See the open slots.</p>') +
+          '</section>';
+        html += '<section class="panel"><h3 class="panel-title">Open slots</h3>' +
+          (me.open.length
+            ? '<p>' + me.open.length + (me.open.length === 1 ? ' slot needs someone, and you can do it.' : ' slots need someone, and you can do them.') + '</p><a class="btn btn-secondary" href="#open">See open slots</a>'
+            : '<p class="empty-note" style="margin:0;">No open slots that fit you right now.</p>') + '</section>';
+        return html;
+      }
+
+      function renderVolDates() {
+        var me = vol.me;
+        if (!vol.draft) {
+          vol.draft = {};
+          me.dates.forEach(function (d) {
+            vol.draft[d] = me.coordAway.indexOf(d) !== -1 || !!(me.reply && me.reply.dates.indexOf(d) !== -1);
+          });
+        }
+        var locked = me.published;
+        var days = me.dates.map(function (d) {
+          var byCoord = me.coordAway.indexOf(d) !== -1;
+          var away = !!vol.draft[d];
+          return '<button type="button" class="v-day" data-v-day="' + d + '" aria-pressed="' + away + '"' + (locked || byCoord ? ' disabled' : '') + '>' +
+            '<b>' + escapeHtml(formatShortSun(d)) + '</b>' + (away ? 'Away' + (byCoord ? ' (told the coordinator)' : '') : 'I can serve') + '</button>';
+        }).join('');
+        return '<section class="panel"><h2 class="panel-title">My away dates · ' + escapeHtml(formatMonthTitle(me.month)) + '</h2>' +
+          (locked
+            ? '<p class="panel-sub">The roster is already out. If you can\'t make a date, go to <a href="#me">My serving</a> and tap "I can\'t make it".</p>'
+            : '<p class="panel-sub">Tap a Sunday you are <strong>away</strong>. Green means you can serve.</p>') +
+          volNotice() +
+          '<div class="v-days">' + days + '</div>' +
+          (locked ? '' : '<button type="button" class="btn btn-primary" id="v-send-dates"' + (vol.busy ? ' disabled' : '') + '>' + (me.reply ? 'Update my reply' : 'Send my reply') + '</button>') +
+          (me.reply ? '<p class="v-done" style="margin-top:10px;">Reply sent ' + escapeHtml(timeAgo(me.reply.repliedAt)) + '.</p>' : '') +
+          '</section>';
+      }
+
+      function renderVolOpen() {
+        var me = vol.me;
+        if (!me.published) return '<section class="panel"><h2 class="panel-title">Open slots</h2><p class="empty-note">The roster is not out yet.</p></section>';
+        var row = function (k, canTake) {
+          var t = slotWords(k);
+          return '<li class="v-duty' + (canTake ? '' : ' v-duty--cant') + '"><div class="v-duty-main"><div class="v-duty-date">' + escapeHtml(t.date) + ' · ' + escapeHtml(t.svc) + '</div>' +
+            '<div class="v-duty-role">' + escapeHtml(t.role) + '</div></div>' +
+            (canTake ? '<div class="v-duty-actions"><button type="button" class="btn btn-primary btn-sm" data-v-take="' + escapeHtml(k) + '"' + (vol.busy ? ' disabled' : '') + '>I\'ll take it</button></div>' : '') + '</li>';
+        };
+        return '<section class="panel"><h2 class="panel-title">Open slots you can take</h2>' +
+          '<p class="panel-sub">Only roles you serve in, on Sundays you are free, and within the monthly limit of ' + me.cap + '.</p>' + volNotice() +
+          (me.open.length ? '<ul class="v-list">' + me.open.map(function (k) { return row(k, true); }).join('') + '</ul>' : '<p class="empty-note">Nothing that fits you right now.</p>') +
+          '</section>' +
+          (me.otherOpen.length
+            ? '<section class="panel"><h3 class="panel-title">Other open slots</h3><p class="panel-sub">These need someone with a different role. Know someone? Tell them.</p><ul class="v-list">' +
+              me.otherOpen.map(function (k) { return row(k, false); }).join('') + '</ul></section>'
+            : '');
+      }
+
+      function renderVolRoster() {
+        var me = vol.me;
+        if (!me.published) return '<section class="panel"><h2 class="panel-title">Roster</h2><p class="empty-note">The roster for ' + escapeHtml(formatMonthTitle(me.month)) + ' is not out yet.</p></section>';
+        var byKey = {};
+        me.roster.forEach(function (r) { byKey[r.slotKey] = r; });
+        var days = me.dates.map(function (d) {
+          var svcs = SERVICES.map(function (label, sIdx) {
+            var rows = '';
+            ROLES.forEach(function (role) {
+              for (var i = 0; i < role.slotsPerService; i++) {
+                var r = byKey[makeSlotKey(d, sIdx, role.id, i)] || {};
+                rows += '<div class="v-roster-row' + (r.me ? ' me' : '') + '"><span>' + escapeHtml(role.slotsPerService > 1 ? role.name + ' ' + (i + 1) : role.name) + '</span>' +
+                  (r.name ? '<span>' + escapeHtml(r.name) + '</span>' : '<span class="tbc">Needs someone</span>') + '</div>';
+              }
+            });
+            return '<div class="v-roster-svc"><h4>' + escapeHtml(label) + ' service</h4>' + rows + '</div>';
+          }).join('');
+          return '<div class="v-roster-day"><h3>' + escapeHtml(formatShortSun(d)) + '</h3>' + svcs + '</div>';
+        }).join('');
+        return '<section class="panel"><h2 class="panel-title">Full roster · ' + escapeHtml(formatMonthTitle(me.month)) + '</h2>' +
+          '<p class="panel-sub">Your name is highlighted. This page always shows the latest version.</p>' + days + '</section>';
+      }
+
+      function renderVolunteer() {
+        var route = volRoute();
+        ui.route = route;
+        syncNavTabs();
+        updateMenu();
+        var n = vol.me && vol.me.published ? vol.me.open.length : 0;
+        var badge = document.getElementById('v-open-count');
+        if (badge) { badge.textContent = n; badge.hidden = n === 0; }
+        var c = document.getElementById('app-view');
+        if (!vol.me) { c.innerHTML = '<div class="empty-note">Loading…</div>'; return; }
+        if (route === 'my-dates') c.innerHTML = renderVolDates();
+        else if (route === 'open') c.innerHTML = renderVolOpen();
+        else if (route === 'team-roster') c.innerHTML = renderVolRoster();
+        else c.innerHTML = renderVolHome();
+      }
+
+      // ---------- coordinator: replies tab (F8) ----------
+      function reminderText(missing) {
+        var link = window.location.origin + '/';
+        return 'Hi! A reminder from the English congregation roster team. We are planning the ' + formatMonthTitle(state.month) + ' roster. ' +
+          'Please open your personal roster link and tell us which Sundays you are away (it takes 10 seconds). ' +
+          'Lost your link? Reply here and we will send it again.\n\nThank you for serving!' +
+          (missing.length ? '\n\n(Not replied yet: ' + missing.map(function (m) { return m.name; }).join(', ') + ')' : '') +
+          '\n\n' + link;
+      }
+
+      function renderRepliesScreen() {
+        var month = state.month;
+        var replied = {};
+        volData.away.forEach(function (a) { if (a.month === month) replied[a.memberId] = a; });
+        var members = state.members.filter(function (m) { return !m.onBreak; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+        var done = members.filter(function (m) { return replied[m.id]; });
+        var missing = members.filter(function (m) { return !replied[m.id]; });
+        var hasLink = {};
+        volData.links.forEach(function (l) { hasLink[l.memberId] = l; });
+        var pct = members.length ? Math.round(done.length / members.length * 100) : 0;
+        if (!members.length) {
+          return '<section class="panel"><h2 class="panel-title">Volunteer replies</h2><p class="empty-note">No members yet. Add members on the <a href="#members">Members</a> page, then send each one their link.</p></section>';
+        }
+        return '<section class="summary-strip summary-simple" aria-label="Replies">' +
+            '<div class="sum-head"><span class="sum-big">' + done.length + ' of ' + members.length + '</span> volunteers told us their away dates for ' + escapeHtml(formatMonthTitle(month)) + '</div>' +
+            '<div class="sum-bar" role="progressbar" aria-label="Replies" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%"></span></div>' +
+            '<ul class="sum-todo"><li>Replies count as absence dates straight away, so <a href="#roster">Generate</a> already uses them.</li></ul>' +
+          '</section>' +
+          '<div class="reply-cols">' +
+            '<section class="panel"><h2 class="panel-title">Not replied yet (' + missing.length + ')</h2>' +
+              (missing.length
+                ? '<ul class="reply-list">' + missing.map(function (m) {
+                    return '<li><span>' + escapeHtml(m.name) + '</span><small>' + (hasLink[m.id] ? (hasLink[m.id].lastUsedAt ? 'link opened' : 'link not opened yet') : 'no link yet') + '</small></li>';
+                  }).join('') + '</ul>' +
+                  '<p class="panel-sub" style="margin-top:12px;">Send one reminder in the WhatsApp group instead of messaging each person.</p>' +
+                  '<button type="button" class="btn btn-primary" id="copy-reminder-btn">Copy reminder message</button>' +
+                  (ui.v2CopyMsg ? ' <span class="pdf-status" role="status">' + escapeHtml(ui.v2CopyMsg) + '</span>' : '') +
+                  '<textarea class="reminder-box" id="reminder-text" readonly aria-label="Reminder message">' + escapeHtml(reminderText(missing)) + '</textarea>'
+                : '<p class="v-done">Everyone has replied.</p>') +
+            '</section>' +
+            '<section class="panel"><h2 class="panel-title">Replied (' + done.length + ')</h2>' +
+              (done.length
+                ? '<ul class="reply-list">' + done.map(function (m) {
+                    var d = replied[m.id].dates;
+                    return '<li><span>' + escapeHtml(m.name) + '<br><small>' + (d.length ? 'away ' + d.map(formatShortSun).join(', ') : 'free every Sunday') + '</small></span><small>' + escapeHtml(timeAgo(replied[m.id].repliedAt)) + '</small></li>';
+                  }).join('') + '</ul>'
+                : '<p class="empty-note">No replies yet.</p>') +
+            '</section>' +
+          '</div>';
+      }
+
+      // ---------- coordinator: publish, slot status, feed (F9, F10) ----------
+      function decorateRoster() {
+        var r = state.roster && state.roster.month === state.month ? state.roster : null;
+        if (!r) return;
+        var keys = getRosterSlotKeys(state.month);
+        var filled = keys.filter(function (k) { return r.cells[k]; });
+        var ok = filled.filter(function (k) { var s = slotStatus(k); return s && s.kind === 'ok'; }).length;
+        var cant = keys.filter(function (k) { var s = slotStatus(k); return s && s.kind === 'cant'; }).length;
+        var pub = state.published && state.published[state.month];
+        var feed = volData.log.length
+          ? '<h3 class="feed-title">Latest updates from volunteers</h3><ul class="v-log">' + volData.log.slice(0, 8).map(function (l) {
+              return '<li><time>' + escapeHtml(timeAgo(l.at)) + '</time>' + escapeHtml(l.text) + '</li>';
+            }).join('') + '</ul>'
+          : '';
+        var panel = pub
+          ? '<section class="panel" aria-label="Shared with volunteers"><div class="pub-bar"><div>' +
+              '<h2 class="panel-title" style="margin:0;">Shared with volunteers</h2>' +
+              '<p class="panel-sub" style="margin:2px 0 0;">Published ' + escapeHtml(timeAgo(pub)) + '. Volunteers see changes straight away.</p>' +
+              '<div class="pub-stats"><span class="v-pill v-pill--ok">' + ok + ' confirmed</span>' +
+              '<span class="v-pill v-pill--wait">' + (filled.length - ok) + ' not confirmed yet</span>' +
+              (cant ? '<span class="v-pill v-pill--cant">' + cant + ' can\'t make it</span>' : '') + '</div>' +
+            '</div><button type="button" class="btn btn-secondary btn-sm" id="unpublish-btn">Hide from volunteers</button></div>' + feed + '</section>'
+          : '<section class="panel" aria-label="Share with volunteers"><div class="pub-bar"><div>' +
+              '<h2 class="panel-title" style="margin:0;">Ready? Share it with volunteers</h2>' +
+              '<p class="panel-sub" style="margin:2px 0 0;">Volunteers can then see their dates, confirm them, say if they can\'t make it, and take open slots.</p>' +
+            '</div><button type="button" class="btn btn-primary" id="publish-btn">Publish roster</button></div>' + feed + '</section>';
+        var summary = document.querySelector('#app-view .summary-strip');
+        if (summary) summary.insertAdjacentHTML('afterend', panel);
+        document.querySelectorAll('#app-view .slot-btn[data-slot-key]').forEach(function (btn) {
+          var st = slotStatus(btn.getAttribute('data-slot-key'));
+          if (!st) return;
+          var spot = btn.querySelector('.slot-person') || btn.querySelector('.slot-text') || btn;
+          spot.insertAdjacentHTML('afterend', st.kind === 'ok'
+            ? '<span class="slot-v2 slot-v2--ok">✓ Confirmed</span>'
+            : '<span class="slot-v2 slot-v2--cant">' + escapeHtml(firstNameOf(st.by)) + ' can\'t make it</span>');
+        });
+      }
+
+      // ---------- coordinator: personal links on the Members page (F4) ----------
+      function decorateMembers() {
+        var hasLink = {};
+        volData.links.forEach(function (l) { hasLink[l.memberId] = l; });
+        document.querySelectorAll('#app-view .member-card').forEach(function (card) {
+          var del = card.querySelector('[data-delete-member]');
+          if (!del) return;
+          var id = del.getAttribute('data-delete-member');
+          var l = hasLink[id];
+          var actions = card.querySelector('.member-actions');
+          actions.insertAdjacentHTML('afterbegin',
+            '<button type="button" class="btn btn-sm btn-secondary" data-vol-link="' + escapeHtml(id) + '">' + (l ? 'New link' : 'Get link') + '</button>');
+          var info = l ? (l.lastUsedAt ? 'Link opened ' + timeAgo(l.lastUsedAt) : 'Link made ' + timeAgo(l.createdAt) + ', not opened yet') : '';
+          if (info) card.querySelector('.member-top').insertAdjacentHTML('afterend', '<p class="link-info">' + escapeHtml(info) + '</p>');
+          if (ui.linkFor === id && ui.linkErr) {
+            card.insertAdjacentHTML('beforeend', '<div class="form-msg" role="alert">' + escapeHtml(ui.linkErr) + '</div>');
+          }
+          if (ui.linkFor === id && ui.linkText) {
+            card.insertAdjacentHTML('beforeend',
+              '<div class="link-box"><p><strong>Send this to ' + escapeHtml(getMemberById(id).name) + ' on WhatsApp</strong> (only to them, it is their personal link):</p>' +
+              '<textarea class="reminder-box" readonly id="link-text" aria-label="Personal link message">' + escapeHtml(ui.linkText) + '</textarea>' +
+              '<div class="coord-actions"><button type="button" class="btn btn-primary btn-sm" id="copy-link-btn">Copy message</button>' +
+              '<a class="btn btn-secondary btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(ui.linkText) + '">Open WhatsApp</a>' +
+              '<button type="button" class="btn btn-quiet btn-sm" id="close-link-btn">Close</button>' +
+              (ui.linkMsg ? '<span class="pdf-status" role="status">' + escapeHtml(ui.linkMsg) + '</span>' : '') + '</div>' +
+              '<p class="panel-sub">Making a new link stops the old one working.</p></div>');
+          }
+        });
+      }
+
+      // ---------- render wrapper ----------
+      var renderV1 = render;
+      render = function () {
+        if (vol.active) { renderVolunteer(); return; }
+        updateMenu();
+        if (window.location.hash === '#replies') {
+          ui.route = 'replies';
+          syncNavTabs();
+          document.getElementById('app-view').innerHTML = renderRepliesScreen();
+        } else {
+          renderV1();
+          if (ui.route === 'roster') decorateRoster();
+          if (ui.route === 'members') decorateMembers();
+        }
+        var count = document.getElementById('reply-count');
+        if (count) {
+          var n = volData.away.filter(function (a) { return a.month === state.month; }).length;
+          count.textContent = n ? String(n) : '';
+          count.hidden = !n;
+        }
+      };
+
+      // ---------- clicks ----------
+      // Runs before the main handler: keep volunteer data in step with coordinator edits.
+      document.addEventListener('click', function (e) {
+        var t = e.target;
+        if (vol.active || !auth.user) return;
+        if (t.closest('#generate-btn') || t.closest('#empty-generate-btn')) {
+          // A new roster: old confirmations no longer apply, and it must be published again
+          volData.slots = volData.slots.filter(function (s) { return s.slotKey.indexOf(state.month) !== 0; });
+          if (state.published && state.published[state.month]) delete state.published[state.month];
+          api('POST', '/api/vol/reset', { month: state.month }).then(function () { refreshVolData(); });
+          return;
+        }
+        if (ui.editingSlotKey && (t.closest('#modal-clear-slot-btn') || t.closest('[data-pick-member]'))) {
+          var key = ui.editingSlotKey;
+          volData.slots = volData.slots.filter(function (s) { return s.slotKey !== key; });
+          api('POST', '/api/vol/clear', { slotKey: key });
+          return;
+        }
+        if (ui.editingSlotKey && t.closest('#modal-mark-away-btn') && state.roster) {
+          var info = parseSlotKey(ui.editingSlotKey);
+          var pid = state.roster.cells[ui.editingSlotKey];
+          Object.keys(state.roster.cells).forEach(function (k) {
+            if (k.indexOf(info.date + '|') === 0 && state.roster.cells[k] === pid) {
+              volData.slots = volData.slots.filter(function (s) { return s.slotKey !== k; });
+              api('POST', '/api/vol/clear', { slotKey: k });
+            }
+          });
+        }
+      }, true);
+
+      document.addEventListener('click', function (e) {
+        var t = e.target;
+        var el;
+
+        // top-right menu
+        if (t.closest('#menu-btn')) {
+          var panel = document.getElementById('menu-panel');
+          panel.hidden = !panel.hidden;
+          document.getElementById('menu-btn').setAttribute('aria-expanded', String(!panel.hidden));
+          return;
+        }
+        if (!t.closest('#menu-panel')) closeMenu();
+        else if (t.closest('a') || t.closest('#menu-logout')) closeMenu();
+        if (t.closest('#menu-logout')) {
+          if (vol.active) {
+            api('POST', '/api/v/logout').catch(function () {}).then(function () { leaveVolunteer('You are logged out.'); });
+          } else {
+            logOut();
+          }
+          return;
+        }
+
+        if (vol.active) {
+          if ((el = t.closest('[data-v-day]'))) {
+            var d = el.getAttribute('data-v-day');
+            vol.draft[d] = !vol.draft[d];
+            render();
+            return;
+          }
+          if (t.closest('#v-send-dates')) {
+            var dates = Object.keys(vol.draft).filter(function (k) { return vol.draft[k] && vol.me.coordAway.indexOf(k) === -1; });
+            volAction('/api/v/away', { month: vol.me.month, dates: dates }, 'Thanks! Your reply is sent.', function () {
+              vol.draft = null;
+              history.replaceState(null, '', window.location.pathname + '#me');
+            });
+            return;
+          }
+          if ((el = t.closest('[data-v-ok]'))) {
+            var k1 = el.getAttribute('data-v-ok');
+            volAction('/api/v/confirm', { slotKey: k1 }, 'Confirmed. See you on ' + slotWords(k1).date + '!');
+            return;
+          }
+          if ((el = t.closest('[data-v-cant]'))) {
+            volAction('/api/v/cant', { slotKey: el.getAttribute('data-v-cant') }, 'Okay, we told the coordinator. The slot is open for others to take.');
+            return;
+          }
+          if ((el = t.closest('[data-v-take]'))) {
+            var k3 = el.getAttribute('data-v-take');
+            var w = slotWords(k3);
+            volAction('/api/v/take', { slotKey: k3 }, 'Thank you! You are now ' + w.role + ' on ' + w.date + '.');
+            return;
+          }
+          return;
+        }
+
+        if (!auth.user) return;
+        if (t.closest('#publish-btn')) {
+          state.published = state.published || {};
+          state.published[state.month] = nowIso();
+          saveState();
+          render();
+          return;
+        }
+        if (t.closest('#unpublish-btn')) {
+          if (state.published) delete state.published[state.month];
+          saveState();
+          render();
+          return;
+        }
+        if (t.closest('#copy-reminder-btn') || t.closest('#copy-link-btn')) {
+          var area = document.getElementById(t.closest('#copy-link-btn') ? 'link-text' : 'reminder-text');
+          var isLink = !!t.closest('#copy-link-btn');
+          var finish = function (good) {
+            var text = good ? 'Copied. Paste it in WhatsApp.' : 'Select the text above and copy it.';
+            if (isLink) ui.linkMsg = text; else ui.v2CopyMsg = text;
+            render();
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(area.value).then(function () { finish(true); }, function () { finish(false); });
+          else finish(false);
+          return;
+        }
+        if ((el = t.closest('[data-vol-link]'))) {
+          var id = el.getAttribute('data-vol-link');
+          var member = getMemberById(id);
+          el.disabled = true;
+          // the member must be saved on the server before it can have a link
+          var go = function () {
+            api('POST', '/api/vol/links', { memberId: id }).then(function (r) {
+              if (!r.ok) { ui.linkFor = id; ui.linkText = ''; ui.linkErr = (r.body && r.body.message) || 'Could not make the link. Try again.'; render(); return; }
+              ui.linkErr = '';
+              ui.linkFor = id;
+              ui.linkMsg = '';
+              ui.linkText = 'Hi ' + member.name.split(' ')[0] + '! This is your personal link for the church roster. Open it to see when you serve, confirm your dates, and tell us when you are away. ' +
+                'Please keep it to yourself.\n\n' + window.location.origin + '/#v=' + r.body.token;
+              refreshVolData();
+            });
+          };
+          if (sync.inFlight || sync.status === 'saving') setTimeout(go, 1500); else go();
+          return;
+        }
+        if (t.closest('#close-link-btn')) { ui.linkFor = null; ui.linkText = ''; render(); return; }
+      });
+
+      window.addEventListener('hashchange', function () {
+        if (vol.active) { vol.msg = ''; vol.err = ''; if (window.location.hash !== '#my-dates') vol.draft = null; }
+        ui.v2CopyMsg = '';
+      });
+      window.addEventListener('focus', function () {
+        if (vol.active) loadMe(); else if (auth.user && sync.loaded) refreshVolData();
+      });
+
+      // ---------- start ----------
+      function startApp() {
+        var m = window.location.hash.match(/^#v=([0-9a-f]{64})$/);
+        if (m) {
+          history.replaceState(null, '', window.location.pathname);
+          api('POST', '/api/v/session', { token: m[1] }).then(function (r) {
+            if (!r.ok) { showAuth('welcome', (r.body && r.body.message) || 'This link does not work.'); return; }
+            return api('GET', '/api/v/me').then(function (me) {
+              if (me.ok) enterVolunteer(me.body); else showAuth('welcome', (me.body && me.body.message) || 'Could not open your roster.');
+            });
+          }).catch(function () { showAuth('offline'); });
+          return;
+        }
+        checkAuth();
+      }
+
+      startApp();
     })();
   </script>
 </body>

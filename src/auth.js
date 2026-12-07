@@ -403,4 +403,4 @@ export async function handleAuthRoutes(request, env, path) {
   return null;
 }
 
-export { log, publicProfile };
+export { log, publicProfile, getCookie, sha256Hex, randomBytes, toHex, readJson };
