@@ -101,27 +101,59 @@ function parseKey(key) {
   return { date: p[0], service: p[1], roleId: p[2], slot: Number(p[3]) };
 }
 
-function slotKeysOf(month) {
+function eventsOf(month, state) {
+  return ((state && state.events) || []).filter(function (e) { return e && typeof e.date === 'string' && e.date.slice(0, 7) === month; });
+}
+
+// Sundays plus any event days, in date order
+export function datesOf(month, state) {
+  const out = sundaysOf(month);
+  eventsOf(month, state).forEach(function (e) { if (out.indexOf(e.date) === -1) out.push(e.date); });
+  return out.sort();
+}
+
+function isSunday(iso) { return new Date(iso + 'T00:00:00Z').getUTCDay() === 0; }
+
+// The services held on a date: the two Sunday services, plus any events that day
+export function servicesOf(date, state) {
+  const out = [];
+  if (isSunday(date)) {
+    SERVICES.forEach(function (label, i) {
+      out.push({ sid: String(i), label: label + ' service', roles: ROLES.map(function (r) { return { id: r.id, count: r.slots }; }) });
+    });
+  }
+  ((state && state.events) || []).filter(function (e) { return e.date === date; }).forEach(function (e) {
+    out.push({
+      sid: 'e:' + e.id,
+      label: e.name + (e.time ? ' (' + e.time + ')' : ''),
+      roles: (e.roles || []).filter(function (x) { return ROLES.some(function (r) { return r.id === x.roleId; }) && x.count > 0; })
+        .map(function (x) { return { id: x.roleId, count: Math.min(10, x.count) }; })
+    });
+  });
+  return out;
+}
+
+function slotKeysOf(month, state) {
   const keys = [];
-  sundaysOf(month).forEach(function (date) {
-    SERVICES.forEach(function (_, s) {
-      ROLES.forEach(function (r) {
-        for (let i = 0; i < r.slots; i++) keys.push(date + '|' + s + '|' + r.id + '|' + i);
+  datesOf(month, state).forEach(function (date) {
+    servicesOf(date, state).forEach(function (svc) {
+      svc.roles.forEach(function (r) {
+        for (let i = 0; i < r.count; i++) keys.push(date + '|' + svc.sid + '|' + r.id + '|' + i);
       });
     });
   });
   return keys;
 }
 
-function roleName(roleId, slot) {
+function roleName(roleId, slot, count) {
   const r = ROLES.find(function (x) { return x.id === roleId; });
   if (!r) return roleId;
-  return r.slots > 1 ? r.name + ' ' + (slot + 1) : r.name;
+  return (count || r.slots) > 1 ? r.name + ' ' + (slot + 1) : r.name;
 }
 
-function serviceLabel(service) {
-  const i = Number(service);
-  return Number.isInteger(i) && SERVICES[i] ? SERVICES[i] + ' service' : 'Event';
+function serviceLabel(date, service, state) {
+  const svc = servicesOf(date, state).find(function (x) { return x.sid === String(service); });
+  return svc ? svc.label : 'Service';
 }
 
 function prettyDate(iso) {
@@ -129,9 +161,16 @@ function prettyDate(iso) {
   return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
-function describeSlot(key) {
+function slotInfo(key, state) {
   const p = parseKey(key);
-  return roleName(p.roleId, p.slot) + ', ' + prettyDate(p.date) + ' (' + serviceLabel(p.service) + ')';
+  const svc = servicesOf(p.date, state).find(function (x) { return x.sid === p.service; });
+  const rc = svc && svc.roles.find(function (r) { return r.id === p.roleId; });
+  return { date: prettyDate(p.date), svc: svc ? svc.label : 'Service', role: roleName(p.roleId, p.slot, rc ? rc.count : 0), iso: p.date, sid: p.service };
+}
+
+function describeSlot(key, state) {
+  const i = slotInfo(key, state);
+  return i.role + ', ' + i.date + ' (' + i.svc + ')';
 }
 
 async function loadAll(db) {
@@ -168,8 +207,8 @@ function isAway(all, memberId, date) {
 }
 
 function servesAt(member, service) {
+  if (!/^\d+$/.test(String(service))) return true; // events: anyone with the role
   const i = Number(service);
-  if (!Number.isInteger(i)) return true;
   return !member.services || member.services.length === 0 || member.services.indexOf(i) !== -1;
 }
 
@@ -308,7 +347,7 @@ async function volMe(env, memberId) {
   const month = st.month;
   const published = isPublished(all);
   const awayRow = all.away.find(function (a) { return a.memberId === memberId && a.month === month; });
-  const coordAway = sundaysOf(month).filter(function (d) {
+  const coordAway = datesOf(month, st).filter(function (d) {
     return (st.away || []).some(function (a) { return a.memberId === memberId && a.from <= d && d <= a.to; });
   });
 
@@ -316,7 +355,8 @@ async function volMe(env, memberId) {
     member: { id: member.id, name: member.name, roles: member.roles || [] },
     month: month,
     cap: st.cap || 3,
-    dates: sundaysOf(month),
+    dates: datesOf(month, st),
+    info: {},
     published: published,
     reply: awayRow ? { dates: awayRow.dates, repliedAt: awayRow.repliedAt } : null,
     coordAway: coordAway,
@@ -330,7 +370,7 @@ async function volMe(env, memberId) {
     const cells = effectiveCells(st.roster.cells, all.slots);
     const names = {};
     (st.members || []).forEach(function (m) { names[m.id] = m.name; });
-    const keys = slotKeysOf(month);
+    const keys = slotKeysOf(month, st);
     out.mine = keys.filter(function (k) { return cells[k] === memberId; }).map(function (k) {
       const s = all.slots.find(function (x) { return x.slot_key === k && x.member_id === memberId; });
       return { slotKey: k, confirmed: !!(s && (s.kind === 'ok' || s.kind === 'took')) };
@@ -339,6 +379,7 @@ async function volMe(env, memberId) {
       (fitsSlot(all, cells, member, k) ? out.open : out.otherOpen).push(k);
     });
     out.roster = keys.map(function (k) { return { slotKey: k, name: cells[k] ? (names[cells[k]] || '') : null, me: cells[k] === memberId }; });
+    keys.forEach(function (k) { out.info[k] = slotInfo(k, st); });
   }
   return json(out);
 }
@@ -351,7 +392,7 @@ async function volAway(request, env, memberId) {
   if (!member) return json({ error: 'no_member' }, 404);
   if (!body || body.month !== st.month) return json({ error: 'wrong_month', message: 'The month has changed. Reload the page.' }, 409);
   if (isPublished(all)) return json({ error: 'published', message: 'The roster is already out. Tap "I can\'t make it" on a date instead.' }, 409);
-  const allowed = sundaysOf(st.month);
+  const allowed = datesOf(st.month, st);
   const dates = Array.isArray(body.dates) ? body.dates.filter(function (d, i, a) { return allowed.indexOf(d) !== -1 && a.indexOf(d) === i; }) : [];
   await env.DB.prepare(
     'INSERT INTO vol_away (member_id, month, dates, replied_at) VALUES (?, ?, ?, ?) ' +
@@ -369,7 +410,7 @@ async function volSlotAction(request, env, memberId, action) {
   const member = st && (st.members || []).find(function (m) { return m.id === memberId; });
   if (!member) return json({ error: 'no_member' }, 404);
   if (!isPublished(all)) return json({ error: 'not_published', message: 'The roster is not out yet.' }, 409);
-  if (slotKeysOf(st.month).indexOf(key) === -1) return json({ error: 'bad_slot' }, 400);
+  if (slotKeysOf(st.month, st).indexOf(key) === -1) return json({ error: 'bad_slot' }, 400);
   const cells = effectiveCells(st.roster.cells, all.slots);
   const now = nowIso();
   const put = function (kind) {
@@ -383,7 +424,7 @@ async function volSlotAction(request, env, memberId, action) {
     if (cells[key] !== memberId) return json({ error: 'not_yours', message: 'That slot is no longer yours. Reload the page.' }, 409);
     const existing = all.slots.find(function (s) { return s.slot_key === key; });
     if (!(existing && existing.kind === 'took' && existing.member_id === memberId)) await put('ok');
-    await addLog(env.DB, member.name + ' confirmed ' + describeSlot(key) + '.');
+    await addLog(env.DB, member.name + ' confirmed ' + describeSlot(key, st) + '.');
     return json({ ok: true });
   }
   if (action === 'cant') {
@@ -394,7 +435,7 @@ async function volSlotAction(request, env, memberId, action) {
     } else {
       await put('cant');
     }
-    await addLog(env.DB, member.name + ' can\'t make ' + describeSlot(key) + '. The slot is now open.');
+    await addLog(env.DB, member.name + ' can\'t make ' + describeSlot(key, st) + '. The slot is now open.');
     return json({ ok: true });
   }
   if (action === 'take') {
@@ -406,13 +447,39 @@ async function volSlotAction(request, env, memberId, action) {
       const prev = (st.members || []).find(function (m) { return m.id === before.member_id; });
       if (prev) who = ' for ' + prev.name.split(' ')[0];
     }
-    await addLog(env.DB, member.name + ' took ' + describeSlot(key) + who + '.');
+    await addLog(env.DB, member.name + ' took ' + describeSlot(key, st) + who + '.');
     return json({ ok: true });
   }
   return json({ error: 'not_found' }, 404);
 }
 
+// Public calendar: anyone can see which days have services and how full they are. No names.
+async function publicCalendar(env, url) {
+  const all = await loadAll(env.DB);
+  const st = all.state;
+  if (!st || !st.month) return json({ month: null, days: [] });
+  const want = url.searchParams.get('month');
+  const month = want && /^\d{4}-\d{2}$/.test(want) ? want : st.month;
+  const published = !!(st.published && st.published[month] && st.roster && st.roster.month === month);
+  const cells = published ? effectiveCells(st.roster.cells, all.slots) : {};
+  const days = datesOf(month, st).map(function (date) {
+    const services = servicesOf(date, st).map(function (svc) {
+      let total = 0; let filled = 0;
+      svc.roles.forEach(function (r) {
+        for (let i = 0; i < r.count; i++) { total++; if (cells[date + '|' + svc.sid + '|' + r.id + '|' + i]) filled++; }
+      });
+      return { label: svc.label, total: total, filled: published ? filled : null };
+    });
+    return { date: date, sunday: isSunday(date), services: services };
+  });
+  return json({ month: month, planningMonth: st.month, published: published, days: days });
+}
+
 export async function handleVolunteerRoutes(request, env, path) {
+  if (path === '/api/public/calendar' && request.method === 'GET') {
+    await ensureVolSchema(env.DB);
+    return publicCalendar(env, new URL(request.url));
+  }
   if (!path.startsWith('/api/vol/') && !path.startsWith('/api/v/')) return null;
   await ensureVolSchema(env.DB);
   const write = request.method !== 'GET';
