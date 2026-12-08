@@ -3153,12 +3153,8 @@
         if (overCapCount > 0) {
           todo.push('<li><strong>' + overCapCount + (overCapCount === 1 ? ' person has' : ' people have') + ' more than ' + state.cap + ' duties this month.</strong> Swap some of their roles to someone else.</li>');
         }
-        var summaryHtml =
-          '<section class="summary-strip summary-simple" aria-label="Roster summary">' +
-            '<div class="sum-head"><span class="sum-big">' + filledCount + ' of ' + totalSlots + '</span> roles filled this month</div>' +
-            '<div class="sum-bar" role="progressbar" aria-label="Roles filled" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%"></span></div>' +
-            (todo.length ? '<ul class="sum-todo">' + todo.join('') + '</ul>' : '') +
-          '</section>';
+        // The "roles filled" box was removed: with services every day the count was not useful.
+        var summaryHtml = '<div class="summary-anchor" hidden></div>';
 
         var celebrationHtml = '';
         if (emptyCount === 0 && warningSlotsCount === 0 && allKeys.length > 0) {
@@ -5428,7 +5424,7 @@
               '<h2 class="panel-title" style="margin:0;">Ready? Share it with volunteers</h2>' +
               '<p class="panel-sub" style="margin:2px 0 0;">Volunteers will see the days they serve when they sign in.</p>' +
             '</div><button type="button" class="btn btn-primary" id="publish-btn">Publish roster</button></div>' + feed + '</section>';
-        var summary = document.querySelector('#app-view .summary-strip');
+        var summary = document.querySelector('#app-view .summary-anchor');
         if (summary) summary.insertAdjacentHTML('afterend', panel);
         document.querySelectorAll('#app-view .slot-btn[data-slot-key]').forEach(function (btn) {
           var key0 = btn.getAttribute('data-slot-key');
