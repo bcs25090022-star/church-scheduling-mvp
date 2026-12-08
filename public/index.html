@@ -1848,6 +1848,17 @@
     .cal-day.is-selected { background: var(--surface-tint); }
     .link-more { margin-top: 8px; }
     .link-more summary { cursor: pointer; font-weight: 700; color: var(--accent); font-size: 0.92rem; }
+    .menu-icon-btn { min-width: 48px; justify-content: center; font-size: 1.35rem; line-height: 1; padding: 6px 12px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .menu-who { margin: 4px 12px 6px; font-size: 0.85rem; color: var(--text-muted); }
+    .menu-lang { justify-content: space-between; cursor: default; }
+    .lang-btns { display: inline-flex; gap: 4px; }
+    .lang-btn { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); border-radius: 8px; padding: 4px 8px; font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+    .lang-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #FFFFFF; }
+    body.page-profile .nav-tabs { display: none !important; }
+    .profile-form .input[readonly] { background: var(--surface-tint); }
+    .pw-col { display: flex; flex-direction: column; gap: 12px; max-width: 420px; }
+    .back-link { display: inline-block; margin-bottom: 4px; font-weight: 700; }
     .svc-hint { color: var(--warn-text); font-weight: 700; margin: 6px 0 0; }
     /* ===== Sprint 4: availability ===== */
     .cal-day--away { border: 2px solid var(--danger-border); background: var(--danger-bg); }
@@ -1933,24 +1944,29 @@
             <h1 class="brand-title">Church Scheduling System</h1>
             <p class="brand-sub">
               <span class="font-script">Wesley</span>
-              <span>Methodist Church Sibu · English Congregation</span>
+              <span>Methodist Church Sibu · Worship Roster</span>
             </p>
           </div>
         </div>
 
         <div class="top-menu">
           <button type="button" id="signin-btn" class="theme-btn signin-btn" hidden>Sign in / Sign up</button>
-          <button type="button" id="menu-btn" class="theme-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu-panel">
-            <span id="menu-name">Menu</span> <span aria-hidden="true">&#9662;</span>
+          <button type="button" id="menu-btn" class="theme-btn menu-icon-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu-panel" aria-label="Menu">
+            <span aria-hidden="true" class="menu-bars">&#9776;</span><span id="menu-name" class="sr-only">Menu</span>
           </button>
           <div id="menu-panel" class="menu-panel" hidden>
+            <p class="menu-who" id="menu-who" hidden></p>
             <a href="#profile" class="menu-item menu-coord" hidden>My profile</a>
             <a href="#coordinators" class="menu-item" id="menu-coordinators" hidden>Coordinators</a>
+            <div class="menu-item menu-lang" role="group" aria-label="Language">
+              <span>Language</span>
+              <span class="lang-btns"><button type="button" class="lang-btn" data-lang="en">English</button><button type="button" class="lang-btn" data-lang="zh">中文</button></span>
+            </div>
+            <button type="button" id="menu-logout" class="menu-item" hidden>Log out</button>
             <button type="button" id="theme-toggle" class="menu-item" aria-label="Switch colour mode">
               <span id="theme-icon" aria-hidden="true"></span>
               <span id="theme-label">Dark mode</span>
             </button>
-            <button type="button" id="menu-logout" class="menu-item" hidden>Log out</button>
           </div>
         </div>
       </div>
@@ -4099,7 +4115,12 @@
       function renderProfileScreen() {
         var u = auth.user;
         if (!u) return '';
+        var editing = !!ui.profileEdit;
+        var ro = editing ? '' : ' readonly';
+        var checks = serviceChecks('pf', u.services);
+        if (!editing) checks = checks.replace(/<input /g, '<input disabled ');
         return '' +
+          '<a href="#roster" class="back-link">&lsaquo; Back to roster</a>' +
           '<section class="panel" aria-labelledby="profile-heading">' +
             '<h2 id="profile-heading" class="panel-title">My profile</h2>' +
             '<div class="profile-facts">' +
@@ -4107,29 +4128,31 @@
               '<span>Joined ' + escapeHtml(fmtDay(u.createdAt)) + '</span>' +
               (u.lastLoginAt ? '<span>Last login ' + escapeHtml(fmtWhen(u.lastLoginAt)) + '</span>' : '') +
             '</div>' +
-            '<form id="profile-form" class="auth-form" novalidate>' +
+            '<form id="profile-form" class="auth-form profile-form" novalidate>' +
               msgHtml(auth.profileMsg && auth.profileMsg.text, auth.profileMsg && auth.profileMsg.ok) +
               '<div class="form-row">' +
-                '<div class="field"><label for="pf-name">Full name</label><input id="pf-name" name="fullName" class="input" maxlength="80" value="' + escapeHtml(u.fullName) + '" required></div>' +
+                '<div class="field"><label for="pf-name">Full name</label><input id="pf-name" name="fullName" class="input" maxlength="80" value="' + escapeHtml(u.fullName) + '" required' + ro + '></div>' +
                 '<div class="field"><label for="pf-email">Email (used to log in)</label><input id="pf-email" class="input" value="' + escapeHtml(u.email) + '" readonly></div>' +
-                '<div class="field"><label for="pf-phone">Phone (WhatsApp)</label><input id="pf-phone" name="phone" type="tel" class="input" maxlength="20" value="' + escapeHtml(u.phone) + '" required></div>' +
-                '<div class="field"><label for="pf-role">Your role in church</label><input id="pf-role" name="churchRole" class="input" maxlength="40" value="' + escapeHtml(u.churchRole) + '" placeholder="e.g. Church helper"></div>' +
+                '<div class="field"><label for="pf-phone">Phone (WhatsApp)</label><input id="pf-phone" name="phone" type="tel" class="input" maxlength="20" value="' + escapeHtml(u.phone) + '" required' + ro + '></div>' +
+                '<div class="field"><label for="pf-role">Your role in church</label><input id="pf-role" name="churchRole" class="input" maxlength="40" value="' + escapeHtml(u.churchRole) + '" placeholder="e.g. Church helper"' + ro + '></div>' +
               '</div>' +
-              '<div class="field"><span style="font-weight:700;">Services you usually help plan</span>' + serviceChecks('pf', u.services) + '</div>' +
-              '<div><button type="submit" class="btn btn-primary">Save profile</button></div>' +
+              '<div class="field"><span style="font-weight:700;">Services you usually help plan</span>' + checks + '</div>' +
+              (editing
+                ? '<div class="coord-actions"><button type="submit" class="btn btn-primary">Save</button><button type="button" class="btn btn-secondary" id="profile-cancel-btn">Cancel</button></div>'
+                : '<div><button type="button" class="btn btn-primary" id="profile-edit-btn">Edit profile</button></div>') +
             '</form>' +
           '</section>' +
           '<section class="panel" aria-labelledby="password-heading">' +
             '<h2 id="password-heading" class="panel-title">Change password</h2>' +
             '<form id="password-form" class="auth-form" novalidate>' +
               msgHtml(auth.passwordMsg && auth.passwordMsg.text, auth.passwordMsg && auth.passwordMsg.ok) +
-              '<div class="form-row">' +
+              '<div class="pw-col">' +
                 '<div class="field"><label for="pw-current">Current password</label><input id="pw-current" name="currentPassword" type="password" class="input" autocomplete="current-password"></div>' +
-                '<div class="field"></div>' +
                 '<div class="field"><label for="pw-new">New password</label><input id="pw-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8"><span class="form-note">At least 8 characters, different from your current one.</span></div>' +
                 '<div class="field"><label for="pw-new2">Confirm new password</label><input id="pw-new2" name="newPassword2" type="password" class="input" autocomplete="new-password"></div>' +
+                '<div><button type="submit" class="btn btn-secondary">Change password</button></div>' +
+                '<p class="form-note" style="margin:0;">Forgot your current password? Ask an admin to reset it in Coordinators. You will choose a new one at your next log in.</p>' +
               '</div>' +
-              '<div><button type="submit" class="btn btn-secondary">Change password</button></div>' +
             '</form>' +
           '</section>';
       }
@@ -4150,6 +4173,7 @@
           if (r.status === 401) { authLost(); return; }
           if (r.ok) {
             auth.user = r.body.user;
+            ui.profileEdit = false;
             auth.profileMsg = { text: 'Profile saved.', ok: true };
           } else {
             auth.profileMsg = { text: r.body.message || 'Could not save your profile.', ok: false };
@@ -5036,7 +5060,10 @@
         var who = document.getElementById('menu-name');
         var isCoord = !!auth.user && !vol.active && !document.body.classList.contains('auth-mode');
         var isVol = vol.active;
-        if (who) who.textContent = isCoord ? auth.user.fullName.split(' ')[0] : (isVol && vol.me ? vol.me.member.name.split(' ')[0] : 'Menu');
+        var whoName = isCoord ? auth.user.fullName : (isVol && vol.me ? vol.me.member.name : '');
+        if (who) who.textContent = 'Menu';
+        var whoLine = document.getElementById('menu-who');
+        if (whoLine) { whoLine.hidden = !whoName; whoLine.textContent = whoName ? 'Signed in as ' + whoName : ''; }
         document.querySelectorAll('.menu-coord').forEach(function (el) { el.hidden = !isCoord; });
         var admin = document.getElementById('menu-coordinators');
         if (admin) admin.hidden = !(isCoord && auth.user.isAdmin);
@@ -5570,6 +5597,7 @@
       // ---------- render wrapper ----------
       var renderV1 = render;
       render = function () {
+        document.body.classList.toggle('page-profile', !vol.active && window.location.hash === '#profile');
         if (vol.active) { renderVolunteer(); return; }
         updateMenu();
         if (window.location.hash === '#replies' || window.location.hash === '#availability') {
@@ -6225,7 +6253,83 @@
       });
       new MutationObserver(function () { enhancePasswords(); }).observe(document.body, { childList: true, subtree: true });
 
+      // ---------- My profile: edit mode ----------
+      document.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('#profile-edit-btn')) { ui.profileEdit = true; auth.profileMsg = null; render(); var n = document.getElementById('pf-name'); if (n) n.focus(); return; }
+        if (e.target.closest && e.target.closest('#profile-cancel-btn')) { ui.profileEdit = false; auth.profileMsg = null; render(); return; }
+      });
+      window.addEventListener('hashchange', function () { if (window.location.hash !== '#profile') ui.profileEdit = false; });
+
+      // ---------- Language: English / 中文 (main words; longer messages stay in English) ----------
+      var LANG_KEY = 'wmc-lang';
+      var ZH = {
+        'Roster': '排班表', 'Members': '成员', 'Availability': '可服事时间', 'My profile': '我的资料', 'Language': '语言',
+        'Dark mode': '深色模式', 'Light mode': '浅色模式', 'Log out': '登出', 'Coordinators': '协调员', 'Menu': '菜单',
+        'Sign in / Sign up': '登录 / 注册', 'Sign in': '登录', 'Log in': '登录', 'Create account': '创建账户', 'Create an account': '创建账户',
+        'Coordinator': '协调员', 'Volunteer': '义工', 'Email': '电邮', 'Password': '密码', 'Confirm password': '确认密码',
+        'Full name': '全名', 'Phone (WhatsApp)': '电话（WhatsApp）', 'Your role in church': '您在教会的角色', 'Email (used to log in)': '电邮（用于登录）',
+        'Services you usually help plan': '您通常协助安排的崇拜', 'Edit profile': '编辑资料', 'Save': '保存', 'Cancel': '取消', 'Close': '关闭',
+        'Change password': '更改密码', 'Current password': '当前密码', 'New password': '新密码', 'Confirm new password': '确认新密码',
+        'Show': '显示', 'Hide': '隐藏', 'Back to roster': '返回排班表', '‹ Back to roster': '‹ 返回排班表',
+        'Generate roster': '生成排班', 'Generate again': '重新生成', 'Publish roster': '发布排班', 'Hide from volunteers': '对义工隐藏',
+        'Download PDF': '下载 PDF', 'Month': '月份', 'Max duties per person each month': '每人每月最多服事次数',
+        'Liturgist': '主礼', 'Praise team': '敬拜团', 'Scripture reader': '读经', 'Usher': '招待', 'AV booth': '影音控制',
+        '7:30 am service': '早上 7:30 崇拜', '5:00 pm service': '傍晚 5:00 崇拜', 'Needs someone – tap to assign': '需要人手 – 点击安排',
+        'Assign': '安排', 'Edit': '编辑', 'Delete': '删除', 'Add Member': '添加成员', 'Church group': '教会小组', 'Serving roles': '服事岗位',
+        'Usually available for': '通常可服事', 'Morning, 7:30 am': '早上 7:30', 'Evening, 5:00 pm': '傍晚 5:00',
+        'Serving interests (optional)': '服事兴趣（可选）', 'Find a member': '查找成员', 'Not set': '未设定',
+        'Sunday School': '主日学', 'Youth': '青少年', 'Young adults': '青年', 'Young parents': '年轻父母', 'Adults': '成人', 'Senior adults': '乐龄',
+        'Send sign-in link': '发送登录链接', 'Send link again': '再次发送链接', 'Send on WhatsApp': '用 WhatsApp 发送', 'Copy message': '复制信息',
+        'Show message': '显示信息', 'Link opened ✓': '链接已打开 ✓', 'Link sent, not opened yet': '链接已发送，尚未打开',
+        'Not replied yet': '尚未回复', 'Replied': '已回复', 'Copy reminder message': '复制提醒信息', 'Everyone is available.': '大家都可以服事。',
+        'Add a special event': '添加特别活动', 'Who is serving how often': '服事次数', 'Needs your attention': '需要处理',
+        'My availability': '我的服事时间', 'I can serve': '我可以服事', 'Away': '不在', 'Serving': '服事', 'Service': '崇拜', 'Today': '今天',
+        'Not available': '不能服事', 'You serve': '您服事', 'Service or event': '崇拜或活动', 'Outstation': '出外', 'Work': '工作', 'Family': '家庭', 'Not well': '身体不适',
+        'Away for several days?': '要离开几天？', 'From': '从', 'To': '到', 'Mark these days not available': '标记这些日子不能服事',
+        'Sun': '日', 'Mon': '一', 'Tue': '二', 'Wed': '三', 'Thu': '四', 'Fri': '五', 'Sat': '六',
+        'Add for someone who told you directly': '为直接告诉您的人添加', 'Add absence dates': '添加不在日期', 'Member': '成员', 'Reason (optional)': '原因（可选）',
+        'Special arrangements': '特别安排', 'Serve together': '一起服事', 'Download roster': '下载排班表', 'Account:': '账户：',
+        'Someone not available': '有人不能服事', 'Not available but on the roster': '不能服事但已排班', 'Service day': '崇拜日',
+        'Ready? Share it with volunteers': '准备好了？与义工分享', 'Shared with volunteers': '已与义工分享',
+        'Who are you?': '您是谁？', 'Your name': '您的名字', 'Continue': '继续', 'Back': '返回'
+      };
+      var curLang = (function () { try { return localStorage.getItem(LANG_KEY) || 'en'; } catch (e) { return 'en'; } })();
+      function translateNode(root) {
+        if (curLang !== 'zh') return;
+        var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+          acceptNode: function (n) {
+            var p = n.parentNode;
+            if (!p || /^(SCRIPT|STYLE|TEXTAREA|OPTION)$/.test(p.nodeName) && p.nodeName !== 'OPTION') return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_ACCEPT;
+          }
+        });
+        var n;
+        while ((n = w.nextNode())) {
+          var t = n.nodeValue.trim();
+          if (t && ZH[t]) n.nodeValue = n.nodeValue.replace(t, ZH[t]);
+        }
+      }
+      function setLangButtons() {
+        document.querySelectorAll('.lang-btn').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === curLang)); });
+        document.documentElement.lang = curLang === 'zh' ? 'zh-Hans' : 'en';
+      }
+      document.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('[data-lang]');
+        if (!b) return;
+        var l = b.getAttribute('data-lang');
+        if (l === curLang) return;
+        try { localStorage.setItem(LANG_KEY, l); } catch (err) {}
+        window.location.reload();
+      });
+      setLangButtons();
+      if (curLang === 'zh') {
+        new MutationObserver(function (muts) {
+          muts.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) translateNode(n); else if (n.nodeType === 3 && n.parentNode) translateNode(n.parentNode); }); });
+        }).observe(document.body, { childList: true, subtree: true });
+      }
+
       startApp();
+      if (curLang === 'zh') translateNode(document.body);
     })();
   </script>
 </body>
