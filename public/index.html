@@ -1841,6 +1841,9 @@
     .range-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
     .range-form .full { grid-column: 1 / -1; }
     @media (max-width: 420px) { .range-form { grid-template-columns: 1fr; } }
+    .month-step { display: flex; gap: 6px; align-items: stretch; }
+    .month-step .input { flex: 1; min-width: 0; }
+    .month-step .btn { min-width: 44px; padding: 0 10px; font-size: 1.3rem; line-height: 1; }
     .svc-hint { color: var(--warn-text); font-weight: 700; margin: 6px 0 0; }
     /* ===== Sprint 4: availability ===== */
     .cal-day--away { border: 2px solid var(--danger-border); background: var(--danger-bg); }
@@ -2972,7 +2975,11 @@
             '<div class="controls-grid">' +
               '<div class="field">' +
                 '<label for="month-picker">Month</label>' +
-                '<input id="month-picker" class="input" type="month" value="' + escapeHtml(state.month) + '" />' +
+                '<div class="month-step">' +
+                  '<button type="button" class="btn btn-secondary" data-month-step="-1" aria-label="Previous month">&lsaquo;</button>' +
+                  '<input id="month-picker" class="input" type="month" value="' + escapeHtml(state.month) + '" />' +
+                  '<button type="button" class="btn btn-secondary" data-month-step="1" aria-label="Next month">&rsaquo;</button>' +
+                '</div>' +
               '</div>' +
               '<div class="field">' +
                 '<label for="cap-input">Max duties per person each month</label>' +
@@ -4599,6 +4606,23 @@
           ta.select();
         }
       }
+
+      function setPlanMonth(value) {
+        state.month = value;
+        ui.awayFormFrom = state.month + '-01';
+        ui.awayFormTo = state.month + '-01';
+        ui.copyStatus = '';
+        ui.copyFallbackText = '';
+        saveState();
+        render();
+      }
+      document.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('[data-month-step]');
+        if (!b || !auth.user || vol.active) return;
+        var p = state.month.split('-').map(Number);
+        var d = new Date(p[0], p[1] - 1 + Number(b.getAttribute('data-month-step')), 1);
+        setPlanMonth(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'));
+      });
 
       document.addEventListener('change', function (e) {
         var target = e.target;
