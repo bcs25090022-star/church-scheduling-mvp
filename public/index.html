@@ -1828,6 +1828,19 @@
     .pw-match { display: block; margin-top: 4px; font-size: 0.9rem; font-weight: 700; }
     .pw-match.ok { color: var(--success-text); }
     .pw-match.bad { color: var(--danger-text); }
+    .cal-day.is-today { box-shadow: inset 0 0 0 2px var(--accent); }
+    .cal-today { font-size: 0.66rem; font-weight: 800; color: #FFFFFF; background: var(--accent); border-radius: 999px; padding: 0 5px; vertical-align: 1px; }
+    .cal-day.is-past { opacity: 0.4; cursor: default; }
+    body.vol-limited .nav-tabs { display: none !important; }
+    .v-topline { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .v-topline .v-hello { margin: 0; }
+    .reason-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .reason-chip { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 0.88rem; font-weight: 700; cursor: pointer; min-height: 34px; }
+    .reason-chip:hover, .reason-chip:focus-visible { border-color: var(--accent); }
+    .reason-chip[aria-pressed="true"] { background: var(--accent); color: #FFFFFF; border-color: var(--accent); }
+    .range-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .range-form .full { grid-column: 1 / -1; }
+    @media (max-width: 420px) { .range-form { grid-template-columns: 1fr; } }
     .svc-hint { color: var(--warn-text); font-weight: 700; margin: 6px 0 0; }
     /* ===== Sprint 4: availability ===== */
     .cal-day--away { border: 2px solid var(--danger-border); background: var(--danger-bg); }
@@ -4979,6 +4992,7 @@
         vol.draft = null;
         vol.awayMonth = null;
         vol.savedAt = null;
+        vol.range = null;
         document.body.classList.remove('vol-mode');
         document.body.classList.remove('vol-limited');
         history.replaceState(null, '', window.location.pathname);
@@ -5058,18 +5072,28 @@
         return new Date(d).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
       }
 
+      var REASONS = ['Outstation', 'Work', 'Family', 'Not well'];
+
+      function reasonChips(attr, date, current) {
+        return '<div class="reason-chips" role="group" aria-label="Quick reason">' + REASONS.map(function (r) {
+          return '<button type="button" class="reason-chip" ' + attr + '="' + escapeHtml(r) + '"' + (date ? ' data-date="' + date + '"' : '') + ' aria-pressed="' + (current === r) + '">' + escapeHtml(r) + '</button>';
+        }).join('') + '</div>';
+      }
+
       function renderVolDates() {
         var me = vol.me;
         var am = awayMonthNow();
         if (!am) return '<section class="panel"><p class="empty-note">Nothing to show yet.</p></section>';
+        var today = toIsoDate(new Date());
         var grid = calendarGridHtml(am.month, function (iso) {
           var away = am.away.indexOf(iso) !== -1 || am.coordAway.indexOf(iso) !== -1;
           var serving = am.serving[iso];
           var svc = am.services[iso];
-          if (away) return { cls: 'away', pill: 'Away', sub: serving ? 'On roster' : (svc || ''), aria: 'Not available' + (serving ? ', you are on the roster' : '') };
-          if (serving) return { cls: 'serve', pill: 'Serving', sub: svc || '', aria: 'You serve: ' + serving };
-          if (svc) return { cls: 'plain', sub: svc, aria: svc };
-          return null;
+          var past = iso < today;
+          if (away) return { cls: 'away', pill: 'Away', sub: serving ? 'On roster' : (svc || ''), aria: 'Not available' + (serving ? ', you are on the roster' : ''), disabled: past };
+          if (serving) return { cls: 'serve', pill: 'Serving', sub: svc || '', aria: 'You serve: ' + serving, disabled: past };
+          if (svc) return { cls: 'plain', sub: svc, aria: svc, disabled: past };
+          return past ? { cls: '', disabled: true } : null;
         }, null, true, 'data-v-cal');
         var switcher = '<div class="month-switch" role="group" aria-label="Month">' + (me.awayMonths || []).map(function (m) {
           return '<button type="button" class="btn btn-secondary btn-sm" data-v-month="' + m.month + '" aria-pressed="' + (m.month === am.month) + '">' + escapeHtml(formatMonthTitle(m.month)) + '</button>';
@@ -5078,21 +5102,34 @@
           ? '<p class="saved-line busy" role="status">Saving…</p>'
           : (vol.savedAt ? '<p class="saved-line" role="status">✓ Saved at ' + escapeHtml(clockTime(vol.savedAt)) + '</p>'
             : (am.repliedAt ? '<p class="saved-line" role="status">Last updated ' + escapeHtml(timeAgo(am.repliedAt)) + '</p>' : '<p class="saved-line" role="status"></p>'));
+        var dis = vol.busy ? ' disabled' : '';
         var rows = am.away.concat(am.coordAway.filter(function (d) { return am.away.indexOf(d) === -1; })).sort().map(function (d) {
           var byCoord = am.away.indexOf(d) === -1;
           var reason = (am.reasons || {})[d] || '';
-          return '<li><div class="ar-top"><span>' + escapeHtml(formatLongDay(d)) + '</span>' +
-              (byCoord ? '<small>Recorded by the coordinator</small>' : '<button type="button" class="btn btn-secondary btn-sm" data-v-undo="' + d + '"' + (vol.busy ? ' disabled' : '') + '>I can serve</button>') + '</div>' +
-            (am.serving[d] ? '<div class="ar-note">You are on the roster: ' + escapeHtml(am.serving[d]) + '. The coordinator has been told.</div>' : '') +
-            (byCoord ? '' : '<div class="ar-reason"><input class="input" maxlength="60" data-v-reason="' + d + '" value="' + escapeHtml(reason) + '" placeholder="Reason (optional), e.g. outstation" aria-label="Reason for ' + escapeHtml(formatLongDay(d)) + '">' +
-              '<button type="button" class="btn btn-primary btn-sm" data-v-reason-save="' + d + '"' + (vol.busy ? ' disabled' : '') + '>Save</button></div>') +
+          var past = d < today;
+          return '<li><div class="ar-top"><span>' + escapeHtml(formatLongDay(d)) + (reason && (byCoord || past) ? ' · ' + escapeHtml(reason) : '') + '</span>' +
+              (byCoord ? '<small>Recorded by the coordinator</small>' : (past ? '<small>Passed</small>' : '<button type="button" class="btn btn-secondary btn-sm" data-v-undo="' + d + '"' + dis + '>I can serve</button>')) + '</div>' +
+            (am.serving[d] && !past ? '<div class="ar-note">You are on the roster: ' + escapeHtml(am.serving[d]) + '. The coordinator has been told.</div>' : '') +
+            (byCoord || past ? '' : reasonChips('data-v-reason-pick', d, reason) +
+              '<div class="ar-reason"><input class="input" maxlength="60" data-v-reason="' + d + '" value="' + escapeHtml(reason) + '" placeholder="Or type a reason (optional)" aria-label="Reason for ' + escapeHtml(formatLongDay(d)) + '">' +
+              '<button type="button" class="btn btn-primary btn-sm" data-v-reason-save="' + d + '"' + dis + '>Save</button></div>') +
             '</li>';
         }).join('');
-        var hello = me.limited
-          ? '<section class="panel"><h2 class="v-hello">Hi ' + escapeHtml(me.member.name.split(' ')[0]) + '</h2>' +
-              '<p class="panel-sub" style="margin:0;">Not you? Open the menu at the top and log out.</p></section>'
-          : '';
-        return hello + '<section class="panel cal-panel"><h2 class="panel-title">My availability</h2>' + switcher +
+        var months = me.awayMonths || [];
+        var minD = today;
+        var maxD = months.length ? (function (m) { var p = m.split('-').map(Number); return toIsoDate(new Date(p[0], p[1], 0)); })(months[months.length - 1].month) : today;
+        var r = vol.range || {};
+        var rangeForm = '<section class="panel"><h2 class="panel-title">Away for several days?</h2>' +
+          '<p class="panel-sub" style="margin:0;">For example a holiday. Choose the first and last day.</p>' +
+          '<form id="v-range-form" class="range-form" novalidate>' +
+            '<div class="field"><label for="v-from">From</label><input id="v-from" type="date" class="input" min="' + minD + '" max="' + maxD + '" value="' + escapeHtml(r.from || '') + '" required></div>' +
+            '<div class="field"><label for="v-to">To</label><input id="v-to" type="date" class="input" min="' + minD + '" max="' + maxD + '" value="' + escapeHtml(r.to || '') + '" required></div>' +
+            '<div class="field full"><span style="font-weight:700;">Reason (optional)</span>' + reasonChips('data-v-range-reason', '', r.reason || '') + '</div>' +
+            '<div class="full"><button type="submit" class="btn btn-primary"' + dis + '>Mark these days not available</button></div>' +
+          '</form></section>';
+        var top = '<section class="panel"><div class="v-topline"><h2 class="v-hello">Hi ' + escapeHtml(me.member.name.split(' ')[0]) + '</h2>' +
+            (me.limited ? '<span>Not you? <button type="button" class="btn btn-secondary btn-sm" id="v-logout">Log out</button></span>' : '') + '</div></section>';
+        return (me.limited ? top : '') + '<section class="panel cal-panel"><h2 class="panel-title">My availability</h2>' + switcher +
             '<p class="panel-sub">Tap a date you are <strong>not available</strong>. Tap it again to undo. It saves straight away.</p>' +
             volNotice() + grid +
             '<div class="cal-legend-row"><span class="lg-away">Not available</span><span class="lg-serve">You serve</span><span class="lg-svc">Service or event</span></div>' +
@@ -5101,8 +5138,8 @@
           '<section class="panel"><h2 class="panel-title">Not available in ' + escapeHtml(formatMonthTitle(am.month)) + ' (' + (am.away.length + am.coordAway.filter(function (d) { return am.away.indexOf(d) === -1; }).length) + ')</h2>' +
             (rows ? '<ul class="away-rows">' + rows + '</ul>'
               : '<p class="empty-note">None. You are available every day this month.</p>' +
-                (am.repliedAt ? '' : '<button type="button" class="btn btn-primary" id="v-all-free" style="margin-top:10px;"' + (vol.busy ? ' disabled' : '') + '>I\'m available every day this month</button>')) +
-          '</section>';
+                (am.repliedAt ? '' : '<button type="button" class="btn btn-primary" id="v-all-free" style="margin-top:10px;"' + dis + '>I\'m available every day this month</button>')) +
+          '</section>' + rangeForm;
       }
 
       function volSaveDay(date, away, reason) {
@@ -5482,6 +5519,26 @@
             return;
           }
           if ((el = t.closest('[data-v-undo]'))) { volSaveDay(el.getAttribute('data-v-undo'), false, ''); return; }
+          if ((el = t.closest('[data-v-reason-pick]'))) {
+            var pd = el.getAttribute('data-date');
+            var pr = el.getAttribute('data-v-reason-pick');
+            var cur0 = ((awayMonthNow().reasons || {})[pd]) || '';
+            volSaveDay(pd, true, cur0 === pr ? '' : pr);
+            return;
+          }
+          if ((el = t.closest('[data-v-range-reason]'))) {
+            vol.range = vol.range || {};
+            vol.range.from = (document.getElementById('v-from') || {}).value || vol.range.from;
+            vol.range.to = (document.getElementById('v-to') || {}).value || vol.range.to;
+            var rr = el.getAttribute('data-v-range-reason');
+            vol.range.reason = vol.range.reason === rr ? '' : rr;
+            render();
+            return;
+          }
+          if (t.closest('#v-logout')) {
+            api('POST', '/api/v/logout').catch(function () {}).then(function () { leaveVolunteer('You are logged out.'); });
+            return;
+          }
           if ((el = t.closest('[data-v-reason-save]'))) {
             var rd = el.getAttribute('data-v-reason-save');
             var inp = document.querySelector('[data-v-reason="' + rd + '"]');
@@ -5602,6 +5659,7 @@
       // A month grid. dayInfo(iso) -> { cls, pill, sub } or null; empty days are clickable only when allowEmpty
       function calendarGridHtml(monthStr, dayInfo, selected, allowEmpty, attr) {
         attr = attr || 'data-cal-date';
+        var todayIso = toIsoDate(new Date());
         var first = parseIso(monthStr + '-01');
         var startDow = first.getDay();
         var daysIn = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
@@ -5610,11 +5668,11 @@
         for (var d = 1; d <= daysIn; d++) {
           var iso = monthStr + '-' + String(d).padStart(2, '0');
           var info = dayInfo(iso);
-          var can = !!info || allowEmpty;
-          html += '<button type="button" class="cal-day' + (info ? ' cal-day--' + info.cls : '') + (iso === selected ? ' is-selected' : '') + '"' +
+          var can = (!!info || allowEmpty) && !(info && info.disabled);
+          html += '<button type="button" class="cal-day' + (info && info.cls ? ' cal-day--' + info.cls : '') + (iso === selected ? ' is-selected' : '') + (iso === todayIso ? ' is-today' : '') + (info && info.disabled ? ' is-past' : '') + '"' +
             ' ' + attr + '="' + iso + '"' + (can ? '' : ' disabled') + ' aria-pressed="' + (iso === selected) + '"' +
             ' aria-label="' + escapeHtml(formatLongDay(iso) + (info && info.aria ? ', ' + info.aria : '')) + '">' +
-            '<span class="cal-num">' + d + '</span>' +
+            '<span class="cal-num">' + d + (iso === todayIso ? ' <span class="cal-today">Today</span>' : '') + '</span>' +
             (info && info.sub ? '<span class="cal-sub">' + escapeHtml(info.sub) + '</span>' : '') +
             (info && info.pill ? '<span class="cal-pill">' + escapeHtml(info.pill) + '</span>' : '') +
             '</button>';
@@ -5908,6 +5966,36 @@
           e.preventDefault();
           volSaveDay(e.target.getAttribute('data-v-reason'), true, e.target.value);
         }
+      });
+
+      document.addEventListener('input', function (e) {
+        if (e.target.id === 'v-from' || e.target.id === 'v-to') {
+          vol.range = vol.range || {};
+          vol.range[e.target.id === 'v-from' ? 'from' : 'to'] = e.target.value;
+        }
+      });
+      document.addEventListener('submit', function (e) {
+        if (e.target.id !== 'v-range-form') return;
+        e.preventDefault();
+        if (vol.busy) return;
+        var from = document.getElementById('v-from').value;
+        var to = document.getElementById('v-to').value || from;
+        vol.range = vol.range || {};
+        vol.range.from = from; vol.range.to = to;
+        if (!from) { vol.msg = ''; vol.err = 'Choose the first day you are away.'; render(); return; }
+        vol.busy = true; vol.err = ''; vol.msg = '';
+        render();
+        api('POST', '/api/v/range', { from: from, to: to, reason: vol.range.reason || '' }).then(function (r) {
+          vol.busy = false;
+          if (r.status === 401) { leaveVolunteer('Please sign in again.'); return; }
+          if (!r.ok) { vol.err = (r.body && r.body.message) || 'Not saved. Please try again.'; render(); return; }
+          vol.savedAt = r.body.savedAt;
+          vol.msg = 'Saved: ' + r.body.days + (r.body.days === 1 ? ' day' : ' days') + ' not available.' + (r.body.rostered ? ' You were on the roster in that time, so the coordinator will be told.' : '');
+          vol.awayMonth = from.slice(0, 7);
+          vol.range = null;
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return loadMe();
+        }).catch(function () { vol.busy = false; vol.err = 'Not saved. Check your internet connection and try again.'; render(); });
       });
 
       document.addEventListener('submit', function (e) {

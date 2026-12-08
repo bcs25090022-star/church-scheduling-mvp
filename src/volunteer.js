@@ -348,7 +348,8 @@ function nextMonth(month) {
   return d.toISOString().slice(0, 7);
 }
 
-function monthNowMY() { return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7); }
+function todayMY() { return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10); }
+function monthNowMY() { return todayMY().slice(0, 7); }
 
 // The months a volunteer can update: this month and the next 2
 function aheadMonths() {
@@ -417,6 +418,7 @@ async function volDay(request, env, memberId) {
   if (aheadMonths().indexOf(month) === -1) return json({ error: 'wrong_month', message: 'You can update this month and the next 2 months only.' }, 409);
   const away = !!body.away;
   const reason = typeof body.reason === 'string' ? body.reason.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+  if (away && date < todayMY()) return json({ error: 'past', message: 'That day has already passed.' }, 409);
 
   const row = all.away.find(function (a) { return a.memberId === memberId && a.month === month; });
   const before = row ? row.dates.slice() : [];
@@ -671,6 +673,52 @@ async function publicCalendar(env, url) {
   return json({ month: month, planningMonth: st.month || month, published: published, days: days });
 }
 
+// Volunteer marks several days at once, e.g. a holiday from 20 to 27 Dec
+async function volRange(request, env, memberId) {
+  const body = await readJson(request);
+  const all = await loadAll(env.DB);
+  const st = all.state;
+  const member = st && (st.members || []).find(function (m) { return m.id === memberId; });
+  if (!member) return json({ error: 'no_member' }, 404);
+  const ok = function (d) { return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d + 'T00:00:00Z')); };
+  if (!body || !ok(body.from) || !ok(body.to)) return json({ error: 'bad_date', message: 'Choose a start and an end date.' }, 400);
+  let from = body.from; let to = body.to;
+  if (to < from) { const t = from; from = to; to = t; }
+  const today = todayMY();
+  if (from < today) from = today;
+  const months = aheadMonths();
+  const last = allDaysOf(months[months.length - 1]).pop();
+  if (to > last) to = last;
+  if (from > to) return json({ error: 'bad_date', message: 'Choose dates from today until the end of ' + months[months.length - 1] + '.' }, 400);
+  const reason = typeof body.reason === 'string' ? body.reason.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+  const days = [];
+  const d = new Date(from + 'T00:00:00Z');
+  while (d.toISOString().slice(0, 10) <= to) { days.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1); }
+  if (days.length > 93) return json({ error: 'bad_date', message: 'Choose up to 3 months at a time.' }, 400);
+  const now = nowIso();
+  const byMonth = {};
+  days.forEach(function (x) { (byMonth[x.slice(0, 7)] = byMonth[x.slice(0, 7)] || []).push(x); });
+  const stmts = [];
+  Object.keys(byMonth).forEach(function (month) {
+    const row = all.away.find(function (a) { return a.memberId === memberId && a.month === month; });
+    const set = (row ? row.dates : []).slice();
+    byMonth[month].forEach(function (x) { if (set.indexOf(x) === -1) set.push(x); });
+    set.sort();
+    stmts.push(env.DB.prepare(
+      'INSERT INTO vol_away (member_id, month, dates, replied_at) VALUES (?, ?, ?, ?) ' +
+      'ON CONFLICT(member_id, month) DO UPDATE SET dates = excluded.dates, replied_at = excluded.replied_at'
+    ).bind(memberId, month, JSON.stringify(set), now));
+  });
+  days.forEach(function (x) {
+    if (reason) stmts.push(env.DB.prepare('INSERT INTO vol_reasons (member_id, date, reason) VALUES (?, ?, ?) ON CONFLICT(member_id, date) DO UPDATE SET reason = excluded.reason').bind(memberId, x, reason));
+  });
+  await env.DB.batch(stmts);
+  const duties = days.map(function (x) { const w = rosteredOn(all, memberId, x); return w ? prettyDate(x) + ' (' + w + ')' : ''; }).filter(Boolean);
+  await addLog(env.DB, (duties.length ? '⚠ ' : '') + member.name + ' is not available from ' + prettyDate(days[0]) + ' to ' + prettyDate(days[days.length - 1]) +
+    (reason ? ' (' + reason + ')' : '') + '.' + (duties.length ? ' They are on the roster: ' + duties.join('; ') + '. Please find someone else.' : ''));
+  return json({ ok: true, savedAt: now, days: days.length, rostered: duties.length > 0 });
+}
+
 export async function handleVolunteerRoutes(request, env, path) {
   if (path === '/api/public/calendar' && request.method === 'GET') {
     await ensureVolSchema(env.DB);
@@ -714,6 +762,7 @@ export async function handleVolunteerRoutes(request, env, path) {
   }
   if (path === '/api/v/away' && request.method === 'POST') return volAway(request, env, memberId, who.limited);
   if (path === '/api/v/day' && request.method === 'POST') return volDay(request, env, memberId);
+  if (path === '/api/v/range' && request.method === 'POST') return volRange(request, env, memberId);
   if (who.limited) return json({ error: 'limited', message: 'Open the personal link from your coordinator to confirm or swap dates.' }, 403);
   if (path === '/api/v/confirm' && request.method === 'POST') return volSlotAction(request, env, memberId, 'confirm');
   if (path === '/api/v/cant' && request.method === 'POST') return volSlotAction(request, env, memberId, 'cant');
