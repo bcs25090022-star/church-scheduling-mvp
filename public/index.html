@@ -2027,6 +2027,18 @@
       var OLD_ROLE = { wl: 'pt', pia: 'pt', pa: 'av', pc: 'av' };
       function newRoleId(id) { return OLD_ROLE[id] || id; }
       var roleMigrated = false;
+      function linkRosters(st) {
+        st.rosters = st.rosters || {};
+        if (st.roster && st.roster.month) st.rosters[st.roster.month] = st.roster;
+        Object.keys(st.rosters).forEach(function (m) {
+          var r = st.rosters[m];
+          if (!r || typeof r !== 'object' || !r.cells) delete st.rosters[m]; else r.month = m;
+        });
+        if (!st.rosters[st.month]) st.rosters[st.month] = { month: st.month, cells: {} };
+        st.roster = st.rosters[st.month];
+        return st;
+      }
+
       function migrateRoles(st) {
         var valid = {};
         ROLES.forEach(function (r) { valid[r.id] = r.slotsPerService; });
@@ -2048,9 +2060,14 @@
           });
           e.roles = Object.keys(merged).map(function (k) { return { roleId: k, count: merged[k] }; });
         });
-        if (st.roster && st.roster.cells) {
+        var rlist = [];
+        if (st.roster) rlist.push(st.roster);
+        Object.keys(st.rosters || {}).forEach(function (m) { if (st.rosters[m] && st.rosters[m] !== st.roster) rlist.push(st.rosters[m]); });
+        rlist.forEach(function (roster) { migrateCells(roster); });
+        function migrateCells(roster) {
+        if (roster && roster.cells) {
           var cells = {};
-          Object.keys(st.roster.cells).forEach(function (k) {
+          Object.keys(roster.cells).forEach(function (k) {
             var p = k.split('|');
             var n = newRoleId(p[2]);
             if (n !== p[2]) roleMigrated = true;
@@ -2058,9 +2075,10 @@
             var nk = p[0] + '|' + p[1] + '|' + n + '|' + p[3];
             var isEvent = String(p[1]).indexOf('e:') === 0;
             if (!isEvent && Number(p[3]) >= valid[n]) { roleMigrated = true; return; }
-            if (!(nk in cells) || (!cells[nk] && st.roster.cells[k])) cells[nk] = st.roster.cells[k];
+            if (!(nk in cells) || (!cells[nk] && roster.cells[k])) cells[nk] = roster.cells[k];
           });
-          st.roster.cells = cells;
+          roster.cells = cells;
+        }
         }
         return st;
       }
@@ -2076,16 +2094,18 @@
       }
 
       function createEmptyState() {
-        return {
+        return linkRosters({
           members: [],
           away: [],
           pairs: [],
           cap: 3,
           month: currentMonth(),
           roster: null,
+          rosters: {},
+          serviceDays: 'all',
           published: {},
           events: []
-        };
+        });
       }
 
       // ---- Shared data (MVP): saved online in Cloudflare D1 via /api/state ----
@@ -2105,16 +2125,18 @@
         if (!parsed || !Array.isArray(parsed.members) || !Array.isArray(parsed.away)) {
           return createEmptyState();
         }
-        return migrateRoles({
+        return linkRosters(migrateRoles({
           members: parsed.members,
           away: parsed.away,
           pairs: Array.isArray(parsed.pairs) ? parsed.pairs : [],
           cap: clampCap(parsed.cap),
           month: typeof parsed.month === 'string' && /^\d{4}-\d{2}$/.test(parsed.month) ? parsed.month : currentMonth(),
           roster: parsed.roster && typeof parsed.roster === 'object' ? parsed.roster : null,
+          rosters: parsed.rosters && typeof parsed.rosters === 'object' ? parsed.rosters : {},
+          serviceDays: parsed.serviceDays === 'sun' ? 'sun' : 'all',
           published: parsed.published && typeof parsed.published === 'object' ? parsed.published : {},
           events: Array.isArray(parsed.events) ? parsed.events : []
-        });
+        }));
       }
 
       function loadState() {
@@ -2477,8 +2499,18 @@
           .sort(function (a, b) { return (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')); });
       }
 
+      function allDaysOfMonth(monthStr) {
+        var p = monthStr.split('-').map(Number);
+        var n = new Date(p[0], p[1], 0).getDate();
+        var out = [];
+        for (var d = 1; d <= n; d++) out.push(monthStr + '-' + String(d).padStart(2, '0'));
+        return out;
+      }
+
+      function servicesEveryDay() { return state.serviceDays !== 'sun'; }
+
       function getRosterDates(monthStr) {
-        var dates = getSundaysOfMonth(monthStr).slice();
+        var dates = (servicesEveryDay() ? allDaysOfMonth(monthStr) : getSundaysOfMonth(monthStr)).slice();
         eventsInMonth(monthStr).forEach(function (e) { if (dates.indexOf(e.date) === -1) dates.push(e.date); });
         return dates.sort();
       }
@@ -2486,7 +2518,7 @@
       // The services on a date: the two Sunday services, plus any events that day
       function getServicesForDate(date) {
         var out = [];
-        if (isSundayIso(date)) {
+        if (isSundayIso(date) || servicesEveryDay()) {
           SERVICES.forEach(function (label, i) {
             out.push({ sid: i, label: label, roles: ROLES.map(function (r) { return { role: r, count: r.slotsPerService }; }) });
           });
@@ -2600,8 +2632,28 @@
         var cells = {};
         var dutyCounts = {};
         state.members.forEach(function (m) { dutyCounts[m.id] = 0; });
+        getRosterSlotKeys(monthStr).forEach(function (k) { cells[k] = null; });
 
-        sundays.forEach(function (date) {
+        // Days that have passed keep who was on them; only today onwards is filled again
+        var today = toIsoDate(new Date());
+        var old = state.rosters && state.rosters[monthStr];
+        var past = sundays.filter(function (d) { return d < today; });
+        if (old && old.cells) {
+          past.forEach(function (d) {
+            Object.keys(old.cells).forEach(function (k) {
+              if (k.indexOf(d + '|') === 0 && k in cells && old.cells[k]) {
+                cells[k] = old.cells[k];
+                dutyCounts[old.cells[k]] = (dutyCounts[old.cells[k]] || 0) + 1;
+              }
+            });
+          });
+        }
+        // Fill Sundays first, then event days, then other days, so the monthly limit is spent where it matters most
+        var hasEvent = function (d) { return (state.events || []).some(function (e) { return e.date === d; }); };
+        var rank = function (d) { return isSundayIso(d) || hasEvent(d) ? 0 : 1; };
+        var order = sundays.filter(function (d) { return d >= today; }).sort(function (a, b) { return (rank(a) - rank(b)) || a.localeCompare(b); });
+
+        order.forEach(function (date) {
           var assignedThisSunday = {};
           getServicesForDate(date).forEach(function (svc) {
             var sIdx = svc.sid;
@@ -2692,6 +2744,7 @@
         var lines = ['*WMC English Worship Roster – ' + monthTitle + '*', ''];
 
         sundays.forEach(function (date) {
+          if (!isSundayIso(date) && !Object.keys(roster.cells).some(function (k) { return k.indexOf(date + '|') === 0 && roster.cells[k]; })) return;
           lines.push('*' + formatShortSun(date) + '*');
           getServicesForDate(date).forEach(function (svc) {
             var sIdx = svc.sid;
@@ -2814,6 +2867,39 @@
         // Notes under the table
         var y = doc.lastAutoTable.finalY + 8;
         if (y > 176) { doc.addPage(); y = 18; }
+        var weekdayLines = [];
+        if (servicesEveryDay()) {
+          allDaysOfMonth(roster.month).filter(function (d) { return !isSundayIso(d); }).forEach(function (d) {
+            SERVICES.forEach(function (label, i) {
+              var parts = [];
+              ROLES.forEach(function (r) {
+                for (var k = 0; k < r.slotsPerService; k++) {
+                  var mid = roster.cells[makeSlotKey(d, i, r.id, k)];
+                  var m = mid ? getMemberById(mid) : null;
+                  if (m) parts.push(r.name + ': ' + m.name);
+                }
+              });
+              if (parts.length) weekdayLines.push(shortDate(d) + ' ' + label + '.  ' + parts.join('   '));
+            });
+          });
+        }
+        if (weekdayLines.length) {
+          doc.setTextColor(20, 27, 45);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10.5);
+          doc.text('Other days', 10, y);
+          y += 5.5;
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9.5);
+          weekdayLines.forEach(function (line) {
+            if (y > 190) { doc.addPage(); y = 18; }
+            var wrapped = doc.splitTextToSize(line, 275);
+            doc.text(wrapped, 10, y);
+            y += 4.8 * wrapped.length + 1.5;
+          });
+          y += 4;
+          if (y > 176) { doc.addPage(); y = 18; }
+        }
         var monthEvents = eventsInMonth(roster.month);
         if (monthEvents.length) {
           doc.setTextColor(20, 27, 45);
@@ -2982,12 +3068,19 @@
                 '</div>' +
               '</div>' +
               '<div class="field">' +
+                '<label for="service-days">Services on</label>' +
+                '<select id="service-days" class="input">' +
+                  '<option value="all"' + (servicesEveryDay() ? ' selected' : '') + '>Every day (7:30 am and 5:00 pm)</option>' +
+                  '<option value="sun"' + (servicesEveryDay() ? '' : ' selected') + '>Sundays only</option>' +
+                '</select>' +
+              '</div>' +
+              '<div class="field">' +
                 '<label for="cap-input">Max duties per person each month</label>' +
                 '<input id="cap-input" class="input" type="number" min="1" max="8" value="' + escapeHtml(state.cap) + '" />' +
               '</div>' +
               '<div>' +
                 '<button type="button" id="generate-btn" class="btn btn-primary btn-generate' + (ui.justGenerated ? ' shine' : '') + '" style="width: 100%;">' +
-                  (activeRoster ? 'Generate again' : 'Generate roster') +
+                  (activeRoster && Object.keys(activeRoster.cells).some(function (k) { return activeRoster.cells[k]; }) ? 'Generate again' : 'Generate roster') +
                 '</button>' +
               '</div>' +
             '</div>' +
@@ -3149,7 +3242,7 @@
                 '<div class="arch-date">' + escapeHtml(formatShortSun(date)) + '</div>' +
                 '<div class="arch-season">' +
                   '<span class="season-swatch" style="background:' + lit.swatch + ';" aria-hidden="true"></span>' +
-                  '<span>' + escapeHtml(isSundayIso(date) ? lit.name : ((state.events || []).some(function (e) { return e.date === date && !/^Service( \d+)?$/.test(e.name); }) ? 'Special event' : 'Service day')) + '</span>' +
+                  '<span>' + escapeHtml(isSundayIso(date) ? lit.name : ((state.events || []).some(function (e) { return e.date === date && !/^Service( \d+)?$/.test(e.name); }) ? 'Special event' : 'Weekday services')) + '</span>' +
                 '</div>' +
                 wreathHtml +
               '</div>' +
@@ -4337,6 +4430,7 @@
         // Generate roster
         if (target.closest('#generate-btn') || target.closest('#empty-generate-btn')) {
           state.roster = generateRosterForMonth(state.month);
+          state.rosters[state.month] = state.roster;
           ui.justGenerated = true;
           ui.copyStatus = '';
           ui.copyFallbackText = '';
@@ -4571,6 +4665,10 @@
             state.members = state.members.filter(function (m) { return m.id !== delId; });
             state.away = state.away.filter(function (a) { return a.memberId !== delId; });
             state.pairs = (state.pairs || []).filter(function (p) { return p.a !== delId && p.b !== delId; });
+            Object.keys(state.rosters || {}).forEach(function (rm) {
+              var rr = state.rosters[rm];
+              if (rr && rr.cells) Object.keys(rr.cells).forEach(function (k) { if (rr.cells[k] === delId) rr.cells[k] = null; });
+            });
             if (state.roster && state.roster.cells) {
               Object.keys(state.roster.cells).forEach(function (k) {
                 if (state.roster.cells[k] === delId) {
@@ -4609,6 +4707,7 @@
 
       function setPlanMonth(value) {
         state.month = value;
+        linkRosters(state);
         ui.awayFormFrom = state.month + '-01';
         ui.awayFormTo = state.month + '-01';
         ui.copyStatus = '';
@@ -4629,6 +4728,7 @@
         if (target.id === 'month-picker') {
           if (/^\d{4}-\d{2}$/.test(target.value)) {
             state.month = target.value;
+            linkRosters(state);
             ui.awayFormFrom = state.month + '-01';
             ui.awayFormTo = state.month + '-01';
             ui.copyStatus = '';
@@ -4636,6 +4736,10 @@
             saveState();
             render();
           }
+        } else if (target.id === 'service-days') {
+          state.serviceDays = target.value === 'sun' ? 'sun' : 'all';
+          saveState();
+          render();
         } else if (target.id === 'cap-input') {
           state.cap = clampCap(target.value);
           saveState();
@@ -5297,7 +5401,7 @@
       // ---------- coordinator: publish, slot status, feed (F9, F10) ----------
       function decorateRoster() {
         var r = state.roster && state.roster.month === state.month ? state.roster : null;
-        if (!r) return;
+        if (!r || !Object.keys(r.cells).some(function (k) { return r.cells[k]; })) return;
         var keys = getRosterSlotKeys(state.month);
         var filled = keys.filter(function (k) { return r.cells[k]; });
         var ok = filled.filter(function (k) { var s = slotStatus(k); return s && s.kind === 'ok'; }).length;

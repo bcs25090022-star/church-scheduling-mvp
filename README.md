@@ -91,3 +91,9 @@ Problem it solves: the coordinator used to collect unavailable dates by WhatsApp
 - If they mark a date they are already rostered on, they are told "the coordinator will be told", and a red warning goes to the coordinator.
 - **Coordinators** have one **Availability** tab (Replies is now part of it): a calendar with how many people are away each day, tap a date to see who and why, a live updates feed (refreshes every 30 seconds), who has and hasn't replied with a WhatsApp reminder, and the old form to add dates for someone who told them directly.
 - The roster shows a red "Not available. Find someone else" on any slot whose person is not available. Generate never schedules someone on a day they are not available.
+
+## Every day and every month
+
+- **Services on** setting: Every day (7:30 am and 5:00 pm, 5 duties each), or Sundays only.
+- Each month keeps its own roster. Moving to another month never erases the one before. Any month shows its duty boxes, so names can be added by hand before or without Generate.
+- Generate fills Sundays and special events first, then other days, so the monthly limit is used where it matters most. Days that have already passed keep who was on them.
