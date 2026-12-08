@@ -1992,14 +1992,52 @@
       var THEME_KEY = 'wmc-roster-theme';
 
       var ROLES = [
+        // The 5 duty areas from our Gate 1 interview (E06, E07)
         { id: 'lit', name: 'Liturgist', slotsPerService: 1, icon: 'lit' },
-        { id: 'wl', name: 'Worship leader', slotsPerService: 1, icon: 'wl' },
+        { id: 'pt', name: 'Praise team', slotsPerService: 1, icon: 'wl' },
         { id: 'sr', name: 'Scripture reader', slotsPerService: 1, icon: 'sr' },
-        { id: 'us', name: 'Usher', slotsPerService: 2, icon: 'us' },
-        { id: 'pia', name: 'Pianist', slotsPerService: 1, icon: 'pia' },
-        { id: 'pa', name: 'PA controller', slotsPerService: 1, icon: 'pa' },
-        { id: 'pc', name: 'PC controller', slotsPerService: 1, icon: 'pc' }
+        { id: 'us', name: 'Usher', slotsPerService: 1, icon: 'us' },
+        { id: 'av', name: 'AV booth', slotsPerService: 1, icon: 'pa' }
       ];
+      // Older data used 7 roles. Map them to the 5 duty areas.
+      var OLD_ROLE = { wl: 'pt', pia: 'pt', pa: 'av', pc: 'av' };
+      function newRoleId(id) { return OLD_ROLE[id] || id; }
+      var roleMigrated = false;
+      function migrateRoles(st) {
+        var valid = {};
+        ROLES.forEach(function (r) { valid[r.id] = r.slotsPerService; });
+        (st.members || []).forEach(function (m) {
+          var before = JSON.stringify(m.roles || []);
+          var out = [];
+          (m.roles || []).forEach(function (r) { var n = newRoleId(r); if (valid[n] && out.indexOf(n) === -1) out.push(n); });
+          m.roles = out;
+          if (JSON.stringify(out) !== before) roleMigrated = true;
+        });
+        (st.events || []).forEach(function (e) {
+          var merged = {};
+          (e.roles || []).forEach(function (x) {
+            var n = newRoleId(x.roleId);
+            if (n !== x.roleId) roleMigrated = true;
+            if (valid[n]) merged[n] = Math.max(merged[n] || 0, x.count);
+          });
+          e.roles = Object.keys(merged).map(function (k) { return { roleId: k, count: merged[k] }; });
+        });
+        if (st.roster && st.roster.cells) {
+          var cells = {};
+          Object.keys(st.roster.cells).forEach(function (k) {
+            var p = k.split('|');
+            var n = newRoleId(p[2]);
+            if (n !== p[2]) roleMigrated = true;
+            if (!valid[n]) { roleMigrated = true; return; }
+            var nk = p[0] + '|' + p[1] + '|' + n + '|' + p[3];
+            var isEvent = String(p[1]).indexOf('e:') === 0;
+            if (!isEvent && Number(p[3]) >= valid[n]) { roleMigrated = true; return; }
+            if (!(nk in cells) || (!cells[nk] && st.roster.cells[k])) cells[nk] = st.roster.cells[k];
+          });
+          st.roster.cells = cells;
+        }
+        return st;
+      }
 
       var SERVICES = ['7:30 am', '5:00 pm'];
       var STAGES = ['7–12', '13–17', '18–25', '26–40', '41–60', '61 and above'];
@@ -2039,7 +2077,7 @@
         if (!parsed || !Array.isArray(parsed.members) || !Array.isArray(parsed.away)) {
           return createEmptyState();
         }
-        return {
+        return migrateRoles({
           members: parsed.members,
           away: parsed.away,
           pairs: Array.isArray(parsed.pairs) ? parsed.pairs : [],
@@ -2048,7 +2086,7 @@
           roster: parsed.roster && typeof parsed.roster === 'object' ? parsed.roster : null,
           published: parsed.published && typeof parsed.published === 'object' ? parsed.published : {},
           events: Array.isArray(parsed.events) ? parsed.events : []
-        };
+        });
       }
 
       function loadState() {
@@ -2078,6 +2116,7 @@
             render();
             refreshVolData();
             startVolPolling();
+            if (roleMigrated) { roleMigrated = false; saveState(); }
           })
           .catch(function () {
             sync.status = 'error';
@@ -5662,7 +5701,7 @@
           if (n > 0) roles.push({ roleId: inp.getAttribute('data-ev-role'), count: n });
         });
         if (!name) { ui.eventError = 'Enter a name for the event.'; render(); return; }
-        if (!roles.length) { ui.eventError = 'Choose at least one role (for example 2 ushers).'; render(); return; }
+        if (!roles.length) { ui.eventError = 'Choose at least one duty (for example 1 usher).'; render(); return; }
         state.events = state.events || [];
         state.events.push({ id: 'ev' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), date: ui.calDate, name: name, time: time, roles: roles });
         if (state.roster && state.roster.month === ui.calDate.slice(0, 7)) {
