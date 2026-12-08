@@ -85,14 +85,27 @@ const WRITES_PER_HOUR = 120;
 
 // Same roles and services as the page (public/index.html)
 const ROLES = [
+  // The 5 duty areas from our Gate 1 interview
   { id: 'lit', name: 'Liturgist', slots: 1 },
-  { id: 'wl', name: 'Worship leader', slots: 1 },
+  { id: 'pt', name: 'Praise team', slots: 1 },
   { id: 'sr', name: 'Scripture reader', slots: 1 },
-  { id: 'us', name: 'Usher', slots: 2 },
-  { id: 'pia', name: 'Pianist', slots: 1 },
-  { id: 'pa', name: 'PA controller', slots: 1 },
-  { id: 'pc', name: 'PC controller', slots: 1 }
+  { id: 'us', name: 'Usher', slots: 1 },
+  { id: 'av', name: 'AV booth', slots: 1 }
 ];
+// Older data used 7 roles
+const OLD_ROLE = { wl: 'pt', pia: 'pt', pa: 'av', pc: 'av' };
+function fixMemberRoles(state) {
+  if (!state) return state;
+  (state.members || []).forEach(function (m) {
+    const out = [];
+    (m.roles || []).forEach(function (r) { const n = OLD_ROLE[r] || r; if (out.indexOf(n) === -1) out.push(n); });
+    m.roles = out;
+  });
+  (state.events || []).forEach(function (e) {
+    (e.roles || []).forEach(function (x) { x.roleId = OLD_ROLE[x.roleId] || x.roleId; });
+  });
+  return state;
+}
 const SERVICES = ['7:30 am', '5:00 pm'];
 
 let ready = false;
@@ -196,7 +209,7 @@ function describeSlot(key, state) {
 
 async function loadAll(db) {
   const row = await db.prepare('SELECT data FROM app_state WHERE id = 1').first().catch(function () { return null; });
-  const state = row ? JSON.parse(row.data) : null;
+  const state = row ? fixMemberRoles(JSON.parse(row.data)) : null;
   const slots = await db.prepare('SELECT slot_key, member_id, kind, at FROM vol_slots').all();
   const away = await db.prepare('SELECT member_id, month, dates, replied_at FROM vol_away').all();
   const reasons = await db.prepare('SELECT member_id, date, reason FROM vol_reasons').all();
