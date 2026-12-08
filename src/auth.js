@@ -318,6 +318,10 @@ async function changePassword(request, env) {
   const salt = randomBytes(16);
   await env.DB.prepare('UPDATE coordinators SET pw_hash = ?, pw_salt = ?, must_change_pw = 0 WHERE id = ?')
     .bind(await hashPassword(next, salt), toB64(salt), g.user.id).run();
+  // sign out every other device that was logged in as this coordinator
+  const mine = getCookie(request, 'session');
+  await env.DB.prepare('DELETE FROM sessions WHERE coordinator_id = ? AND token_hash != ?')
+    .bind(g.user.id, mine ? await sha256Hex(mine) : '').run();
   await log(env.DB, g.user.id, 'password_change', null);
   return json({ ok: true });
 }

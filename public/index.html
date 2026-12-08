@@ -1821,6 +1821,13 @@
     .ev-role .input { width: 64px; }
     .no-free { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); border-radius: 10px; padding: 8px 10px; font-weight: 700; margin: 0 0 8px; }
     .welcome-choices--small .welcome-choice { padding: 10px 12px; }
+    .pw-wrap { position: relative; display: block; }
+    .pw-wrap .input { width: 100%; padding-right: 64px; box-sizing: border-box; }
+    .pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 700; font-size: 0.88rem; padding: 6px 8px; cursor: pointer; border-radius: 8px; }
+    .pw-eye:focus-visible { outline: 2px solid var(--accent); }
+    .pw-match { display: block; margin-top: 4px; font-size: 0.9rem; font-weight: 700; }
+    .pw-match.ok { color: var(--success-text); }
+    .pw-match.bad { color: var(--danger-text); }
     .svc-hint { color: var(--warn-text); font-weight: 700; margin: 6px 0 0; }
     /* ===== Sprint 4: availability ===== */
     .cal-day--away { border: 2px solid var(--danger-border); background: var(--danger-bg); }
@@ -4008,7 +4015,7 @@
               '<div class="form-row">' +
                 '<div class="field"><label for="pw-current">Current password</label><input id="pw-current" name="currentPassword" type="password" class="input" autocomplete="current-password"></div>' +
                 '<div class="field"></div>' +
-                '<div class="field"><label for="pw-new">New password</label><input id="pw-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8"></div>' +
+                '<div class="field"><label for="pw-new">New password</label><input id="pw-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8"><span class="form-note">At least 8 characters, different from your current one.</span></div>' +
                 '<div class="field"><label for="pw-new2">Confirm new password</label><input id="pw-new2" name="newPassword2" type="password" class="input" autocomplete="new-password"></div>' +
               '</div>' +
               '<div><button type="submit" class="btn btn-secondary">Change password</button></div>' +
@@ -4054,7 +4061,7 @@
         api('PUT', '/api/profile/password', { currentPassword: cur, newPassword: next }).then(function (r) {
           if (r.status === 401) { authLost(); return; }
           auth.passwordMsg = r.ok
-            ? { text: 'Password changed.', ok: true }
+            ? { text: 'Password changed. Other devices were signed out.', ok: true }
             : { text: r.body.message || 'Could not change your password.', ok: false };
           render();
         }).catch(function () {
@@ -5928,6 +5935,57 @@
           });
         }).catch(function () { signin.busy = false; signin.err = 'Could not reach the app. Check your internet connection.'; renderSignin(); });
       });
+
+      // ---------- password boxes: show / hide, and live "passwords match" ----------
+      var CONFIRM_OF = { password2: 'password', newPassword2: 'newPassword' };
+      function enhancePasswords(root) {
+        (root || document).querySelectorAll('input[type="password"]:not([data-pw-ready])').forEach(function (inp) {
+          inp.setAttribute('data-pw-ready', '1');
+          var wrap = document.createElement('span');
+          wrap.className = 'pw-wrap';
+          inp.parentNode.insertBefore(wrap, inp);
+          wrap.appendChild(inp);
+          var eye = document.createElement('button');
+          eye.type = 'button';
+          eye.className = 'pw-eye';
+          eye.textContent = 'Show';
+          eye.setAttribute('aria-label', 'Show password');
+          wrap.appendChild(eye);
+          if (CONFIRM_OF[inp.name]) {
+            var note = document.createElement('span');
+            note.className = 'pw-match';
+            note.setAttribute('aria-live', 'polite');
+            wrap.parentNode.insertBefore(note, wrap.nextSibling);
+          }
+        });
+      }
+      function checkMatch(form) {
+        Object.keys(CONFIRM_OF).forEach(function (n) {
+          var c = form.querySelector('input[name="' + n + '"]');
+          var p = form.querySelector('input[name="' + CONFIRM_OF[n] + '"]');
+          if (!c || !p) return;
+          var note = c.closest('.pw-wrap').nextSibling;
+          if (!note || !note.classList || !note.classList.contains('pw-match')) return;
+          if (!c.value) { note.textContent = ''; note.className = 'pw-match'; return; }
+          var same = c.value === p.value;
+          note.textContent = same ? '✓ Passwords match' : 'Passwords don\'t match yet';
+          note.className = 'pw-match ' + (same ? 'ok' : 'bad');
+        });
+      }
+      document.addEventListener('click', function (e) {
+        var eye = e.target.closest && e.target.closest('.pw-eye');
+        if (!eye) return;
+        var inp = eye.parentNode.querySelector('input');
+        var show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        eye.textContent = show ? 'Hide' : 'Show';
+        eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        inp.focus();
+      });
+      document.addEventListener('input', function (e) {
+        if (e.target.form && e.target.closest('.pw-wrap')) checkMatch(e.target.form);
+      });
+      new MutationObserver(function () { enhancePasswords(); }).observe(document.body, { childList: true, subtree: true });
 
       startApp();
     })();
