@@ -74,3 +74,11 @@ Generate fills events as well as Sunday services, and events show for volunteers
 
 People who are not signed in see the calendar with dates and counts only, never names
 (`GET /api/public/calendar`). Names are shown only to coordinators and to volunteers through their link.
+
+## Sign in pop-up and volunteer away dates (Sprint 3)
+
+- **Sign in / Sign up** sits in the top-right corner. It opens a pop-up: **Coordinator** (log in or create an account) or **Volunteer**.
+- **Volunteers** type their name (full name, or first name if only one member has it). No password. They can then mark the days they are away for this month or next month. The coordinator sees it under **Replies** and **Absence Dates**, so there is no need to collect it in a Google Sheet.
+- A name sign-in can only send away dates. It cannot see other people's names or change the roster. Confirming or swapping dates still uses the personal link.
+- 10 name tries per 15 minutes per device, to stop guessing.
+- The public calendar: tap a date to see each service and which roles are filled or still need someone. No names.
