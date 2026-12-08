@@ -97,3 +97,16 @@ Problem it solves: the coordinator used to collect unavailable dates by WhatsApp
 - **Services on** setting: Every day (7:30 am and 5:00 pm, 5 duties each), or Sundays only.
 - Each month keeps its own roster. Moving to another month never erases the one before. Any month shows its duty boxes, so names can be added by hand before or without Generate.
 - Generate fills Sundays and special events first, then other days, so the monthly limit is used where it matters most. Days that have already passed keep who was on them.
+
+## Forgot password by email
+
+Coordinators can tap **Forgot password?** on the log in page (or **Email me a reset link** in My profile). They get an email with a link that works once, for 30 minutes.
+
+To turn it on (once):
+1. Use a Gmail account for sending, e.g. a team Gmail. Turn on 2-Step Verification, then create an **App password** (Google Account > Security > App passwords).
+2. Cloudflare dashboard > Workers & Pages > church-scheduling-mvp > Settings > Variables and Secrets. Add two **Secrets**:
+   - `SMTP_USER` = the Gmail address
+   - `SMTP_PASS` = the 16-letter App password (no spaces)
+3. Save and deploy. Until these are set, the app says "Ask an admin to reset your password".
+
+Local testing: put `DEV_MAIL=1` in `.dev.vars`. Emails are kept in a table and can be read at `/api/dev/outbox` (only when DEV_MAIL=1).

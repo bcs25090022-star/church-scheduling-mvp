@@ -1,3 +1,5 @@
+import { mailReady, sendMail } from './mail.js';
+
 // Church Scheduling System - coordinator accounts
 // Sign up, log in, log out, profile, admin approval and an activity log.
 // Uses only Workers built-ins: Web Crypto (PBKDF2, SHA-256, random bytes) and D1.
@@ -34,8 +36,22 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS login_attempts (
     email TEXT NOT NULL,
     attempted_at TEXT NOT NULL
+  )`,
+  // Forgot password: one-time links sent by email (only the hash is kept)
+  `CREATE TABLE IF NOT EXISTS password_resets (
+    token_hash TEXT PRIMARY KEY,
+    coordinator_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT
+  )`,
+  `CREATE TABLE IF NOT EXISTS reset_requests (
+    ip TEXT NOT NULL,
+    at TEXT NOT NULL
   )`
 ];
+const RESET_MINUTES = 30;
+const RESET_REQUESTS_PER_HOUR = 5;
 
 const SESSION_DAYS = 14;
 const PBKDF2_ITERATIONS = 100000;
@@ -390,6 +406,80 @@ async function activity(request, env) {
   return json({ activity: rows.results.map(function (r) { return { id: r.id, action: r.action, detail: r.detail, at: r.created_at, by: r.full_name || null }; }) });
 }
 
+// ---------- forgot password (email link) ----------
+async function forgotPassword(request, env) {
+  await ensureSchema(env.DB);
+  if (!mailReady(env)) {
+    return json({ error: 'email_off', message: 'Email reset is not set up yet. Ask an admin to reset your password in Coordinators.' }, 503);
+  }
+  const ip = request.headers.get('cf-connecting-ip') || 'local';
+  const since = new Date(Date.now() - 3600000).toISOString();
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM reset_requests WHERE ip = ? AND at > ?').bind(ip, since).first();
+  if (n && n.n >= RESET_REQUESTS_PER_HOUR) return json({ error: 'slow_down', message: 'Too many requests. Please wait an hour and try again.' }, 429);
+  await env.DB.prepare('INSERT INTO reset_requests (ip, at) VALUES (?, ?)').bind(ip, nowIso()).run();
+  await env.DB.prepare('DELETE FROM reset_requests WHERE at < ?').bind(since).run();
+
+  const body = await readJson(request);
+  const email = cleanText(body && body.email, 120).toLowerCase();
+  const done = json({ ok: true, message: 'If that email has an account, we have sent a reset link. Check your inbox and spam folder.' });
+  if (!email || email.indexOf('@') < 1) return done;
+  const row = await env.DB.prepare('SELECT id, full_name, status FROM coordinators WHERE email = ?').bind(email).first();
+  if (!row || row.status === 'disabled') return done; // same answer either way, so emails cannot be guessed
+
+  const token = toHex(randomBytes(32));
+  const now = new Date();
+  await env.DB.prepare('DELETE FROM password_resets WHERE coordinator_id = ? OR expires_at < ?').bind(row.id, now.toISOString()).run();
+  await env.DB.prepare('INSERT INTO password_resets (token_hash, coordinator_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+    .bind(await sha256Hex(token), row.id, now.toISOString(), new Date(now.getTime() + RESET_MINUTES * 60000).toISOString()).run();
+  const link = new URL(request.url).origin + '/#reset=' + token;
+  try {
+    await sendMail(env, email, 'Reset your password - Church Scheduling System',
+      'Hi ' + row.full_name.split(' ')[0] + ',\n\n' +
+      'Someone asked to reset the password for your Church Scheduling System account.\n\n' +
+      'Tap this link to choose a new password. It works for ' + RESET_MINUTES + ' minutes and only once:\n' + link + '\n\n' +
+      'If you did not ask for this, you can ignore this email. Your password stays the same.\n\n' +
+      'Wesley Methodist Church Sibu · Worship Roster');
+  } catch (err) {
+    console.error('reset email failed', err);
+    return json({ error: 'email_failed', message: 'We could not send the email right now. Please try again later, or ask an admin to reset your password.' }, 502);
+  }
+  await log(env.DB, row.id, 'reset_requested', null);
+  return done;
+}
+
+async function resetPassword(request, env) {
+  await ensureSchema(env.DB);
+  const body = await readJson(request);
+  const token = body && typeof body.token === 'string' ? body.token : '';
+  const password = body && typeof body.password === 'string' ? body.password : '';
+  if (!/^[0-9a-f]{64}$/.test(token)) return json({ error: 'bad_link', message: 'This reset link does not work. Ask for a new one.' }, 400);
+  if (password.length < 8) return json({ error: 'invalid', message: 'Password must be at least 8 characters.' }, 400);
+  if (password.length > 200) return json({ error: 'invalid', message: 'Password is too long.' }, 400);
+  const hash = await sha256Hex(token);
+  const row = await env.DB.prepare('SELECT coordinator_id, expires_at, used_at FROM password_resets WHERE token_hash = ?').bind(hash).first();
+  if (!row || row.used_at || row.expires_at < nowIso()) return json({ error: 'bad_link', message: 'This reset link has expired or was already used. Ask for a new one.' }, 400);
+  const user = await env.DB.prepare('SELECT id, status FROM coordinators WHERE id = ?').bind(row.coordinator_id).first();
+  if (!user || user.status === 'disabled') return json({ error: 'bad_link', message: 'This account is turned off. Ask an admin.' }, 400);
+  const salt = randomBytes(16);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE coordinators SET pw_hash = ?, pw_salt = ?, must_change_pw = 0 WHERE id = ?').bind(await hashPassword(password, salt), toB64(salt), user.id),
+    env.DB.prepare('UPDATE password_resets SET used_at = ? WHERE token_hash = ?').bind(nowIso(), hash),
+    env.DB.prepare('DELETE FROM sessions WHERE coordinator_id = ?').bind(user.id),
+    env.DB.prepare('DELETE FROM login_attempts WHERE email = (SELECT email FROM coordinators WHERE id = ?)').bind(user.id)
+  ]);
+  await log(env.DB, user.id, 'password_reset', 'by email link');
+  const cookie = await startSession(env.DB, user.id, request);
+  const fresh = await env.DB.prepare('SELECT * FROM coordinators WHERE id = ?').bind(user.id).first();
+  return json({ user: publicProfile(fresh) }, 200, { 'set-cookie': cookie });
+}
+
+// Local testing only (DEV_MAIL=1): read the captured emails
+async function devOutbox(env) {
+  if (env.DEV_MAIL !== '1') return json({ error: 'not_found' }, 404);
+  const rows = await env.DB.prepare('SELECT * FROM dev_outbox ORDER BY id DESC LIMIT 5').all().catch(function () { return { results: [] }; });
+  return json({ emails: rows.results || [] });
+}
+
 // Router for /api/auth/*, /api/profile*, /api/coordinators*, /api/activity. Returns null if not matched.
 export async function handleAuthRoutes(request, env, path) {
   const method = request.method;
@@ -399,6 +489,10 @@ export async function handleAuthRoutes(request, env, path) {
   if (path === '/api/auth/login' && method === 'POST') return login(request, env);
   if (path === '/api/auth/logout' && method === 'POST') return logout(request, env);
   if (path === '/api/auth/me' && method === 'GET') return me(request, env);
+  if (path === '/api/auth/forgot' && method === 'POST') return forgotPassword(request, env);
+  if (path === '/api/auth/reset' && method === 'POST') return resetPassword(request, env);
+  if (path === '/api/auth/email-reset' && method === 'GET') return json({ on: mailReady(env) });
+  if (path === '/api/dev/outbox' && method === 'GET') return devOutbox(env);
   if (path === '/api/profile' && method === 'PUT') return updateProfile(request, env);
   if (path === '/api/profile/password' && method === 'PUT') return changePassword(request, env);
   if (path === '/api/coordinators' && method === 'GET') return listCoordinators(request, env);
