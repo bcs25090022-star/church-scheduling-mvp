@@ -139,9 +139,11 @@ function eventsOf(month, state) {
   return ((state && state.events) || []).filter(function (e) { return e && typeof e.date === 'string' && e.date.slice(0, 7) === month; });
 }
 
-// Sundays plus any event days, in date order
+function everyDay(state) { return !state || state.serviceDays !== 'sun'; }
+
+// Service days (every day, or Sundays only) plus any event days, in date order
 export function datesOf(month, state) {
-  const out = sundaysOf(month);
+  const out = everyDay(state) ? allDaysOf(month) : sundaysOf(month);
   eventsOf(month, state).forEach(function (e) { if (out.indexOf(e.date) === -1) out.push(e.date); });
   return out.sort();
 }
@@ -151,7 +153,7 @@ function isSunday(iso) { return new Date(iso + 'T00:00:00Z').getUTCDay() === 0; 
 // The services held on a date: the two Sunday services, plus any events that day
 export function servicesOf(date, state) {
   const out = [];
-  if (isSunday(date)) {
+  if (isSunday(date) || everyDay(state)) {
     SERVICES.forEach(function (label, i) {
       out.push({ sid: String(i), label: label + ' service', roles: ROLES.map(function (r) { return { id: r.id, count: r.slots }; }) });
     });
@@ -251,6 +253,22 @@ function servesAt(member, service) {
   if (!/^\d+$/.test(String(service))) return true; // events: anyone with the role
   const i = Number(service);
   return !member.services || member.services.length === 0 || member.services.indexOf(i) !== -1;
+}
+
+// The roster saved for a month (the shown month is in state.roster, others in state.rosters)
+function rosterFor(st, month) {
+  if (!st) return null;
+  if (st.roster && st.roster.month === month) return st.roster;
+  const r = st.rosters && st.rosters[month];
+  return r && r.cells ? r : null;
+}
+
+// Volunteer-facing cells of a month: only if that month's roster is published
+function publishedCells(all, month) {
+  const st = all.state;
+  const r = rosterFor(st, month);
+  if (!r || !(st.published && st.published[month])) return null;
+  return effectiveCells(r.cells, all.slots);
 }
 
 function activeMonth(all) {
@@ -369,14 +387,15 @@ function allDaysOf(month) {
 // What a volunteer sees on their own availability calendar. Only their own information.
 function awayMonthsOf(all, memberId) {
   const st = all.state;
-  const cells = isPublished(all) ? effectiveCells(st.roster.cells, all.slots) : {};
-  const mine = Object.keys(cells).filter(function (k) { return cells[k] === memberId; });
   return aheadMonths().map(function (month) {
+    const cells = publishedCells(all, month) || {};
+    const mine = Object.keys(cells).filter(function (k) { return cells[k] === memberId; });
     const row = all.away.find(function (a) { return a.memberId === memberId && a.month === month; });
     const services = {};
     datesOf(month, st).forEach(function (d) {
       const ev = servicesOf(d, st).filter(function (x) { return x.sid.indexOf('e:') === 0; });
-      services[d] = ev.length ? ev[0].label.replace(/ \(.*\)$/, '') : 'Service';
+      if (ev.length) services[d] = ev[0].label.replace(/ \(.*\)$/, '');
+      else if (isSunday(d)) services[d] = 'Service';
     });
     const serving = {};
     mine.filter(function (k) { return k.slice(0, 7) === month; }).forEach(function (k) {
@@ -399,8 +418,8 @@ function awayMonthsOf(all, memberId) {
 
 // Is this member on the published roster that day? Returns the duty words, or ''.
 function rosteredOn(all, memberId, date) {
-  if (!isPublished(all)) return '';
-  const cells = effectiveCells(all.state.roster.cells, all.slots);
+  const cells = publishedCells(all, date.slice(0, 7));
+  if (!cells) return '';
   const keys = Object.keys(cells).filter(function (k) { return k.indexOf(date + '|') === 0 && cells[k] === memberId; });
   return keys.map(function (k) { const i = slotInfo(k, all.state); return i.role + ', ' + i.svc; }).join('; ');
 }
@@ -655,8 +674,9 @@ async function publicCalendar(env, url) {
   const want = url.searchParams.get('month');
   const month = want && /^\d{4}-\d{2}$/.test(want) ? want : ((st && st.month) || thisMonth);
   if (!st) st = { events: [] };
-  const published = !!(st.published && st.published[month] && st.roster && st.roster.month === month);
-  const cells = published ? effectiveCells(st.roster.cells, all.slots) : {};
+  const pc = publishedCells(all, month);
+  const published = !!pc;
+  const cells = pc || {};
   const days = datesOf(month, st).map(function (date) {
     const services = servicesOf(date, st).map(function (svc) {
       let total = 0; let filled = 0;
