@@ -1844,6 +1844,8 @@
     .month-step { display: flex; gap: 6px; align-items: stretch; }
     .month-step .input { flex: 1; min-width: 0; }
     .month-step .btn { min-width: 44px; padding: 0 10px; font-size: 1.3rem; line-height: 1; }
+    .cal-day--count .cal-pill { background: var(--surface-alt); color: var(--text); }
+    .cal-day.is-selected { background: var(--surface-tint); }
     .svc-hint { color: var(--warn-text); font-weight: 700; margin: 6px 0 0; }
     /* ===== Sprint 4: availability ===== */
     .cal-day--away { border: 2px solid var(--danger-border); background: var(--danger-bg); }
@@ -2133,7 +2135,7 @@
           month: typeof parsed.month === 'string' && /^\d{4}-\d{2}$/.test(parsed.month) ? parsed.month : currentMonth(),
           roster: parsed.roster && typeof parsed.roster === 'object' ? parsed.roster : null,
           rosters: parsed.rosters && typeof parsed.rosters === 'object' ? parsed.rosters : {},
-          serviceDays: parsed.serviceDays === 'sun' ? 'sun' : 'all',
+          serviceDays: 'all',
           published: parsed.published && typeof parsed.published === 'object' ? parsed.published : {},
           events: Array.isArray(parsed.events) ? parsed.events : []
         }));
@@ -2655,7 +2657,10 @@
 
         order.forEach(function (date) {
           var assignedThisSunday = {};
-          getServicesForDate(date).forEach(function (svc) {
+          // On weekdays, an event the coordinator added is filled before the regular services
+          var svcs = getServicesForDate(date);
+          if (!isSundayIso(date)) svcs = svcs.filter(function (x) { return x.isEvent; }).concat(svcs.filter(function (x) { return !x.isEvent; }));
+          svcs.forEach(function (svc) {
             var sIdx = svc.sid;
             svc.roles.forEach(function (rc) {
               var role = rc.role;
@@ -3068,13 +3073,6 @@
                 '</div>' +
               '</div>' +
               '<div class="field">' +
-                '<label for="service-days">Services on</label>' +
-                '<select id="service-days" class="input">' +
-                  '<option value="all"' + (servicesEveryDay() ? ' selected' : '') + '>Every day (7:30 am and 5:00 pm)</option>' +
-                  '<option value="sun"' + (servicesEveryDay() ? '' : ' selected') + '>Sundays only</option>' +
-                '</select>' +
-              '</div>' +
-              '<div class="field">' +
                 '<label for="cap-input">Max duties per person each month</label>' +
                 '<input id="cap-input" class="input" type="number" min="1" max="8" value="' + escapeHtml(state.cap) + '" />' +
               '</div>' +
@@ -3272,7 +3270,8 @@
           );
         }).join('');
 
-        var workloadPanel =
+        // Show the workload only once someone has a duty this month (Gate 2 US7)
+        var workloadPanel = maxDuties === 0 ? '' :
           '<section class="panel" aria-labelledby="workload-heading">' +
             '<h2 id="workload-heading" class="panel-title">Who is serving how often</h2>' +
             '<p class="panel-sub">Monthly limit is set to ' + state.cap + ' ' + (state.cap === 1 ? 'duty' : 'duties') + '.</p>' +
@@ -5836,15 +5835,15 @@
           if (dates.indexOf(iso) === -1) return null;
           var evs = (state.events || []).filter(function (e) { return e.date === iso; });
           var sub = evs.length ? evs[0].name + (evs.length > 1 ? ' +' + (evs.length - 1) : '') : '';
-          if (!roster) return { cls: evs.length && !isSundayIso(iso) ? 'event' : 'plain', sub: sub, aria: sub || 'Sunday services' };
+          if (!roster) return { cls: '', sub: sub, aria: sub || 'Services' };
           var dayKeys = keys.filter(function (k) { return k.indexOf(iso + '|') === 0; });
           var filled = dayKeys.filter(function (k) { return roster.cells[k]; }).length;
-          var full = filled === dayKeys.length;
-          return { cls: full ? 'ok' : 'warn', pill: filled + '/' + dayKeys.length, sub: sub, aria: filled + ' of ' + dayKeys.length + ' roles filled' + (sub ? ', ' + sub : '') };
+          // No colours: a day only stands out when it is tapped. A small count shows once someone is on it.
+          return { cls: filled ? 'count' : '', pill: filled ? filled + '/' + dayKeys.length : '', sub: sub, aria: filled + ' of ' + dayKeys.length + ' roles filled' + (sub ? ', ' + sub : '') };
         }, sel, true);
         return '<section class="panel cal-panel" aria-label="Roster calendar">' +
             '<div class="cal-top"><h2 class="panel-title" style="margin:0;">' + escapeHtml(formatMonthTitle(month)) + '</h2>' +
-            '<span class="cal-legend"><span class="cal-key cal-key--ok"></span>All filled <span class="cal-key cal-key--warn"></span>Needs people <span class="cal-key cal-key--event"></span>Event</span></div>' +
+            '</div>' +
             grid +
             '<p class="panel-sub" style="margin:10px 0 0;">Tap a day to see its duties. Tap any other day to add a service or a special event.</p>' +
           '</section>';
@@ -5954,8 +5953,8 @@
           day.services.forEach(function (s) { total += s.total; filled += s.filled || 0; });
           var ev = day.services.filter(function (s) { return !/service$/.test(s.label); });
           var sub = ev.length ? ev[0].label.replace(/ \(.*\)$/, '') : '';
-          if (!d.published) return { cls: !day.sunday ? 'event' : 'plain', sub: sub, aria: sub || 'Sunday services' };
-          return { cls: filled === total ? 'ok' : 'warn', pill: filled + '/' + total, sub: sub, aria: filled + ' of ' + total + ' roles filled' };
+          if (!d.published) return { cls: '', sub: sub, aria: sub || 'Services' };
+          return { cls: filled ? 'count' : '', pill: filled ? filled + '/' + total : '', sub: sub, aria: filled + ' of ' + total + ' roles filled' };
         }, pub.sel, true);
         var day = pub.sel && byDate[pub.sel];
         var detail = !day && pub.sel
