@@ -538,10 +538,12 @@ async function volSlotAction(request, env, memberId, action) {
 // Public calendar: anyone can see which days have services and how full they are. No names.
 async function publicCalendar(env, url) {
   const all = await loadAll(env.DB);
-  const st = all.state;
-  if (!st || !st.month) return json({ month: null, days: [] });
+  let st = all.state;
+  // No roster set up yet: still show the calendar (this month in Malaysia time, Sundays only)
+  const thisMonth = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7);
   const want = url.searchParams.get('month');
-  const month = want && /^\d{4}-\d{2}$/.test(want) ? want : st.month;
+  const month = want && /^\d{4}-\d{2}$/.test(want) ? want : ((st && st.month) || thisMonth);
+  if (!st) st = { events: [] };
   const published = !!(st.published && st.published[month] && st.roster && st.roster.month === month);
   const cells = published ? effectiveCells(st.roster.cells, all.slots) : {};
   const days = datesOf(month, st).map(function (date) {
@@ -557,7 +559,7 @@ async function publicCalendar(env, url) {
     });
     return { date: date, sunday: isSunday(date), services: services };
   });
-  return json({ month: month, planningMonth: st.month, published: published, days: days });
+  return json({ month: month, planningMonth: st.month || month, published: published, days: days });
 }
 
 export async function handleVolunteerRoutes(request, env, path) {
