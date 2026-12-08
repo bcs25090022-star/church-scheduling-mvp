@@ -2009,6 +2009,7 @@
         ROLES.forEach(function (r) { valid[r.id] = r.slotsPerService; });
         (st.members || []).forEach(function (m) {
           if (m.stage && OLD_STAGE[m.stage]) { m.stage = OLD_STAGE[m.stage]; roleMigrated = true; }
+          if (m.gifts) { m.interests = [m.gifts, m.interests].filter(Boolean).join('; '); delete m.gifts; roleMigrated = true; }
           var before = JSON.stringify(m.roles || []);
           var out = [];
           (m.roles || []).forEach(function (r) { var n = newRoleId(r); if (valid[n] && out.indexOf(n) === -1) out.push(n); });
@@ -3257,15 +3258,9 @@
                 '<div class="role-chips">' + serviceChips(ui.memberFormServices, 'data-add-service') + '</div>' +
                 '<p class="form-note" style="margin:6px 0 0;">Tap the services this person usually comes to. If none is chosen, they can be put in either.</p>' +
               '</div>' +
-              '<div class="form-row">' +
-                '<div class="field">' +
-                  '<label for="member-gifts-input">Gifts and skills (optional)</label>' +
-                  '<input id="member-gifts-input" class="input" type="text" placeholder="e.g. Piano, public reading" value="' + escapeHtml(ui.memberFormGifts) + '" />' +
-                '</div>' +
-                '<div class="field">' +
-                  '<label for="member-interests-input">Interests (optional)</label>' +
-                  '<input id="member-interests-input" class="input" type="text" placeholder="e.g. Welcoming newcomers" value="' + escapeHtml(ui.memberFormInterests) + '" />' +
-                '</div>' +
+              '<div class="field">' +
+                '<label for="member-interests-input">Serving interests (optional)</label>' +
+                '<input id="member-interests-input" class="input" type="text" maxlength="120" placeholder="e.g. Wants to learn AV, likes welcoming newcomers" value="' + escapeHtml(ui.memberFormInterests) + '" />' +
               '</div>' +
               '<div>' +
                 '<button type="submit" class="btn btn-primary">Add Member</button>' +
@@ -3290,7 +3285,7 @@
           if (serviceLabel(m)) infoTags += '<span class="role-tag">' + serviceLabel(m) + '</span>';
           tags = infoTags + tags;
           if (m.onBreak) tags = '<span class="break-tag">Paused, not scheduled</span>' + tags;
-          var extraLine = [m.gifts ? 'Gifts: ' + m.gifts : '', m.interests ? 'Interests: ' + m.interests : ''].filter(Boolean).join('   |   ');
+          var extraLine = m.interests ? 'Serving interests: ' + m.interests : '';
           var chips = ROLES.map(function (role) {
             var active = m.roles.indexOf(role.id) !== -1;
             return (
@@ -3322,8 +3317,7 @@
                     '<div class="field"><label>Usually available for</label><div class="role-chips">' + serviceChips(m.services, 'data-toggle-service', m.id) + '</div>' +
                     '</div>' +
                     '<div class="form-row">' +
-                      '<div class="field"><label for="edit-gifts-' + escapeHtml(m.id) + '">Gifts and skills</label><input id="edit-gifts-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="gifts" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.gifts || '') + '" /></div>' +
-                      '<div class="field"><label for="edit-interests-' + escapeHtml(m.id) + '">Interests</label><input id="edit-interests-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="interests" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.interests || '') + '" /></div>' +
+                      '<div class="field"><label for="edit-interests-' + escapeHtml(m.id) + '">Serving interests</label><input id="edit-interests-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="interests" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.interests || '') + '" /></div>' +
                     '</div>' +
                     '<div class="field"><label>Serving status</label>' +
                       '<div class="role-chips">' +
@@ -4687,7 +4681,6 @@
             roles: ui.memberFormRoles.slice(),
             services: ui.memberFormServices.slice(),
             stage: ui.memberFormStage,
-            gifts: (ui.memberFormGifts || '').trim(),
             interests: (ui.memberFormInterests || '').trim()
           });
           ui.memberFormName = '';
