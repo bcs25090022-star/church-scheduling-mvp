@@ -1809,7 +1809,13 @@
     .cal-day.is-selected { outline: 3px solid var(--accent); outline-offset: 1px; }
     .day-panel { margin-top: 14px; }
     .day-title { font-size: 1.15rem; margin: 0 0 10px; }
-    .day-panel .sunday-card { max-width: 640px; }
+    .day-panel .sunday-card { max-width: none; }
+    .services-grid { display: flex; flex-direction: column; gap: 18px; position: relative; z-index: 1; }
+    @media (min-width: 900px) {
+      .services-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-items: start; }
+    }
+    .lower-panels { grid-template-columns: 1fr !important; }
+    .pdf-preview { aspect-ratio: auto; max-width: 560px; max-height: 150px; }
     .event-manager { margin-top: 12px; }
     .event-list { list-style: none; padding: 0; margin: 6px 0 10px; }
     .event-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
@@ -3237,7 +3243,7 @@
               '</div>' +
               '<div class="card-body">' +
                 renderTowerWatermarkSvg(true) +
-                servicesHtml +
+                '<div class="services-grid">' + servicesHtml + '</div>' +
               '</div>' +
             '</article>'
           );
