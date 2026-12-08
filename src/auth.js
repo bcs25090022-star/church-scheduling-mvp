@@ -47,6 +47,8 @@ let schemaReady = false;
 export async function ensureSchema(db) {
   if (schemaReady) return;
   await db.batch(SCHEMA.map(function (sql) { return db.prepare(sql); }));
+  // New coordinators no longer wait for approval: let in anyone who was still waiting
+  await db.prepare("UPDATE coordinators SET status = 'active' WHERE status = 'pending'").run();
   schemaReady = true;
 }
 
@@ -221,14 +223,14 @@ async function signup(request, env) {
   const result = await env.DB.prepare(
     `INSERT INTO coordinators (email, full_name, phone, church_role, services, pw_hash, pw_salt, status, is_admin, created_at, last_login_at)
      SELECT ?, ?, ?, ?, ?, ?, ?,
-       CASE WHEN (SELECT COUNT(*) FROM coordinators) = 0 THEN 'active' ELSE 'pending' END,
+       'active',
        CASE WHEN (SELECT COUNT(*) FROM coordinators) = 0 THEN 1 ELSE 0 END,
        ?, ?`
   ).bind(email, fullName, phone, churchRole, JSON.stringify(cleanServices(body.services)), hash, toB64(salt), now, now).run();
 
   const id = result.meta.last_row_id;
   const row = await env.DB.prepare('SELECT * FROM coordinators WHERE id = ?').bind(id).first();
-  await log(env.DB, id, 'signup', row.is_admin ? 'First account, made Admin' : 'Waiting for approval');
+  await log(env.DB, id, 'signup', row.is_admin ? 'First account, made Admin' : 'New coordinator');
   const cookie = await startSession(env.DB, id, request);
   return json({ user: publicProfile(row) }, 201, { 'set-cookie': cookie });
 }
