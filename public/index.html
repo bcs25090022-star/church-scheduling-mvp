@@ -1857,6 +1857,9 @@
     .lang-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #FFFFFF; }
     body.page-profile .nav-tabs { display: none !important; }
     .profile-form .input[readonly] { background: var(--surface-tint); }
+    .pf-label { font-weight: 700; font-size: 0.92rem; }
+    .pf-value { display: block; padding: 6px 0 2px; font-size: 1rem; color: var(--text); }
+    .pf-view { margin-bottom: 6px; }
     .pw-col { display: flex; flex-direction: column; gap: 12px; max-width: 420px; }
     .back-link { display: inline-block; margin-bottom: 4px; font-weight: 700; }
     .svc-hint { color: var(--warn-text); font-weight: 700; margin: 6px 0 0; }
@@ -3934,7 +3937,7 @@
                 '<div class="field"><label for="login-email">Email</label><input id="login-email" name="email" type="email" class="input" autocomplete="email" required></div>' +
                 '<div class="field"><label for="login-password">Password</label><input id="login-password" name="password" type="password" class="input" autocomplete="current-password" required></div>' +
                 '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Logging in…' : 'Log in') + '</button>' +
-                '<p class="form-note">Forgot your password? Ask an admin to reset it.</p>' +
+                '<p class="form-note"><button type="button" class="link-btn" data-auth-mode="forgot">Forgot password?</button></p>' +
               '</form>' +
             '</section>' +
             '<p class="auth-switch">New coordinator?<button type="button" class="link-btn" data-auth-mode="signup">Create an account</button></p>';
@@ -3969,6 +3972,30 @@
                 '<button type="button" class="btn btn-secondary" id="logout-btn">Log out</button>' +
               '</div>' +
             '</section>';
+        } else if (m === 'forgot') {
+          html =
+            '<section class="panel" aria-labelledby="auth-title">' +
+              '<h2 id="auth-title" class="panel-title">Forgot password</h2>' +
+              '<p class="panel-sub">Type the email you log in with. We will send you a link to choose a new password.</p>' +
+              '<form id="forgot-form" class="auth-form" novalidate>' +
+                msgHtml(auth.message, auth.messageOk) +
+                '<div class="field"><label for="fg-email">Email</label><input id="fg-email" name="email" type="email" class="input" autocomplete="email" required value="' + escapeHtml(auth.forgotEmail || '') + '"></div>' +
+                '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Sending…' : 'Send reset link') + '</button>' +
+              '</form>' +
+            '</section>' +
+            '<p class="auth-switch"><button type="button" class="link-btn" data-auth-mode="login">Back to log in</button></p>';
+        } else if (m === 'reset') {
+          html =
+            '<section class="panel" aria-labelledby="auth-title">' +
+              '<h2 id="auth-title" class="panel-title">Choose a new password</h2>' +
+              '<form id="reset-form" class="auth-form" novalidate>' +
+                msgHtml(auth.message, auth.messageOk) +
+                '<div class="field"><label for="rs-new">New password</label><input id="rs-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8" required><span class="form-note">At least 8 characters.</span></div>' +
+                '<div class="field"><label for="rs-new2">Confirm new password</label><input id="rs-new2" name="newPassword2" type="password" class="input" autocomplete="new-password" required></div>' +
+                '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Saving…' : 'Save new password') + '</button>' +
+              '</form>' +
+            '</section>' +
+            '<p class="auth-switch"><button type="button" class="link-btn" data-auth-mode="forgot">Ask for a new link</button></p>';
         } else if (m === 'change') {
           html =
             '<section class="panel" aria-labelledby="auth-title">' +
@@ -3992,6 +4019,30 @@
             '</section>';
         }
         box.innerHTML = '<div class="auth-wrap">' + html + '</div>';
+      }
+
+      function submitForgot(form) {
+        var email = form.email.value.trim();
+        auth.forgotEmail = email;
+        if (!email || email.indexOf('@') < 1) { showAuth('forgot', 'Please type your email.'); return; }
+        auth.busy = true; renderAuth();
+        api('POST', '/api/auth/forgot', { email: email }).then(function (r) {
+          showAuth('forgot', (r.body && r.body.message) || (r.ok ? 'Check your email.' : 'Could not send. Please try again.'), r.ok);
+        }).catch(function () { showAuth('forgot', 'Could not reach the app. Check your internet connection.'); });
+      }
+
+      function submitReset(form) {
+        var p1 = form.newPassword.value, p2 = form.newPassword2.value;
+        if (p1.length < 8) { showAuth('reset', 'Password must be at least 8 characters.'); return; }
+        if (p1 !== p2) { showAuth('reset', 'The two passwords do not match.'); return; }
+        auth.busy = true; renderAuth();
+        api('POST', '/api/auth/reset', { token: auth.resetToken, password: p1 }).then(function (r) {
+          if (!r.ok) { showAuth('reset', (r.body && r.body.message) || 'Could not save. Please try again.'); return; }
+          auth.resetToken = null;
+          auth.busy = false;
+          history.replaceState(null, '', window.location.pathname + '#roster');
+          checkAuth();
+        }).catch(function () { showAuth('reset', 'Could not reach the app. Check your internet connection.'); });
       }
 
       function setAuthBusy(on) {
@@ -4119,6 +4170,25 @@
         var ro = editing ? '' : ' readonly';
         var checks = serviceChecks('pf', u.services);
         if (!editing) checks = checks.replace(/<input /g, '<input disabled ');
+        if (!editing) {
+          var svcNames = (u.services && u.services.length ? u.services : [0, 1]).map(function (i) { return SERVICES[i] + ' service'; }).join(', ');
+          var fact = function (label, val) { return '<div class="field"><span class="pf-label">' + label + '</span><span class="pf-value">' + escapeHtml(val || '–') + '</span></div>'; };
+          var viewHtml =
+            '<a href="#roster" class="back-link">&lsaquo; Back to roster</a>' +
+            '<section class="panel" aria-labelledby="profile-heading">' +
+              '<h2 id="profile-heading" class="panel-title">My profile</h2>' +
+              '<div class="profile-facts">' +
+                '<span>Account: <strong>' + (u.isAdmin ? 'Admin' : 'Coordinator') + '</strong></span>' +
+                '<span>Joined ' + escapeHtml(fmtDay(u.createdAt)) + '</span>' +
+                (u.lastLoginAt ? '<span>Last login ' + escapeHtml(fmtWhen(u.lastLoginAt)) + '</span>' : '') +
+              '</div>' +
+              msgHtml(auth.profileMsg && auth.profileMsg.text, auth.profileMsg && auth.profileMsg.ok) +
+              '<div class="form-row pf-view">' + fact('Full name', u.fullName) + fact('Email (used to log in)', u.email) + fact('Phone (WhatsApp)', u.phone) + fact('Your role in church', u.churchRole) + '</div>' +
+              '<div class="pf-view">' + fact('Services you usually help plan', svcNames) + '</div>' +
+              '<div><button type="button" class="btn btn-primary" id="profile-edit-btn">Edit profile</button></div>' +
+            '</section>';
+          return viewHtml + passwordPanelHtml();
+        }
         return '' +
           '<a href="#roster" class="back-link">&lsaquo; Back to roster</a>' +
           '<section class="panel" aria-labelledby="profile-heading">' +
@@ -4142,7 +4212,11 @@
                 : '<div><button type="button" class="btn btn-primary" id="profile-edit-btn">Edit profile</button></div>') +
             '</form>' +
           '</section>' +
-          '<section class="panel" aria-labelledby="password-heading">' +
+          passwordPanelHtml();
+      }
+
+      function passwordPanelHtml() {
+        return '<section class="panel" aria-labelledby="password-heading">' +
             '<h2 id="password-heading" class="panel-title">Change password</h2>' +
             '<form id="password-form" class="auth-form" novalidate>' +
               msgHtml(auth.passwordMsg && auth.passwordMsg.text, auth.passwordMsg && auth.passwordMsg.ok) +
@@ -4151,7 +4225,8 @@
                 '<div class="field"><label for="pw-new">New password</label><input id="pw-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8"><span class="form-note">At least 8 characters, different from your current one.</span></div>' +
                 '<div class="field"><label for="pw-new2">Confirm new password</label><input id="pw-new2" name="newPassword2" type="password" class="input" autocomplete="new-password"></div>' +
                 '<div><button type="submit" class="btn btn-secondary">Change password</button></div>' +
-                '<p class="form-note" style="margin:0;">Forgot your current password? Ask an admin to reset it in Coordinators. You will choose a new one at your next log in.</p>' +
+                '<p class="form-note" style="margin:0;">Forgot your current password? <button type="button" class="link-btn" id="pw-email-reset">Email me a reset link</button></p>' +
+                (ui.pwResetMsg ? '<p class="form-note" role="status" style="margin:0;font-weight:700;">' + escapeHtml(ui.pwResetMsg) + '</p>' : '') +
               '</div>' +
             '</form>' +
           '</section>';
@@ -4374,6 +4449,8 @@
           'login-form': submitLogin,
           'signup-form': submitSignup,
           'change-form': submitForcedChange,
+          'forgot-form': submitForgot,
+          'reset-form': submitReset,
           'profile-form': submitProfile,
           'password-form': submitPassword
         };
@@ -5787,7 +5864,7 @@
       });
 
       window.addEventListener('hashchange', function () {
-        if (/^#v=[0-9a-f]{64}$/.test(window.location.hash)) { startApp(); return; }
+        if (/^#(v|reset)=[0-9a-f]{64}$/.test(window.location.hash)) { startApp(); return; }
         if (vol.active) { vol.msg = ''; vol.err = ''; if (window.location.hash !== '#my-dates') vol.draft = null; render(); }
         ui.v2CopyMsg = '';
       });
@@ -5797,6 +5874,13 @@
 
       // ---------- start ----------
       function startApp() {
+        var rs = window.location.hash.match(/^#reset=([0-9a-f]{64})$/);
+        if (rs) {
+          auth.resetToken = rs[1];
+          history.replaceState(null, '', window.location.pathname);
+          showAuth('reset', '');
+          return;
+        }
         var m = window.location.hash.match(/^#v=([0-9a-f]{64})$/);
         if (m) {
           history.replaceState(null, '', window.location.pathname);
@@ -6130,7 +6214,7 @@
 
       document.addEventListener('keydown', function (e) {
         // In sign-up and password forms, Enter moves to the next box. Only the last box sends the form.
-        if (e.key === 'Enter' && e.target.matches && e.target.matches('#signup-form input, #change-form input, #password-form input, #profile-form input, #login-form input')) {
+        if (e.key === 'Enter' && e.target.matches && e.target.matches('#signup-form input, #change-form input, #password-form input, #profile-form input, #login-form input, #reset-form input')) {
           var boxes = Array.prototype.slice.call(e.target.form.querySelectorAll('input:not([type=hidden]):not([disabled]), select'));
           var i = boxes.indexOf(e.target);
           if (i !== -1 && i < boxes.length - 1) {
@@ -6258,7 +6342,15 @@
         if (e.target.closest && e.target.closest('#profile-edit-btn')) { ui.profileEdit = true; auth.profileMsg = null; render(); var n = document.getElementById('pf-name'); if (n) n.focus(); return; }
         if (e.target.closest && e.target.closest('#profile-cancel-btn')) { ui.profileEdit = false; auth.profileMsg = null; render(); return; }
       });
-      window.addEventListener('hashchange', function () { if (window.location.hash !== '#profile') ui.profileEdit = false; });
+      window.addEventListener('hashchange', function () { if (window.location.hash !== '#profile') { ui.profileEdit = false; ui.pwResetMsg = ''; } });
+      document.addEventListener('click', function (e) {
+        if (!(e.target.closest && e.target.closest('#pw-email-reset')) || !auth.user) return;
+        ui.pwResetMsg = 'Sending…'; render();
+        api('POST', '/api/auth/forgot', { email: auth.user.email }).then(function (r) {
+          ui.pwResetMsg = r.ok ? 'We sent a reset link to ' + auth.user.email + '. Check your inbox and spam folder.' : ((r.body && r.body.message) || 'Could not send. Please try again.');
+          render();
+        }).catch(function () { ui.pwResetMsg = 'Could not reach the app. Check your internet connection.'; render(); });
+      });
 
       // ---------- Language: English / 中文 (main words; longer messages stay in English) ----------
       var LANG_KEY = 'wmc-lang';
