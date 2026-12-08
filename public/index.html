@@ -2879,7 +2879,7 @@
         pdfStatus: '',
         memberFormName: '',
         memberFormRoles: [],
-        memberFormServices: [0, 1],
+        memberFormServices: [],
         memberFormStage: '',
         memberFormGifts: '',
         memberFormInterests: '',
@@ -3228,7 +3228,7 @@
         };
         var serviceChips = function (services, attr, memberId) {
           return SERVICES.map(function (label, sIdx) {
-            var on = !services || services.length === 0 || services.indexOf(sIdx) !== -1;
+            var on = !!services && services.indexOf(sIdx) !== -1;
             return '<button type="button" class="role-chip" ' + attr + '="' + sIdx + '"' + (memberId ? ' data-member-id="' + escapeHtml(memberId) + '"' : '') + ' aria-pressed="' + on + '">' +
               '<span>' + (sIdx === 0 ? 'Morning, ' : 'Evening, ') + escapeHtml(label) + '</span></button>';
           }).join('');
@@ -3255,7 +3255,7 @@
               '<div class="field">' +
                 '<label>Usually available for</label>' +
                 '<div class="role-chips">' + serviceChips(ui.memberFormServices, 'data-add-service') + '</div>' +
-                (ui.svcHint === 'add' ? '<p class="form-note svc-hint" role="status">Choose at least one service. To change, tap the other one first.</p>' : '') +
+                '<p class="form-note" style="margin:6px 0 0;">Tap the services this person usually comes to. If none is chosen, they can be put in either.</p>' +
               '</div>' +
               '<div class="form-row">' +
                 '<div class="field">' +
@@ -3320,7 +3320,7 @@
                     '</div>' +
                     '<div class="field"><label>Serving roles</label><div class="role-chips">' + chips + '</div></div>' +
                     '<div class="field"><label>Usually available for</label><div class="role-chips">' + serviceChips(m.services, 'data-toggle-service', m.id) + '</div>' +
-                    (ui.svcHint === m.id ? '<p class="form-note svc-hint" role="status">Choose at least one service. To change, tap the other one first.</p>' : '') + '</div>' +
+                    '</div>' +
                     '<div class="form-row">' +
                       '<div class="field"><label for="edit-gifts-' + escapeHtml(m.id) + '">Gifts and skills</label><input id="edit-gifts-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="gifts" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.gifts || '') + '" /></div>' +
                       '<div class="field"><label for="edit-interests-' + escapeHtml(m.id) + '">Interests</label><input id="edit-interests-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="interests" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.interests || '') + '" /></div>' +
@@ -4457,10 +4457,8 @@
           var sv = Number(addSvcBtn.getAttribute('data-add-service'));
           var list = ui.memberFormServices.slice();
           var at = list.indexOf(sv);
-          ui.svcHint = null;
           if (at === -1) list.push(sv);
-          else if (list.length > 1) list.splice(at, 1);
-          else ui.svcHint = 'add';
+          else list.splice(at, 1);
           ui.memberFormServices = list.sort();
           render();
           return;
@@ -4472,12 +4470,10 @@
           var em = getMemberById(editSvcBtn.getAttribute('data-member-id'));
           if (em) {
             var sv2 = Number(editSvcBtn.getAttribute('data-toggle-service'));
-            var cur = (em.services && em.services.length ? em.services : [0, 1]).slice();
+            var cur = (em.services || []).slice();
             var at2 = cur.indexOf(sv2);
-            ui.svcHint = null;
             if (at2 === -1) cur.push(sv2);
-            else if (cur.length > 1) cur.splice(at2, 1);
-            else ui.svcHint = em.id;
+            else cur.splice(at2, 1);
             em.services = cur.sort();
             saveState();
             render();
@@ -4696,7 +4692,7 @@
           });
           ui.memberFormName = '';
           ui.memberFormRoles = [];
-          ui.memberFormServices = [0, 1];
+          ui.memberFormServices = [];
           ui.memberFormStage = '';
           ui.memberFormGifts = '';
           ui.memberFormInterests = '';
