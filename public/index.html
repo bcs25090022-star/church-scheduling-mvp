@@ -5548,9 +5548,12 @@
           var sub = ev.length ? ev[0].label.replace(/ \(.*\)$/, '') : '';
           if (!d.published) return { cls: !day.sunday ? 'event' : 'plain', sub: sub, aria: sub || 'Sunday services' };
           return { cls: filled === total ? 'ok' : 'warn', pill: filled + '/' + total, sub: sub, aria: filled + ' of ' + total + ' roles filled' };
-        }, pub.sel, false);
+        }, pub.sel, true);
         var day = pub.sel && byDate[pub.sel];
-        var detail = day
+        var detail = !day && pub.sel
+          ? '<div class="day-panel"><h3 class="day-title">' + escapeHtml(formatLongDay(pub.sel)) + '</h3>' +
+              '<p class="empty-note" style="margin:0;">No service or event on this day.</p></div>'
+          : day
           ? '<div class="day-panel"><h3 class="day-title">' + escapeHtml(formatLongDay(day.date)) + '</h3><ul class="reply-list">' +
               '</ul>' + day.services.map(function (s) {
                 return '<div class="pub-svc"><h4><span>' + escapeHtml(s.label) + '</span><small>' + (d.published ? s.filled + ' of ' + s.total + ' filled' : 'Being planned') + '</small></h4>' +
