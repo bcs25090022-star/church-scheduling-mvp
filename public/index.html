@@ -5279,7 +5279,15 @@
         var ok = filled.filter(function (k) { var s = slotStatus(k); return s && s.kind === 'ok'; }).length;
         var cant = keys.filter(function (k) { var s = slotStatus(k); return s && s.kind === 'cant'; }).length;
         var pub = state.published && state.published[state.month];
-        var feed = feedHtml(8);
+        // Roster page: only problems that are on the roster right now. The full feed is on Availability.
+        var clashes = keys.filter(function (k) { return r.cells[k] && isMemberAwayOnDate(r.cells[k], parseSlotKey(k).date); });
+        var feed = clashes.length
+          ? '<h3 class="feed-title">Needs your attention (' + clashes.length + ')</h3><ul class="v-log">' + clashes.map(function (k) {
+              var w = slotWords(k);
+              var m = getMemberById(r.cells[k]);
+              return '<li class="warn">' + escapeHtml((m ? m.name : 'Someone') + ' is not available on ' + w.date + ' (' + w.role + ', ' + w.svc + '). Tap that day and choose someone else.') + '</li>';
+            }).join('') + '</ul><p class="panel-sub" style="margin:6px 0 0;">See all updates on <a href="#availability">Availability</a>.</p>'
+          : '';
         var panel = pub
           ? '<section class="panel" aria-label="Shared with volunteers"><div class="pub-bar"><div>' +
               '<h2 class="panel-title" style="margin:0;">Shared with volunteers</h2>' +
@@ -5290,7 +5298,7 @@
             '</div><button type="button" class="btn btn-secondary btn-sm" id="unpublish-btn">Hide from volunteers</button></div>' + feed + '</section>'
           : '<section class="panel" aria-label="Share with volunteers"><div class="pub-bar"><div>' +
               '<h2 class="panel-title" style="margin:0;">Ready? Share it with volunteers</h2>' +
-              '<p class="panel-sub" style="margin:2px 0 0;">Volunteers can then see their dates, confirm them, say if they can\'t make it, and take open slots.</p>' +
+              '<p class="panel-sub" style="margin:2px 0 0;">Volunteers will see the days they serve when they sign in.</p>' +
             '</div><button type="button" class="btn btn-primary" id="publish-btn">Publish roster</button></div>' + feed + '</section>';
         var summary = document.querySelector('#app-view .summary-strip');
         if (summary) summary.insertAdjacentHTML('afterend', panel);
