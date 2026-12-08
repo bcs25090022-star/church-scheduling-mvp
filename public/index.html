@@ -1846,6 +1846,8 @@
     .month-step .btn { min-width: 44px; padding: 0 10px; font-size: 1.3rem; line-height: 1; }
     .cal-day--count .cal-pill { background: var(--surface-alt); color: var(--text); }
     .cal-day.is-selected { background: var(--surface-tint); }
+    .link-more { margin-top: 8px; }
+    .link-more summary { cursor: pointer; font-weight: 700; color: var(--accent); font-size: 0.92rem; }
     .svc-hint { color: var(--warn-text); font-weight: 700; margin: 6px 0 0; }
     /* ===== Sprint 4: availability ===== */
     .cal-day--away { border: 2px solid var(--danger-border); background: var(--danger-bg); }
@@ -5454,21 +5456,23 @@
           var l = hasLink[id];
           var actions = card.querySelector('.member-actions');
           actions.insertAdjacentHTML('afterbegin',
-            '<button type="button" class="btn btn-sm btn-secondary" data-vol-link="' + escapeHtml(id) + '">' + (l ? 'New link' : 'Get link') + '</button>');
-          var info = l ? (l.lastUsedAt ? 'Link opened ' + timeAgo(l.lastUsedAt) : 'Link made ' + timeAgo(l.createdAt) + ', not opened yet') : '';
-          if (info) card.querySelector('.member-top').insertAdjacentHTML('afterend', '<p class="link-info">' + escapeHtml(info) + '</p>');
+            '<button type="button" class="btn btn-sm btn-secondary" data-vol-link="' + escapeHtml(id) + '">' + (l ? 'Send link again' : 'Send sign-in link') + '</button>');
+          if (l) {
+            var badge = l.lastUsedAt ? '<span class="v-pill v-pill--ok">Link opened ✓</span>' : '<span class="v-pill v-pill--wait">Link sent, not opened yet</span>';
+            card.querySelector('.member-top').insertAdjacentHTML('afterend', '<p class="link-info">' + badge + '</p>');
+          }
           if (ui.linkFor === id && ui.linkErr) {
             card.insertAdjacentHTML('beforeend', '<div class="form-msg" role="alert">' + escapeHtml(ui.linkErr) + '</div>');
           }
           if (ui.linkFor === id && ui.linkText) {
             card.insertAdjacentHTML('beforeend',
-              '<div class="link-box"><p><strong>Send this to ' + escapeHtml(getMemberById(id).name) + ' on WhatsApp</strong> (only to them, it is their personal link):</p>' +
-              '<textarea class="reminder-box" readonly id="link-text" aria-label="Personal link message">' + escapeHtml(ui.linkText) + '</textarea>' +
-              '<div class="coord-actions"><button type="button" class="btn btn-primary btn-sm" id="copy-link-btn">Copy message</button>' +
-              '<a class="btn btn-secondary btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(ui.linkText) + '">Open WhatsApp</a>' +
+              '<div class="link-box"><p><strong>Send ' + escapeHtml(getMemberById(id).name.split(' ')[0]) + ' their sign-in link</strong>. It lets them sign in without a password, so send it only to them.</p>' +
+              '<div class="coord-actions"><a class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(ui.linkText) + '">Send on WhatsApp</a>' +
+              '<button type="button" class="btn btn-secondary btn-sm" id="copy-link-btn">Copy message</button>' +
               '<button type="button" class="btn btn-quiet btn-sm" id="close-link-btn">Close</button>' +
               (ui.linkMsg ? '<span class="pdf-status" role="status">' + escapeHtml(ui.linkMsg) + '</span>' : '') + '</div>' +
-              '<p class="panel-sub">Making a new link stops the old one working.</p></div>');
+              '<details class="link-more"><summary>Show message</summary><textarea class="reminder-box" readonly id="link-text" aria-label="Sign-in link message">' + escapeHtml(ui.linkText) + '</textarea></details>' +
+              (ui.linkWasResend ? '<p class="panel-sub">The link sent earlier no longer works. Ask them to use this one.</p>' : '') + '</div>');
           }
         });
       }
@@ -5551,7 +5555,7 @@
         return '<section class="panel cal-panel" aria-label="Availability calendar">' +
             '<div class="cal-top">' +
               '<button type="button" class="btn btn-secondary btn-sm" data-av-month="' + moveMonth(month, -1) + '" aria-label="Previous month">&lsaquo;</button>' +
-              '<h2 class="panel-title" style="margin:0;">Availability · ' + escapeHtml(formatMonthTitle(month)) + '</h2>' +
+              '<h2 class="panel-title" style="margin:0;">' + escapeHtml(formatMonthTitle(month)) + '</h2>' +
               '<button type="button" class="btn btn-secondary btn-sm" data-av-month="' + moveMonth(month, 1) + '" aria-label="Next month">&rsaquo;</button>' +
             '</div>' +
             '<p class="panel-sub" style="margin:0 0 8px;"><span class="live-dot" aria-hidden="true"></span>Updates by itself every 30 seconds' + (checked ? '. Last checked ' + escapeHtml(checked) : '') + '. Tap a date to see who and why.</p>' +
@@ -5559,7 +5563,6 @@
             '<div class="cal-legend-row"><span class="lg-warn">Someone not available</span><span class="lg-away">Not available but on the roster</span><span class="lg-svc">Service day</span></div>' +
             detail +
           '</section>' +
-          (volData.log.length ? '<section class="panel">' + feedHtml(10) + '</section>' : '') +
           renderRepliesScreen(month) +
           renderAvailabilityScreen().replace('>Record absence dates<', '>Add for someone who told you directly<').replace('>Record absence dates<', '>Add for someone who told you directly<');
       }
@@ -5735,6 +5738,7 @@
         if ((el = t.closest('[data-vol-link]'))) {
           var id = el.getAttribute('data-vol-link');
           var member = getMemberById(id);
+          ui.linkWasResend = volData.links.some(function (l) { return l.memberId === id; });
           el.disabled = true;
           // the member must be saved on the server before it can have a link
           var go = function () {
@@ -5743,8 +5747,8 @@
               ui.linkErr = '';
               ui.linkFor = id;
               ui.linkMsg = '';
-              ui.linkText = 'Hi ' + member.name.split(' ')[0] + '! This is your personal link for the church roster. Open it to see when you serve, confirm your dates, and tell us when you are away. ' +
-                'Please keep it to yourself.\n\n' + window.location.origin + '/#v=' + r.body.token;
+              ui.linkText = 'Hi ' + member.name.split(' ')[0] + '! This is your sign-in link for the church roster. Tap it to see when you serve and to mark the days you are not available. ' +
+                'No password needed. Please keep it to yourself.\n\n' + window.location.origin + '/#v=' + r.body.token;
               refreshVolData();
             });
           };
