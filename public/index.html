@@ -55,9 +55,15 @@
       --watermark-tower: #1E4DB7;
       --shadow: 0 6px 20px rgba(30, 77, 183, 0.08);
       --radius: 16px;
+      --danger-bg: #FDECEE;
+      --danger-border: #C8202F;
+      --danger-text: #8A1520;
     }
 
     html[data-theme="dark"] {
+      --danger-bg: #3A1218;
+      --danger-border: #F0626E;
+      --danger-text: #FFD0D5;
       --bg: #0D1526;
       --surface: #16223D;
       --surface-tint: #1B2A4A;
@@ -1815,6 +1821,37 @@
     .ev-role .input { width: 64px; }
     .no-free { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); border-radius: 10px; padding: 8px 10px; font-weight: 700; margin: 0 0 8px; }
     .welcome-choices--small .welcome-choice { padding: 10px 12px; }
+    /* ===== Sprint 4: availability ===== */
+    .cal-day--away { border: 2px solid var(--danger-border); background: var(--danger-bg); }
+    .cal-day--away .cal-pill { background: var(--danger-border); color: #FFFFFF; }
+    .cal-day--away .cal-sub { color: var(--danger-text); }
+    .cal-day--serve { border: 2px solid var(--success-border); background: var(--success-bg); }
+    .cal-day--serve .cal-pill { background: var(--success-border); color: #FFFFFF; }
+    .cal-legend-row { display: flex; flex-wrap: wrap; gap: 12px; margin: 10px 0 0; font-size: 0.85rem; color: var(--text-muted); }
+    .cal-legend-row span::before { content: ''; display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: 5px; vertical-align: -1px; }
+    .lg-away::before { background: var(--danger-border); }
+    .lg-serve::before { background: var(--success-border); }
+    .lg-warn::before { background: var(--warn-border); }
+    .lg-svc::before { border: 2px solid var(--border-strong); box-sizing: border-box; }
+    .saved-line { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-weight: 700; color: var(--success-text); min-height: 24px; }
+    .saved-line.busy { color: var(--text-muted); }
+    .away-rows { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .away-rows li { border: 2px solid var(--danger-border); background: var(--danger-bg); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: 1fr; gap: 8px; }
+    .away-rows .ar-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 800; color: var(--text); }
+    .away-rows .ar-reason { display: flex; gap: 8px; }
+    .away-rows .ar-reason .input { flex: 1; min-width: 0; }
+    .away-rows .ar-note { font-size: 0.88rem; color: var(--danger-text); font-weight: 700; }
+    .av-list { list-style: none; margin: 8px 0 0; padding: 0; }
+    .av-list li { padding: 9px 0; border-bottom: 1px solid var(--border); }
+    .av-list li:last-child { border-bottom: 0; }
+    .av-name { font-weight: 800; }
+    .av-meta { color: var(--text-muted); font-size: 0.88rem; }
+    .av-duty { margin-top: 4px; color: var(--danger-text); background: var(--danger-bg); border: 1px solid var(--danger-border); border-radius: 8px; padding: 4px 8px; font-weight: 700; font-size: 0.9rem; }
+    .live-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--success-border); margin-right: 6px; vertical-align: 1px; }
+    .v-log li.warn { border-left-color: var(--danger-border); background: var(--danger-bg); color: var(--danger-text); font-weight: 700; }
+    .slot-btn.slot-btn--away { border-color: var(--danger-border) !important; background: var(--danger-bg) !important; }
+    .slot-v2--away { background: var(--danger-border); color: #FFFFFF; border: 1px solid var(--danger-border); }
+
     /* ===== Sprint 3: sign in pop-up ===== */
     .signin-btn { font-weight: 800; }
     .signin-btn[hidden], #menu-btn[hidden] { display: none; }
@@ -1893,10 +1930,9 @@
       <nav class="nav-tabs" aria-label="Main pages">
         <a href="#roster" class="nav-tab" data-route="roster">Roster</a>
         <a href="#members" class="nav-tab" data-route="members">Members</a>
-        <a href="#availability" class="nav-tab" data-route="availability">Absence Dates</a>
-        <a href="#replies" class="nav-tab" data-route="replies">Replies <span class="nav-count" id="reply-count" hidden></span></a>
+        <a href="#availability" class="nav-tab" data-route="availability">Availability <span class="nav-count" id="reply-count" hidden></span></a>
         <a href="#me" class="nav-tab vtab" data-route="me">My serving</a>
-        <a href="#my-dates" class="nav-tab vtab" data-route="my-dates">Away dates</a>
+        <a href="#my-dates" class="nav-tab vtab" data-route="my-dates">My availability</a>
         <a href="#open" class="nav-tab vtab" data-route="open">Open slots <span class="nav-count" id="v-open-count" hidden></span></a>
         <a href="#team-roster" class="nav-tab vtab" data-route="team-roster">Full roster</a>
       </nav>
@@ -3742,7 +3778,7 @@
                 '<div class="field"><label for="su-role">Your role in church</label><input id="su-role" name="churchRole" class="input" maxlength="40" placeholder="e.g. Church helper, Worship coordinator" required></div>' +
                 '<div class="field"><span style="font-weight:700;">Services you usually help plan</span>' + serviceChecks('su', [0, 1]) + '</div>' +
                 '<div class="field"><label for="su-password">Password</label><input id="su-password" name="password" type="password" class="input" autocomplete="new-password" minlength="8" required><span class="form-note">At least 8 characters.</span></div>' +
-                '<div class="field"><label for="su-password2">Type the password again</label><input id="su-password2" name="password2" type="password" class="input" autocomplete="new-password" required></div>' +
+                '<div class="field"><label for="su-password2">Confirm password</label><input id="su-password2" name="password2" type="password" class="input" autocomplete="new-password" required></div>' +
                 '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Creating account…' : 'Create account') + '</button>' +
                 '<p class="form-note">We keep your name, email and phone only to run the church roster.</p>' +
               '</form>' +
@@ -3769,7 +3805,7 @@
                 msgHtml(auth.message, auth.messageOk) +
                 '<div class="field"><label for="ch-current">Temporary password</label><input id="ch-current" name="currentPassword" type="password" class="input" autocomplete="current-password" required></div>' +
                 '<div class="field"><label for="ch-new">New password</label><input id="ch-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8" required><span class="form-note">At least 8 characters.</span></div>' +
-                '<div class="field"><label for="ch-new2">Type the new password again</label><input id="ch-new2" name="newPassword2" type="password" class="input" autocomplete="new-password" required></div>' +
+                '<div class="field"><label for="ch-new2">Confirm new password</label><input id="ch-new2" name="newPassword2" type="password" class="input" autocomplete="new-password" required></div>' +
                 '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Saving…' : 'Save new password') + '</button>' +
               '</form>' +
             '</section>' +
@@ -3934,7 +3970,7 @@
                 '<div class="field"><label for="pw-current">Current password</label><input id="pw-current" name="currentPassword" type="password" class="input" autocomplete="current-password"></div>' +
                 '<div class="field"></div>' +
                 '<div class="field"><label for="pw-new">New password</label><input id="pw-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8"></div>' +
-                '<div class="field"><label for="pw-new2">Type the new password again</label><input id="pw-new2" name="newPassword2" type="password" class="input" autocomplete="new-password"></div>' +
+                '<div class="field"><label for="pw-new2">Confirm new password</label><input id="pw-new2" name="newPassword2" type="password" class="input" autocomplete="new-password"></div>' +
               '</div>' +
               '<div><button type="submit" class="btn btn-secondary">Change password</button></div>' +
             '</form>' +
@@ -4800,6 +4836,7 @@
           volData.slots = r.body.slots || [];
           volData.log = r.body.log || [];
           volData.loaded = true;
+          volData.checkedAt = new Date();
           applyVolOverlay();
           if (rerender !== false && !ui.editingSlotKey && !document.activeElement.matches('input, textarea, select')) render();
         }).catch(function () {});
@@ -4896,6 +4933,7 @@
         vol.me = null;
         vol.draft = null;
         vol.awayMonth = null;
+        vol.savedAt = null;
         document.body.classList.remove('vol-mode');
         document.body.classList.remove('vol-limited');
         history.replaceState(null, '', window.location.pathname);
@@ -4966,51 +5004,80 @@
 
       function awayMonthNow() {
         var ms = vol.me.awayMonths || [];
-        var cur = ms.find(function (m) { return m.month === vol.awayMonth; });
-        if (!cur) {
-          // default: the first month that is still open
-          cur = ms.find(function (m) { return !m.locked; }) || ms[0];
-          vol.awayMonth = cur ? cur.month : null;
-          vol.draft = null;
-        }
+        var cur = ms.find(function (m) { return m.month === vol.awayMonth; }) || ms[0];
+        vol.awayMonth = cur ? cur.month : null;
         return cur;
+      }
+
+      function clockTime(d) {
+        return new Date(d).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
       }
 
       function renderVolDates() {
         var me = vol.me;
         var am = awayMonthNow();
-        if (!am) return '<section class="panel"><p class="empty-note">The coordinator has not set up a month yet.</p></section>';
-        if (!vol.draft) {
-          vol.draft = {};
-          am.dates.forEach(function (d) {
-            vol.draft[d] = am.coordAway.indexOf(d) !== -1 || !!(am.reply && am.reply.dates.indexOf(d) !== -1);
-          });
-        }
-        var locked = am.locked;
-        var days = am.dates.map(function (d) {
-          var byCoord = am.coordAway.indexOf(d) !== -1;
-          var away = !!vol.draft[d];
-          return '<button type="button" class="v-day" data-v-day="' + d + '" aria-pressed="' + away + '"' + (locked || byCoord ? ' disabled' : '') + '>' +
-            '<b>' + escapeHtml(formatShortSun(d)) + '</b>' + (away ? 'Away' + (byCoord ? ' (told the coordinator)' : '') : 'I can serve') + '</button>';
+        if (!am) return '<section class="panel"><p class="empty-note">Nothing to show yet.</p></section>';
+        var grid = calendarGridHtml(am.month, function (iso) {
+          var away = am.away.indexOf(iso) !== -1 || am.coordAway.indexOf(iso) !== -1;
+          var serving = am.serving[iso];
+          var svc = am.services[iso];
+          if (away) return { cls: 'away', pill: 'Away', sub: serving ? 'On roster' : (svc || ''), aria: 'Not available' + (serving ? ', you are on the roster' : '') };
+          if (serving) return { cls: 'serve', pill: 'Serving', sub: svc || '', aria: 'You serve: ' + serving };
+          if (svc) return { cls: 'plain', sub: svc, aria: svc };
+          return null;
+        }, null, true, 'data-v-cal');
+        var switcher = '<div class="month-switch" role="group" aria-label="Month">' + (me.awayMonths || []).map(function (m) {
+          return '<button type="button" class="btn btn-secondary btn-sm" data-v-month="' + m.month + '" aria-pressed="' + (m.month === am.month) + '">' + escapeHtml(formatMonthTitle(m.month)) + '</button>';
+        }).join('') + '</div>';
+        var saved = vol.busy
+          ? '<p class="saved-line busy" role="status">Saving…</p>'
+          : (vol.savedAt ? '<p class="saved-line" role="status">✓ Saved at ' + escapeHtml(clockTime(vol.savedAt)) + '</p>'
+            : (am.repliedAt ? '<p class="saved-line" role="status">Last updated ' + escapeHtml(timeAgo(am.repliedAt)) + '</p>' : '<p class="saved-line" role="status"></p>'));
+        var rows = am.away.concat(am.coordAway.filter(function (d) { return am.away.indexOf(d) === -1; })).sort().map(function (d) {
+          var byCoord = am.away.indexOf(d) === -1;
+          var reason = (am.reasons || {})[d] || '';
+          return '<li><div class="ar-top"><span>' + escapeHtml(formatLongDay(d)) + '</span>' +
+              (byCoord ? '<small>Recorded by the coordinator</small>' : '<button type="button" class="btn btn-secondary btn-sm" data-v-undo="' + d + '"' + (vol.busy ? ' disabled' : '') + '>I can serve</button>') + '</div>' +
+            (am.serving[d] ? '<div class="ar-note">You are on the roster: ' + escapeHtml(am.serving[d]) + '. The coordinator has been told.</div>' : '') +
+            (byCoord ? '' : '<div class="ar-reason"><input class="input" maxlength="60" data-v-reason="' + d + '" value="' + escapeHtml(reason) + '" placeholder="Reason (optional), e.g. outstation" aria-label="Reason for ' + escapeHtml(formatLongDay(d)) + '">' +
+              '<button type="button" class="btn btn-primary btn-sm" data-v-reason-save="' + d + '"' + (vol.busy ? ' disabled' : '') + '>Save</button></div>') +
+            '</li>';
         }).join('');
-        var switcher = (me.awayMonths || []).length > 1
-          ? '<div class="month-switch" role="group" aria-label="Month">' + me.awayMonths.map(function (m) {
-              return '<button type="button" class="btn btn-secondary btn-sm" data-v-month="' + m.month + '" aria-pressed="' + (m.month === am.month) + '">' + escapeHtml(formatMonthTitle(m.month)) + '</button>';
-            }).join('') + '</div>'
-          : '';
         var hello = me.limited
           ? '<section class="panel"><h2 class="v-hello">Hi ' + escapeHtml(me.member.name.split(' ')[0]) + '</h2>' +
-              '<p class="panel-sub" style="margin:0;">Not you? Open <strong>Menu</strong> at the top and log out.</p></section>'
+              '<p class="panel-sub" style="margin:0;">Not you? Open the menu at the top and log out.</p></section>'
           : '';
-        return hello + '<section class="panel"><h2 class="panel-title">My away dates</h2>' + switcher +
-          (locked
-            ? '<p class="panel-sub">The roster for this month is already out. If you can\'t make a date, go to <a href="#me">My serving</a> and tap "I can\'t make it".</p>'
-            : '<p class="panel-sub">Tap each day you are <strong>away</strong>. Green means you can serve.</p>') +
-          volNotice() +
-          (am.dates.length ? '<div class="v-days">' + days + '</div>' : '<p class="empty-note">No serving days this month yet.</p>') +
-          (locked || !am.dates.length ? '' : '<button type="button" class="btn btn-primary" id="v-send-dates"' + (vol.busy ? ' disabled' : '') + '>' + (am.reply ? 'Update my reply' : 'Send my reply') + '</button>') +
-          (am.reply ? '<p class="v-done" style="margin-top:10px;">Reply sent ' + escapeHtml(timeAgo(am.reply.repliedAt)) + '.</p>' : '') +
+        return hello + '<section class="panel cal-panel"><h2 class="panel-title">My availability</h2>' + switcher +
+            '<p class="panel-sub">Tap a date you are <strong>not available</strong>. Tap it again to undo. It saves straight away.</p>' +
+            volNotice() + grid +
+            '<div class="cal-legend-row"><span class="lg-away">Not available</span><span class="lg-serve">You serve</span><span class="lg-svc">Service or event</span></div>' +
+            saved +
+          '</section>' +
+          '<section class="panel"><h2 class="panel-title">Not available in ' + escapeHtml(formatMonthTitle(am.month)) + ' (' + (am.away.length + am.coordAway.filter(function (d) { return am.away.indexOf(d) === -1; }).length) + ')</h2>' +
+            (rows ? '<ul class="away-rows">' + rows + '</ul>'
+              : '<p class="empty-note">None. You are available every day this month.</p>' +
+                (am.repliedAt ? '' : '<button type="button" class="btn btn-primary" id="v-all-free" style="margin-top:10px;"' + (vol.busy ? ' disabled' : '') + '>I\'m available every day this month</button>')) +
           '</section>';
+      }
+
+      function volSaveDay(date, away, reason) {
+        if (vol.busy) return;
+        var am = awayMonthNow();
+        // show it straight away, then save
+        if (away && am.away.indexOf(date) === -1) am.away.push(date);
+        if (!away) am.away = am.away.filter(function (d) { return d !== date; });
+        vol.busy = true; vol.err = ''; vol.msg = '';
+        render();
+        api('POST', '/api/v/day', { date: date, away: away, reason: reason || '' }).then(function (r) {
+          vol.busy = false;
+          if (r.status === 401) { leaveVolunteer('Please sign in again.'); return; }
+          if (!r.ok) { vol.err = (r.body && r.body.message) || 'Not saved. Please try again.'; return loadMe(); }
+          vol.savedAt = r.body.savedAt;
+          var day = formatLongDay(date);
+          vol.msg = !away ? 'Saved: you can serve on ' + day + '.'
+            : (r.body.rostered ? 'Saved. You are on the roster that day, so the coordinator will be told.' : 'Saved: not available on ' + day + '.');
+          return loadMe();
+        }).catch(function () { vol.busy = false; vol.err = 'Not saved. Check your internet connection and try again.'; loadMe(); });
       }
 
       function renderVolOpen() {
@@ -5074,14 +5141,14 @@
       function reminderText(missing) {
         var link = window.location.origin + '/';
         return 'Hi! A reminder from the English congregation roster team. We are planning the ' + formatMonthTitle(state.month) + ' roster. ' +
-          'Please open your personal roster link and tell us which Sundays you are away (it takes 10 seconds). ' +
-          'Lost your link? Reply here and we will send it again.\n\nThank you for serving!' +
+          'Please open the church roster website, tap "Sign in", choose "Volunteer" and type your name. Then tap the days you are not available. It takes 30 seconds. ' +
+          '\n\nThank you for serving!' +
           (missing.length ? '\n\n(Not replied yet: ' + missing.map(function (m) { return m.name; }).join(', ') + ')' : '') +
           '\n\n' + link;
       }
 
-      function renderRepliesScreen() {
-        var month = state.month;
+      function renderRepliesScreen(monthArg) {
+        var month = monthArg || state.month;
         var replied = {};
         volData.away.forEach(function (a) { if (a.month === month) replied[a.memberId] = a; });
         var members = state.members.filter(function (m) { return !m.onBreak; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
@@ -5094,15 +5161,15 @@
           return '<section class="panel"><h2 class="panel-title">Volunteer replies</h2><p class="empty-note">No members yet. Add members on the <a href="#members">Members</a> page, then send each one their link.</p></section>';
         }
         return '<section class="summary-strip summary-simple" aria-label="Replies">' +
-            '<div class="sum-head"><span class="sum-big">' + done.length + ' of ' + members.length + '</span> volunteers told us their away dates for ' + escapeHtml(formatMonthTitle(month)) + '</div>' +
+            '<div class="sum-head"><span class="sum-big">' + done.length + ' of ' + members.length + '</span> volunteers updated their availability for ' + escapeHtml(formatMonthTitle(month)) + '</div>' +
             '<div class="sum-bar" role="progressbar" aria-label="Replies" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%"></span></div>' +
-            '<ul class="sum-todo"><li>Replies count as absence dates straight away, so <a href="#roster">Generate</a> already uses them.</li></ul>' +
+            '<ul class="sum-todo"><li>Dates people are not available count straight away, so <a href="#roster">Generate</a> never puts them on those days.</li></ul>' +
           '</section>' +
           '<div class="reply-cols">' +
             '<section class="panel"><h2 class="panel-title">Not replied yet (' + missing.length + ')</h2>' +
               (missing.length
                 ? '<ul class="reply-list">' + missing.map(function (m) {
-                    return '<li><span>' + escapeHtml(m.name) + '</span><small>' + (hasLink[m.id] ? (hasLink[m.id].lastUsedAt ? 'link opened' : 'link not opened yet') : 'no link yet') + '</small></li>';
+                    return '<li><span>' + escapeHtml(m.name) + '</span></li>';
                   }).join('') + '</ul>' +
                   '<p class="panel-sub" style="margin-top:12px;">Send one reminder in the WhatsApp group instead of messaging each person.</p>' +
                   '<button type="button" class="btn btn-primary" id="copy-reminder-btn">Copy reminder message</button>' +
@@ -5114,7 +5181,7 @@
               (done.length
                 ? '<ul class="reply-list">' + done.map(function (m) {
                     var d = replied[m.id].dates;
-                    return '<li><span>' + escapeHtml(m.name) + '<br><small>' + (d.length ? 'away ' + d.map(formatShortSun).join(', ') : 'free every Sunday') + '</small></span><small>' + escapeHtml(timeAgo(replied[m.id].repliedAt)) + '</small></li>';
+                    return '<li><span>' + escapeHtml(m.name) + '<br><small>' + (d.length ? 'not available ' + d.map(formatShortSun).join(', ') : 'available every day') + '</small></span><small>' + escapeHtml(timeAgo(replied[m.id].repliedAt)) + '</small></li>';
                   }).join('') + '</ul>'
                 : '<p class="empty-note">No replies yet.</p>') +
             '</section>' +
@@ -5130,11 +5197,7 @@
         var ok = filled.filter(function (k) { var s = slotStatus(k); return s && s.kind === 'ok'; }).length;
         var cant = keys.filter(function (k) { var s = slotStatus(k); return s && s.kind === 'cant'; }).length;
         var pub = state.published && state.published[state.month];
-        var feed = volData.log.length
-          ? '<h3 class="feed-title">Latest updates from volunteers</h3><ul class="v-log">' + volData.log.slice(0, 8).map(function (l) {
-              return '<li><time>' + escapeHtml(timeAgo(l.at)) + '</time>' + escapeHtml(l.text) + '</li>';
-            }).join('') + '</ul>'
-          : '';
+        var feed = feedHtml(8);
         var panel = pub
           ? '<section class="panel" aria-label="Shared with volunteers"><div class="pub-bar"><div>' +
               '<h2 class="panel-title" style="margin:0;">Shared with volunteers</h2>' +
@@ -5150,7 +5213,14 @@
         var summary = document.querySelector('#app-view .summary-strip');
         if (summary) summary.insertAdjacentHTML('afterend', panel);
         document.querySelectorAll('#app-view .slot-btn[data-slot-key]').forEach(function (btn) {
-          var st = slotStatus(btn.getAttribute('data-slot-key'));
+          var key0 = btn.getAttribute('data-slot-key');
+          var who = r.cells[key0];
+          if (who && isMemberAwayOnDate(who, parseSlotKey(key0).date)) {
+            btn.classList.add('slot-btn--away');
+            var spot0 = btn.querySelector('.slot-person') || btn.querySelector('.slot-text') || btn;
+            spot0.insertAdjacentHTML('afterend', '<span class="slot-v2 slot-v2--away">Not available. Find someone else</span>');
+          }
+          var st = slotStatus(key0);
           if (!st) return;
           var spot = btn.querySelector('.slot-person') || btn.querySelector('.slot-text') || btn;
           spot.insertAdjacentHTML('afterend', st.kind === 'ok'
@@ -5189,15 +5259,107 @@
         });
       }
 
+      // ---------- coordinator: availability (Sprint 4) ----------
+      function feedHtml(n) {
+        if (!volData.log.length) return '';
+        return '<h3 class="feed-title">Latest updates</h3><ul class="v-log">' + volData.log.slice(0, n).map(function (l) {
+          var warn = l.text.indexOf('⚠') === 0;
+          return '<li' + (warn ? ' class="warn"' : '') + '><time>' + escapeHtml(timeAgo(l.at)) + '</time>' + escapeHtml(l.text.replace(/^⚠ /, '⚠ ')) + '</li>';
+        }).join('') + '</ul>';
+      }
+
+      // Who is not available on each date of a month: from volunteers and from the coordinator
+      function unavailableByDate(month) {
+        var out = {};
+        var add = function (date, memberId, reason, by, at) {
+          if (date.slice(0, 7) !== month) return;
+          var m = getMemberById(memberId);
+          if (!m) return;
+          var list = out[date] = out[date] || [];
+          var have = list.find(function (x) { return x.memberId === memberId; });
+          if (have) { if (!have.reason && reason) have.reason = reason; return; }
+          list.push({ memberId: memberId, name: m.name, reason: reason || '', by: by, at: at });
+        };
+        volData.away.forEach(function (a) {
+          a.dates.forEach(function (d) { add(d, a.memberId, (a.reasons || {})[d], 'volunteer', a.repliedAt); });
+        });
+        (state.away || []).forEach(function (a) {
+          var d = parseIso(a.from > month + '-01' ? a.from : month + '-01');
+          var end = a.to;
+          while (toIsoDate(d) <= end && toIsoDate(d).slice(0, 7) === month) {
+            add(toIsoDate(d), a.memberId, a.note, 'coordinator', null);
+            d.setDate(d.getDate() + 1);
+          }
+        });
+        Object.keys(out).forEach(function (d) { out[d].sort(function (a, b) { return a.name.localeCompare(b.name); }); });
+        return out;
+      }
+
+      function dutiesOn(memberId, date) {
+        var r = state.roster;
+        if (!r || !r.cells || r.month !== date.slice(0, 7)) return [];
+        return Object.keys(r.cells).filter(function (k) { return k.indexOf(date + '|') === 0 && r.cells[k] === memberId; }).map(function (k) {
+          var w = slotWords(k);
+          return w.role + ', ' + w.svc;
+        });
+      }
+
+      function renderAvailabilityPage() {
+        var month = ui.avMonth || state.month;
+        ui.avMonth = month;
+        var byDate = unavailableByDate(month);
+        var dates = getRosterDates(month);
+        if (!ui.avDate || ui.avDate.slice(0, 7) !== month) {
+          var today = toIsoDate(new Date());
+          ui.avDate = Object.keys(byDate).sort().find(function (d) { return d >= today; }) || dates.find(function (d) { return d >= today; }) || dates[0] || month + '-01';
+        }
+        var grid = calendarGridHtml(month, function (iso) {
+          var list = byDate[iso] || [];
+          var clash = list.some(function (x) { return dutiesOn(x.memberId, iso).length; });
+          var svc = dates.indexOf(iso) !== -1;
+          if (list.length) return { cls: clash ? 'away' : 'warn', pill: list.length + ' away', sub: clash ? 'Roster clash' : '', aria: list.length + ' not available' + (clash ? ', roster clash' : '') };
+          if (svc) return { cls: 'plain', aria: 'Everyone available' };
+          return null;
+        }, ui.avDate, true, 'data-av-cal');
+        var list = byDate[ui.avDate] || [];
+        var detail = '<div class="day-panel"><h3 class="day-title">' + escapeHtml(formatLongDay(ui.avDate)) + '</h3>' +
+          (list.length
+            ? '<p class="panel-sub" style="margin:0;">' + list.length + (list.length === 1 ? ' person is' : ' people are') + ' not available.</p><ul class="av-list">' + list.map(function (x) {
+                var duty = dutiesOn(x.memberId, ui.avDate);
+                return '<li><div class="av-name">' + escapeHtml(x.name) + '</div>' +
+                  '<div class="av-meta">' + (x.reason ? escapeHtml(x.reason) + ' · ' : '') + (x.by === 'volunteer' ? 'Updated by them' + (x.at ? ' ' + escapeHtml(timeAgo(x.at)) : '') : 'Recorded by a coordinator') + '</div>' +
+                  (duty.length ? '<div class="av-duty">On the roster: ' + escapeHtml(duty.join('; ')) + '. <a href="#roster">Find someone else</a></div>' : '') +
+                  '</li>';
+              }).join('') + '</ul>'
+            : '<p class="empty-note" style="margin:0;">Everyone is available.</p>') +
+          '</div>';
+        var checked = volData.checkedAt ? clockTime(volData.checkedAt) : '';
+        return '<section class="panel cal-panel" aria-label="Availability calendar">' +
+            '<div class="cal-top">' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-av-month="' + moveMonth(month, -1) + '" aria-label="Previous month">&lsaquo;</button>' +
+              '<h2 class="panel-title" style="margin:0;">Availability · ' + escapeHtml(formatMonthTitle(month)) + '</h2>' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-av-month="' + moveMonth(month, 1) + '" aria-label="Next month">&rsaquo;</button>' +
+            '</div>' +
+            '<p class="panel-sub" style="margin:0 0 8px;"><span class="live-dot" aria-hidden="true"></span>Updates by itself every 30 seconds' + (checked ? '. Last checked ' + escapeHtml(checked) : '') + '. Tap a date to see who and why.</p>' +
+            grid +
+            '<div class="cal-legend-row"><span class="lg-warn">Someone not available</span><span class="lg-away">Not available but on the roster</span><span class="lg-svc">Service day</span></div>' +
+            detail +
+          '</section>' +
+          (volData.log.length ? '<section class="panel">' + feedHtml(10) + '</section>' : '') +
+          renderRepliesScreen(month) +
+          renderAvailabilityScreen().replace('>Record absence dates<', '>Add for someone who told you directly<').replace('>Record absence dates<', '>Add for someone who told you directly<');
+      }
+
       // ---------- render wrapper ----------
       var renderV1 = render;
       render = function () {
         if (vol.active) { renderVolunteer(); return; }
         updateMenu();
-        if (window.location.hash === '#replies') {
-          ui.route = 'replies';
+        if (window.location.hash === '#replies' || window.location.hash === '#availability') {
+          ui.route = 'availability';
           syncNavTabs();
-          document.getElementById('app-view').innerHTML = renderRepliesScreen();
+          document.getElementById('app-view').innerHTML = renderAvailabilityPage();
+          if (ui.editingSlotKey) renderSlotModal();
         } else {
           renderV1();
           if (ui.route === 'roster') decorateRoster();
@@ -5264,25 +5426,32 @@
         }
 
         if (vol.active) {
-          if ((el = t.closest('[data-v-day]'))) {
-            var d = el.getAttribute('data-v-day');
-            vol.draft[d] = !vol.draft[d];
-            render();
+          if ((el = t.closest('[data-v-cal]'))) {
+            var vd = el.getAttribute('data-v-cal');
+            var vam = awayMonthNow();
+            if (vam.coordAway.indexOf(vd) !== -1 && vam.away.indexOf(vd) === -1) {
+              vol.msg = ''; vol.err = 'Your coordinator recorded this date. Ask them if it needs to change.'; render(); return;
+            }
+            var isAway = vam.away.indexOf(vd) !== -1;
+            volSaveDay(vd, !isAway, isAway ? '' : '');
+            return;
+          }
+          if ((el = t.closest('[data-v-undo]'))) { volSaveDay(el.getAttribute('data-v-undo'), false, ''); return; }
+          if ((el = t.closest('[data-v-reason-save]'))) {
+            var rd = el.getAttribute('data-v-reason-save');
+            var inp = document.querySelector('[data-v-reason="' + rd + '"]');
+            volSaveDay(rd, true, inp ? inp.value : '');
+            return;
+          }
+          if (t.closest('#v-all-free')) {
+            var fam = awayMonthNow();
+            volAction('/api/v/away', { month: fam.month, dates: [] }, 'Saved: available every day in ' + formatMonthTitle(fam.month) + '.', function () { vol.savedAt = new Date().toISOString(); });
             return;
           }
           if ((el = t.closest('[data-v-month]'))) {
             vol.awayMonth = el.getAttribute('data-v-month');
-            vol.draft = null; vol.msg = ''; vol.err = '';
+            vol.msg = ''; vol.err = ''; vol.savedAt = null;
             render();
-            return;
-          }
-          if (t.closest('#v-send-dates')) {
-            var am = awayMonthNow();
-            var dates = Object.keys(vol.draft).filter(function (k) { return vol.draft[k] && am.coordAway.indexOf(k) === -1; });
-            volAction('/api/v/away', { month: am.month, dates: dates }, 'Thanks! The coordinator can see your away dates now.', function () {
-              vol.draft = null;
-              if (!vol.me.limited && am.month === vol.me.month) history.replaceState(null, '', window.location.pathname + '#me');
-            });
             return;
           }
           if ((el = t.closest('[data-v-ok]'))) {
@@ -5386,7 +5555,8 @@
       }
 
       // A month grid. dayInfo(iso) -> { cls, pill, sub } or null; empty days are clickable only when allowEmpty
-      function calendarGridHtml(monthStr, dayInfo, selected, allowEmpty) {
+      function calendarGridHtml(monthStr, dayInfo, selected, allowEmpty, attr) {
+        attr = attr || 'data-cal-date';
         var first = parseIso(monthStr + '-01');
         var startDow = first.getDay();
         var daysIn = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
@@ -5397,7 +5567,7 @@
           var info = dayInfo(iso);
           var can = !!info || allowEmpty;
           html += '<button type="button" class="cal-day' + (info ? ' cal-day--' + info.cls : '') + (iso === selected ? ' is-selected' : '') + '"' +
-            ' data-cal-date="' + iso + '"' + (can ? '' : ' disabled') + ' aria-pressed="' + (iso === selected) + '"' +
+            ' ' + attr + '="' + iso + '"' + (can ? '' : ' disabled') + ' aria-pressed="' + (iso === selected) + '"' +
             ' aria-label="' + escapeHtml(formatLongDay(iso) + (info && info.aria ? ', ' + info.aria : '')) + '">' +
             '<span class="cal-num">' + d + '</span>' +
             (info && info.sub ? '<span class="cal-sub">' + escapeHtml(info.sub) + '</span>' : '') +
@@ -5548,9 +5718,12 @@
           var sub = ev.length ? ev[0].label.replace(/ \(.*\)$/, '') : '';
           if (!d.published) return { cls: !day.sunday ? 'event' : 'plain', sub: sub, aria: sub || 'Sunday services' };
           return { cls: filled === total ? 'ok' : 'warn', pill: filled + '/' + total, sub: sub, aria: filled + ' of ' + total + ' roles filled' };
-        }, pub.sel, false);
+        }, pub.sel, true);
         var day = pub.sel && byDate[pub.sel];
-        var detail = day
+        var detail = !day && pub.sel
+          ? '<div class="day-panel"><h3 class="day-title">' + escapeHtml(formatLongDay(pub.sel)) + '</h3>' +
+              '<p class="empty-note" style="margin:0;">No service or event on this day.</p></div>'
+          : day
           ? '<div class="day-panel"><h3 class="day-title">' + escapeHtml(formatLongDay(day.date)) + '</h3><ul class="reply-list">' +
               '</ul>' + day.services.map(function (s) {
                 return '<div class="pub-svc"><h4><span>' + escapeHtml(s.label) + '</span><small>' + (d.published ? s.filled + ' of ' + s.total + ' filled' : 'Being planned') + '</small></h4>' +
@@ -5577,6 +5750,9 @@
         var t = e.target;
         var el;
         if ((el = t.closest('[data-pub-month]'))) { pub.sel = null; loadPublic(el.getAttribute('data-pub-month')); return; }
+        if (vol.active) return;
+        if ((el = t.closest('[data-av-cal]'))) { ui.avDate = el.getAttribute('data-av-cal'); render(); return; }
+        if ((el = t.closest('[data-av-month]'))) { ui.avMonth = el.getAttribute('data-av-month'); ui.avDate = null; render(); return; }
         if ((el = t.closest('[data-cal-date]'))) {
           if (document.body.classList.contains('auth-mode')) { pub.sel = el.getAttribute('data-cal-date'); renderAuth(); return; }
           ui.calDate = el.getAttribute('data-cal-date');
@@ -5672,7 +5848,21 @@
       });
 
       document.addEventListener('keydown', function (e) {
+        // In sign-up and password forms, Enter moves to the next box. Only the last box sends the form.
+        if (e.key === 'Enter' && e.target.matches && e.target.matches('#signup-form input, #change-form input, #password-form input, #profile-form input, #login-form input')) {
+          var boxes = Array.prototype.slice.call(e.target.form.querySelectorAll('input:not([type=hidden]):not([disabled]), select'));
+          var i = boxes.indexOf(e.target);
+          if (i !== -1 && i < boxes.length - 1) {
+            e.preventDefault();
+            boxes[i + 1].focus();
+            return;
+          }
+        }
         if (e.key === 'Escape' && !document.getElementById('signin-modal').classList.contains('hidden')) closeSignin();
+        if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-v-reason]')) {
+          e.preventDefault();
+          volSaveDay(e.target.getAttribute('data-v-reason'), true, e.target.value);
+        }
       });
 
       document.addEventListener('submit', function (e) {

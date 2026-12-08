@@ -14,7 +14,7 @@
 //   POST   /api/vol/clear              { slotKey } -> coordinator changed that slot by hand
 // Volunteer routes (need a volunteer session from a link, or from typing their name: away dates only):
 //   POST /api/v/session { token }   POST /api/v/signin-name { name }   GET /api/v/me   POST /api/v/away { month, dates }
-//   POST /api/v/confirm | /api/v/cant | /api/v/take { slotKey }   POST /api/v/logout
+//   POST /api/v/day { date, away, reason }   POST /api/v/confirm | /api/v/cant | /api/v/take { slotKey }   POST /api/v/logout
 
 import {
   json, sameOrigin, requireActive, ensureSchema,
@@ -68,12 +68,20 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS vol_name_tries (
     ip TEXT NOT NULL,
     at TEXT NOT NULL
+  )`,
+  // Sprint 4: an optional reason for each date a volunteer is not available
+  `CREATE TABLE IF NOT EXISTS vol_reasons (
+    member_id TEXT NOT NULL,
+    date TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    PRIMARY KEY (member_id, date)
   )`
 ];
+const AHEAD_MONTHS = 3; // this month and the next 2
 const NAME_TRIES_PER_15_MIN = 10;
 
 const VOL_SESSION_DAYS = 60;
-const WRITES_PER_HOUR = 30;
+const WRITES_PER_HOUR = 120;
 
 // Same roles and services as the page (public/index.html)
 const ROLES = [
@@ -191,11 +199,18 @@ async function loadAll(db) {
   const state = row ? JSON.parse(row.data) : null;
   const slots = await db.prepare('SELECT slot_key, member_id, kind, at FROM vol_slots').all();
   const away = await db.prepare('SELECT member_id, month, dates, replied_at FROM vol_away').all();
+  const reasons = await db.prepare('SELECT member_id, date, reason FROM vol_reasons').all();
+  const why = {};
+  (reasons.results || []).forEach(function (r) { (why[r.member_id] = why[r.member_id] || {})[r.date] = r.reason; });
   return {
     state: state,
+    why: why,
     slots: (slots.results || []),
     away: (away.results || []).map(function (r) {
-      return { memberId: r.member_id, month: r.month, dates: JSON.parse(r.dates), repliedAt: r.replied_at };
+      const dates = JSON.parse(r.dates);
+      const rs = {};
+      dates.forEach(function (d) { if (why[r.member_id] && why[r.member_id][d]) rs[d] = why[r.member_id][d]; });
+      return { memberId: r.member_id, month: r.month, dates: dates, reasons: rs, repliedAt: r.replied_at };
     })
   };
 }
@@ -320,22 +335,104 @@ function nextMonth(month) {
   return d.toISOString().slice(0, 7);
 }
 
-// The months a volunteer can send away dates for: the month being planned and the next one
-function awayMonthsOf(all, memberId, limited) {
+function monthNowMY() { return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7); }
+
+// The months a volunteer can update: this month and the next 2
+function aheadMonths() {
+  const out = [monthNowMY()];
+  while (out.length < AHEAD_MONTHS) out.push(nextMonth(out[out.length - 1]));
+  return out;
+}
+
+function allDaysOf(month) {
+  const [y, m] = month.split('-').map(Number);
+  const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const out = [];
+  for (let d = 1; d <= n; d++) out.push(month + '-' + String(d).padStart(2, '0'));
+  return out;
+}
+
+// What a volunteer sees on their own availability calendar. Only their own information.
+function awayMonthsOf(all, memberId) {
   const st = all.state;
-  return [st.month, nextMonth(st.month)].map(function (month) {
+  const cells = isPublished(all) ? effectiveCells(st.roster.cells, all.slots) : {};
+  const mine = Object.keys(cells).filter(function (k) { return cells[k] === memberId; });
+  return aheadMonths().map(function (month) {
     const row = all.away.find(function (a) { return a.memberId === memberId && a.month === month; });
-    const dates = datesOf(month, st);
+    const services = {};
+    datesOf(month, st).forEach(function (d) {
+      const ev = servicesOf(d, st).filter(function (x) { return x.sid.indexOf('e:') === 0; });
+      services[d] = ev.length ? ev[0].label.replace(/ \(.*\)$/, '') : 'Service';
+    });
+    const serving = {};
+    mine.filter(function (k) { return k.slice(0, 7) === month; }).forEach(function (k) {
+      const i = slotInfo(k, st);
+      serving[i.iso] = (serving[i.iso] ? serving[i.iso] + ', ' : '') + i.role + ' (' + i.svc + ')';
+    });
     return {
       month: month,
-      dates: dates,
-      reply: row ? { dates: row.dates, repliedAt: row.repliedAt } : null,
-      coordAway: dates.filter(function (d) {
+      away: row ? row.dates : [],
+      reasons: row ? row.reasons : {},
+      repliedAt: row ? row.repliedAt : null,
+      coordAway: allDaysOf(month).filter(function (d) {
         return (st.away || []).some(function (a) { return a.memberId === memberId && a.from <= d && d <= a.to; });
       }),
-      locked: !limited && month === st.month && isPublished(all)
+      services: services,
+      serving: serving
     };
   });
+}
+
+// Is this member on the published roster that day? Returns the duty words, or ''.
+function rosteredOn(all, memberId, date) {
+  if (!isPublished(all)) return '';
+  const cells = effectiveCells(all.state.roster.cells, all.slots);
+  const keys = Object.keys(cells).filter(function (k) { return k.indexOf(date + '|') === 0 && cells[k] === memberId; });
+  return keys.map(function (k) { const i = slotInfo(k, all.state); return i.role + ', ' + i.svc; }).join('; ');
+}
+
+// Volunteer taps one date: not available (with optional reason) or available again
+async function volDay(request, env, memberId) {
+  const body = await readJson(request);
+  const all = await loadAll(env.DB);
+  const st = all.state;
+  const member = st && (st.members || []).find(function (m) { return m.id === memberId; });
+  if (!member) return json({ error: 'no_member' }, 404);
+  const date = body && typeof body.date === 'string' ? body.date : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(date + 'T00:00:00Z'))) return json({ error: 'bad_date' }, 400);
+  const month = date.slice(0, 7);
+  if (aheadMonths().indexOf(month) === -1) return json({ error: 'wrong_month', message: 'You can update this month and the next 2 months only.' }, 409);
+  const away = !!body.away;
+  const reason = typeof body.reason === 'string' ? body.reason.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+
+  const row = all.away.find(function (a) { return a.memberId === memberId && a.month === month; });
+  const before = row ? row.dates.slice() : [];
+  const wasAway = before.indexOf(date) !== -1;
+  const dates = away ? (wasAway ? before : before.concat([date]).sort()) : before.filter(function (d) { return d !== date; });
+  const now = nowIso();
+  await env.DB.prepare(
+    'INSERT INTO vol_away (member_id, month, dates, replied_at) VALUES (?, ?, ?, ?) ' +
+    'ON CONFLICT(member_id, month) DO UPDATE SET dates = excluded.dates, replied_at = excluded.replied_at'
+  ).bind(memberId, month, JSON.stringify(dates), now).run();
+  const oldReason = (all.why[memberId] && all.why[memberId][date]) || '';
+  if (away && reason) {
+    await env.DB.prepare('INSERT INTO vol_reasons (member_id, date, reason) VALUES (?, ?, ?) ON CONFLICT(member_id, date) DO UPDATE SET reason = excluded.reason')
+      .bind(memberId, date, reason).run();
+  } else {
+    await env.DB.prepare('DELETE FROM vol_reasons WHERE member_id = ? AND date = ?').bind(memberId, date).run();
+  }
+
+  const day = prettyDate(date);
+  const duty = away ? rosteredOn(all, memberId, date) : '';
+  if (away && !wasAway) {
+    await addLog(env.DB, (duty ? '⚠ ' : '') + member.name + ' is not available on ' + day + (reason ? ' (' + reason + ')' : '') + '.' +
+      (duty ? ' They are on the roster that day: ' + duty + '. Please find someone else.' : ''));
+  } else if (away && reason !== oldReason) {
+    await addLog(env.DB, member.name + ' updated the reason for ' + day + ': ' + (reason || 'no reason') + '.');
+  } else if (!away && wasAway) {
+    await addLog(env.DB, member.name + ' is available again on ' + day + '.');
+  }
+  return json({ ok: true, savedAt: now, rostered: !!duty });
 }
 
 async function tooManyWrites(db, memberId) {
@@ -442,7 +539,7 @@ async function volMe(env, memberId, limited) {
     otherOpen: [],
     roster: null,
     limited: !!limited,
-    awayMonths: awayMonthsOf(all, memberId, limited)
+    awayMonths: awayMonthsOf(all, memberId)
   };
 
   if (published && !limited) {
@@ -470,10 +567,9 @@ async function volAway(request, env, memberId, limited) {
   const member = st && (st.members || []).find(function (m) { return m.id === memberId; });
   if (!member) return json({ error: 'no_member' }, 404);
   const month = body && body.month;
-  if (month !== st.month && month !== nextMonth(st.month)) return json({ error: 'wrong_month', message: 'The month has changed. Reload the page.' }, 409);
+  if (aheadMonths().indexOf(month) === -1 && month !== st.month) return json({ error: 'wrong_month', message: 'The month has changed. Reload the page.' }, 409);
   const rosterOut = month === st.month && isPublished(all);
-  if (rosterOut && !limited) return json({ error: 'published', message: 'The roster is already out. Tap "I can\'t make it" on a date instead.' }, 409);
-  const allowed = datesOf(month, st);
+  const allowed = allDaysOf(month);
   const dates = Array.isArray(body.dates) ? body.dates.filter(function (d, i, a) { return allowed.indexOf(d) !== -1 && a.indexOf(d) === i; }) : [];
   await env.DB.prepare(
     'INSERT INTO vol_away (member_id, month, dates, replied_at) VALUES (?, ?, ?, ?) ' +
@@ -538,10 +634,12 @@ async function volSlotAction(request, env, memberId, action) {
 // Public calendar: anyone can see which days have services and how full they are. No names.
 async function publicCalendar(env, url) {
   const all = await loadAll(env.DB);
-  const st = all.state;
-  if (!st || !st.month) return json({ month: null, days: [] });
+  let st = all.state;
+  // No roster set up yet: still show the calendar (this month in Malaysia time, Sundays only)
+  const thisMonth = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7);
   const want = url.searchParams.get('month');
-  const month = want && /^\d{4}-\d{2}$/.test(want) ? want : st.month;
+  const month = want && /^\d{4}-\d{2}$/.test(want) ? want : ((st && st.month) || thisMonth);
+  if (!st) st = { events: [] };
   const published = !!(st.published && st.published[month] && st.roster && st.roster.month === month);
   const cells = published ? effectiveCells(st.roster.cells, all.slots) : {};
   const days = datesOf(month, st).map(function (date) {
@@ -557,7 +655,7 @@ async function publicCalendar(env, url) {
     });
     return { date: date, sunday: isSunday(date), services: services };
   });
-  return json({ month: month, planningMonth: st.month, published: published, days: days });
+  return json({ month: month, planningMonth: st.month || month, published: published, days: days });
 }
 
 export async function handleVolunteerRoutes(request, env, path) {
@@ -602,6 +700,7 @@ export async function handleVolunteerRoutes(request, env, path) {
     return json({ error: 'slow_down', message: 'Too many changes in a short time. Please wait a while and try again.' }, 429);
   }
   if (path === '/api/v/away' && request.method === 'POST') return volAway(request, env, memberId, who.limited);
+  if (path === '/api/v/day' && request.method === 'POST') return volDay(request, env, memberId);
   if (who.limited) return json({ error: 'limited', message: 'Open the personal link from your coordinator to confirm or swap dates.' }, 403);
   if (path === '/api/v/confirm' && request.method === 'POST') return volSlotAction(request, env, memberId, 'confirm');
   if (path === '/api/v/cant' && request.method === 'POST') return volSlotAction(request, env, memberId, 'cant');
