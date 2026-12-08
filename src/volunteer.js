@@ -12,8 +12,8 @@
 //   DELETE /api/vol/links/:memberId    turns the link off
 //   POST   /api/vol/reset              { month } -> clears confirmations etc. (after Generate)
 //   POST   /api/vol/clear              { slotKey } -> coordinator changed that slot by hand
-// Volunteer routes (need a volunteer session from a link):
-//   POST /api/v/session { token }   GET /api/v/me   POST /api/v/away { month, dates }
+// Volunteer routes (need a volunteer session from a link, or from typing their name: away dates only):
+//   POST /api/v/session { token }   POST /api/v/signin-name { name }   GET /api/v/me   POST /api/v/away { month, dates }
 //   POST /api/v/confirm | /api/v/cant | /api/v/take { slotKey }   POST /api/v/logout
 
 import {
@@ -56,8 +56,21 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS vol_writes (
     member_id TEXT NOT NULL,
     at TEXT NOT NULL
+  )`,
+  // Sprint 3: volunteers can sign in on the website by typing their name.
+  // These sessions can only send away dates (no names of others, no slot changes).
+  `CREATE TABLE IF NOT EXISTS vol_name_sessions (
+    token_hash TEXT PRIMARY KEY,
+    member_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS vol_name_tries (
+    ip TEXT NOT NULL,
+    at TEXT NOT NULL
   )`
 ];
+const NAME_TRIES_PER_15_MIN = 10;
 
 const VOL_SESSION_DAYS = 60;
 const WRITES_PER_HOUR = 30;
@@ -249,16 +262,80 @@ function volCookie(token, maxAge, request) {
   return 'vsession=' + token + '; HttpOnly' + secure + '; SameSite=Lax; Path=/; Max-Age=' + maxAge;
 }
 
+// Returns { memberId, limited } or null. limited = signed in by name (away dates only).
 async function currentVolunteer(request, env) {
   const token = getCookie(request, 'vsession');
   if (!token) return null;
   const hash = await sha256Hex(token);
   const row = await env.DB.prepare('SELECT member_id, expires_at FROM volunteer_sessions WHERE token_hash = ?').bind(hash).first();
-  if (!row || row.expires_at < nowIso()) return null;
-  // the link must still be on (a reset link signs everyone out of that member)
-  const link = await env.DB.prepare('SELECT member_id FROM volunteer_links WHERE member_id = ?').bind(row.member_id).first();
-  if (!link) return null;
-  return row.member_id;
+  if (row && row.expires_at >= nowIso()) {
+    // the link must still be on (a reset link signs everyone out of that member)
+    const link = await env.DB.prepare('SELECT member_id FROM volunteer_links WHERE member_id = ?').bind(row.member_id).first();
+    if (link) return { memberId: row.member_id, limited: false };
+    return null;
+  }
+  const byName = await env.DB.prepare('SELECT member_id, expires_at FROM vol_name_sessions WHERE token_hash = ?').bind(hash).first();
+  if (byName && byName.expires_at >= nowIso()) return { memberId: byName.member_id, limited: true };
+  return null;
+}
+
+function normName(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// Volunteer types their name. Full name, or first name if only one member has it.
+async function signInByName(request, env) {
+  const ip = request.headers.get('cf-connecting-ip') || 'local';
+  const since = new Date(Date.now() - 15 * 60000).toISOString();
+  const tries = await env.DB.prepare('SELECT COUNT(*) AS n FROM vol_name_tries WHERE ip = ? AND at > ?').bind(ip, since).first();
+  if (tries && tries.n >= NAME_TRIES_PER_15_MIN) {
+    return json({ error: 'slow_down', message: 'Too many tries. Please wait 15 minutes, or ask your coordinator.' }, 429);
+  }
+  await env.DB.prepare('INSERT INTO vol_name_tries (ip, at) VALUES (?, ?)').bind(ip, nowIso()).run();
+  await env.DB.prepare('DELETE FROM vol_name_tries WHERE at < ?').bind(since).run();
+
+  const body = await readJson(request);
+  const typed = normName(body && typeof body.name === 'string' ? body.name.slice(0, 80) : '');
+  if (typed.length < 2) return json({ error: 'bad_name', message: 'Please type your name.' }, 400);
+  const all = await loadAll(env.DB);
+  const members = (all.state && all.state.members) || [];
+  let found = members.filter(function (m) { return normName(m.name) === typed; });
+  if (found.length === 0 && typed.indexOf(' ') === -1) {
+    found = members.filter(function (m) { return normName(m.name).split(' ')[0] === typed; });
+  }
+  if (found.length > 1) return json({ error: 'many', message: 'More than one person has that name. Please type your full name.' }, 409);
+  if (found.length === 0) return json({ error: 'not_found', message: 'We could not find that name. Type it the way the coordinator saved it, or ask your coordinator.' }, 404);
+
+  const session = toHex(randomBytes(32));
+  const now = new Date();
+  await env.DB.prepare('INSERT INTO vol_name_sessions (token_hash, member_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+    .bind(await sha256Hex(session), found[0].id, now.toISOString(), new Date(now.getTime() + VOL_SESSION_DAYS * 86400000).toISOString()).run();
+  await env.DB.prepare('DELETE FROM vol_name_sessions WHERE expires_at < ?').bind(now.toISOString()).run();
+  return json({ ok: true }, 200, { 'set-cookie': volCookie(session, VOL_SESSION_DAYS * 86400, request) });
+}
+
+function nextMonth(month) {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m, 1));
+  return d.toISOString().slice(0, 7);
+}
+
+// The months a volunteer can send away dates for: the month being planned and the next one
+function awayMonthsOf(all, memberId, limited) {
+  const st = all.state;
+  return [st.month, nextMonth(st.month)].map(function (month) {
+    const row = all.away.find(function (a) { return a.memberId === memberId && a.month === month; });
+    const dates = datesOf(month, st);
+    return {
+      month: month,
+      dates: dates,
+      reply: row ? { dates: row.dates, repliedAt: row.repliedAt } : null,
+      coordAway: dates.filter(function (d) {
+        return (st.away || []).some(function (a) { return a.memberId === memberId && a.from <= d && d <= a.to; });
+      }),
+      locked: !limited && month === st.month && isPublished(all)
+    };
+  });
 }
 
 async function tooManyWrites(db, memberId) {
@@ -338,7 +415,7 @@ async function startVolSession(request, env) {
   return json({ ok: true }, 200, { 'set-cookie': volCookie(session, VOL_SESSION_DAYS * 86400, request) });
 }
 
-async function volMe(env, memberId) {
+async function volMe(env, memberId, limited) {
   const all = await loadAll(env.DB);
   const st = all.state;
   const member = st && (st.members || []).find(function (m) { return m.id === memberId; });
@@ -363,10 +440,12 @@ async function volMe(env, memberId) {
     mine: [],
     open: [],
     otherOpen: [],
-    roster: null
+    roster: null,
+    limited: !!limited,
+    awayMonths: awayMonthsOf(all, memberId, limited)
   };
 
-  if (published) {
+  if (published && !limited) {
     const cells = effectiveCells(st.roster.cells, all.slots);
     const names = {};
     (st.members || []).forEach(function (m) { names[m.id] = m.name; });
@@ -384,21 +463,24 @@ async function volMe(env, memberId) {
   return json(out);
 }
 
-async function volAway(request, env, memberId) {
+async function volAway(request, env, memberId, limited) {
   const body = await readJson(request);
   const all = await loadAll(env.DB);
   const st = all.state;
   const member = st && (st.members || []).find(function (m) { return m.id === memberId; });
   if (!member) return json({ error: 'no_member' }, 404);
-  if (!body || body.month !== st.month) return json({ error: 'wrong_month', message: 'The month has changed. Reload the page.' }, 409);
-  if (isPublished(all)) return json({ error: 'published', message: 'The roster is already out. Tap "I can\'t make it" on a date instead.' }, 409);
-  const allowed = datesOf(st.month, st);
+  const month = body && body.month;
+  if (month !== st.month && month !== nextMonth(st.month)) return json({ error: 'wrong_month', message: 'The month has changed. Reload the page.' }, 409);
+  const rosterOut = month === st.month && isPublished(all);
+  if (rosterOut && !limited) return json({ error: 'published', message: 'The roster is already out. Tap "I can\'t make it" on a date instead.' }, 409);
+  const allowed = datesOf(month, st);
   const dates = Array.isArray(body.dates) ? body.dates.filter(function (d, i, a) { return allowed.indexOf(d) !== -1 && a.indexOf(d) === i; }) : [];
   await env.DB.prepare(
     'INSERT INTO vol_away (member_id, month, dates, replied_at) VALUES (?, ?, ?, ?) ' +
     'ON CONFLICT(member_id, month) DO UPDATE SET dates = excluded.dates, replied_at = excluded.replied_at'
-  ).bind(memberId, st.month, JSON.stringify(dates), nowIso()).run();
-  await addLog(env.DB, member.name + ' replied: ' + (dates.length ? 'away ' + dates.map(prettyDate).join(', ') : 'free every Sunday') + '.');
+  ).bind(memberId, month, JSON.stringify(dates), nowIso()).run();
+  await addLog(env.DB, member.name + ' replied: ' + (dates.length ? 'away ' + dates.map(prettyDate).join(', ') : 'free on every date in ' + new Date(month + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })) + '.' +
+    (rosterOut && dates.length ? ' The roster is already out, so please check it.' : ''));
   return json({ ok: true });
 }
 
@@ -465,10 +547,13 @@ async function publicCalendar(env, url) {
   const days = datesOf(month, st).map(function (date) {
     const services = servicesOf(date, st).map(function (svc) {
       let total = 0; let filled = 0;
-      svc.roles.forEach(function (r) {
-        for (let i = 0; i < r.count; i++) { total++; if (cells[date + '|' + svc.sid + '|' + r.id + '|' + i]) filled++; }
+      const roles = svc.roles.map(function (r) {
+        let f = 0;
+        for (let i = 0; i < r.count; i++) { total++; if (cells[date + '|' + svc.sid + '|' + r.id + '|' + i]) { filled++; f++; } }
+        const def = ROLES.find(function (x) { return x.id === r.id; });
+        return { name: def ? def.name : r.id, total: r.count, filled: published ? f : null };
       });
-      return { label: svc.label, total: total, filled: published ? filled : null };
+      return { label: svc.label, total: total, filled: published ? filled : null, roles: roles };
     });
     return { date: date, sunday: isSunday(date), services: services };
   });
@@ -498,19 +583,26 @@ export async function handleVolunteerRoutes(request, env, path) {
   }
 
   if (path === '/api/v/session' && request.method === 'POST') return startVolSession(request, env);
+  if (path === '/api/v/signin-name' && request.method === 'POST') return signInByName(request, env);
   if (path === '/api/v/logout' && request.method === 'POST') {
     const token = getCookie(request, 'vsession');
-    if (token) await env.DB.prepare('DELETE FROM volunteer_sessions WHERE token_hash = ?').bind(await sha256Hex(token)).run();
+    if (token) {
+      const h = await sha256Hex(token);
+      await env.DB.prepare('DELETE FROM volunteer_sessions WHERE token_hash = ?').bind(h).run();
+      await env.DB.prepare('DELETE FROM vol_name_sessions WHERE token_hash = ?').bind(h).run();
+    }
     return json({ ok: true }, 200, { 'set-cookie': volCookie('', 0, request) });
   }
 
-  const memberId = await currentVolunteer(request, env);
-  if (!memberId) return json({ error: 'not_signed_in', message: 'Open the link your coordinator sent you.' }, 401);
-  if (path === '/api/v/me' && request.method === 'GET') return volMe(env, memberId);
+  const who = await currentVolunteer(request, env);
+  if (!who) return json({ error: 'not_signed_in', message: 'Please sign in again.' }, 401);
+  const memberId = who.memberId;
+  if (path === '/api/v/me' && request.method === 'GET') return volMe(env, memberId, who.limited);
   if (write && await tooManyWrites(env.DB, memberId)) {
     return json({ error: 'slow_down', message: 'Too many changes in a short time. Please wait a while and try again.' }, 429);
   }
-  if (path === '/api/v/away' && request.method === 'POST') return volAway(request, env, memberId);
+  if (path === '/api/v/away' && request.method === 'POST') return volAway(request, env, memberId, who.limited);
+  if (who.limited) return json({ error: 'limited', message: 'Open the personal link from your coordinator to confirm or swap dates.' }, 403);
   if (path === '/api/v/confirm' && request.method === 'POST') return volSlotAction(request, env, memberId, 'confirm');
   if (path === '/api/v/cant' && request.method === 'POST') return volSlotAction(request, env, memberId, 'cant');
   if (path === '/api/v/take' && request.method === 'POST') return volSlotAction(request, env, memberId, 'take');
