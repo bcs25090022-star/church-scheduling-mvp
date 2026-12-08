@@ -82,3 +82,12 @@ People who are not signed in see the calendar with dates and counts only, never 
 - A name sign-in can only send away dates. It cannot see other people's names or change the roster. Confirming or swapping dates still uses the personal link.
 - 10 name tries per 15 minutes per device, to stop guessing.
 - The public calendar: tap a date to see each service and which roles are filled or still need someone. No names.
+
+## Availability (Sprint 4)
+
+Problem it solves: the coordinator used to collect unavailable dates by WhatsApp and a Google Sheet, then schedule by hand.
+
+- **Volunteers** (Sign in > Volunteer > type name) see a month calendar for this month and the next 2. Tap any date to mark "not available", tap again to undo. It saves straight away and shows "Saved at …". Optional reason per date. They see only their own information, including the days they serve.
+- If they mark a date they are already rostered on, they are told "the coordinator will be told", and a red warning goes to the coordinator.
+- **Coordinators** have one **Availability** tab (Replies is now part of it): a calendar with how many people are away each day, tap a date to see who and why, a live updates feed (refreshes every 30 seconds), who has and hasn't replied with a WhatsApp reminder, and the old form to add dates for someone who told them directly.
+- The roster shows a red "Not available. Find someone else" on any slot whose person is not available. Generate never schedules someone on a day they are not available.
