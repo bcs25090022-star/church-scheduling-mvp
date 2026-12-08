@@ -2706,7 +2706,8 @@
           });
         });
 
-        repairTogetherPairs(sundays, cells, dutyCounts);
+        // Only days from today onwards: past days keep who served
+        repairTogetherPairs(order, cells, dutyCounts);
 
         return {
           month: monthStr,
