@@ -3778,7 +3778,7 @@
                 '<div class="field"><label for="su-role">Your role in church</label><input id="su-role" name="churchRole" class="input" maxlength="40" placeholder="e.g. Church helper, Worship coordinator" required></div>' +
                 '<div class="field"><span style="font-weight:700;">Services you usually help plan</span>' + serviceChecks('su', [0, 1]) + '</div>' +
                 '<div class="field"><label for="su-password">Password</label><input id="su-password" name="password" type="password" class="input" autocomplete="new-password" minlength="8" required><span class="form-note">At least 8 characters.</span></div>' +
-                '<div class="field"><label for="su-password2">Type the password again</label><input id="su-password2" name="password2" type="password" class="input" autocomplete="new-password" required></div>' +
+                '<div class="field"><label for="su-password2">Confirm password</label><input id="su-password2" name="password2" type="password" class="input" autocomplete="new-password" required></div>' +
                 '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Creating account…' : 'Create account') + '</button>' +
                 '<p class="form-note">We keep your name, email and phone only to run the church roster.</p>' +
               '</form>' +
@@ -3805,7 +3805,7 @@
                 msgHtml(auth.message, auth.messageOk) +
                 '<div class="field"><label for="ch-current">Temporary password</label><input id="ch-current" name="currentPassword" type="password" class="input" autocomplete="current-password" required></div>' +
                 '<div class="field"><label for="ch-new">New password</label><input id="ch-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8" required><span class="form-note">At least 8 characters.</span></div>' +
-                '<div class="field"><label for="ch-new2">Type the new password again</label><input id="ch-new2" name="newPassword2" type="password" class="input" autocomplete="new-password" required></div>' +
+                '<div class="field"><label for="ch-new2">Confirm new password</label><input id="ch-new2" name="newPassword2" type="password" class="input" autocomplete="new-password" required></div>' +
                 '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Saving…' : 'Save new password') + '</button>' +
               '</form>' +
             '</section>' +
@@ -3970,7 +3970,7 @@
                 '<div class="field"><label for="pw-current">Current password</label><input id="pw-current" name="currentPassword" type="password" class="input" autocomplete="current-password"></div>' +
                 '<div class="field"></div>' +
                 '<div class="field"><label for="pw-new">New password</label><input id="pw-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8"></div>' +
-                '<div class="field"><label for="pw-new2">Type the new password again</label><input id="pw-new2" name="newPassword2" type="password" class="input" autocomplete="new-password"></div>' +
+                '<div class="field"><label for="pw-new2">Confirm new password</label><input id="pw-new2" name="newPassword2" type="password" class="input" autocomplete="new-password"></div>' +
               '</div>' +
               '<div><button type="submit" class="btn btn-secondary">Change password</button></div>' +
             '</form>' +
@@ -5848,6 +5848,16 @@
       });
 
       document.addEventListener('keydown', function (e) {
+        // In sign-up and password forms, Enter moves to the next box. Only the last box sends the form.
+        if (e.key === 'Enter' && e.target.matches && e.target.matches('#signup-form input, #change-form input, #password-form input, #profile-form input, #login-form input')) {
+          var boxes = Array.prototype.slice.call(e.target.form.querySelectorAll('input:not([type=hidden]):not([disabled]), select'));
+          var i = boxes.indexOf(e.target);
+          if (i !== -1 && i < boxes.length - 1) {
+            e.preventDefault();
+            boxes[i + 1].focus();
+            return;
+          }
+        }
         if (e.key === 'Escape' && !document.getElementById('signin-modal').classList.contains('hidden')) closeSignin();
         if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-v-reason]')) {
           e.preventDefault();
