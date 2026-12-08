@@ -2768,7 +2768,7 @@
       function buildWhatsAppText(roster) {
         var monthTitle = formatMonthTitle(roster.month);
         var sundays = getRosterDates(roster.month);
-        var lines = ['*WMC English Worship Roster – ' + monthTitle + '*', ''];
+        var lines = ['*WMC Worship Roster – ' + monthTitle + '*', ''];
 
         sundays.forEach(function (date) {
           if (!isSundayIso(date) && !Object.keys(roster.cells).some(function (k) { return k.indexOf(date + '|') === 0 && roster.cells[k]; })) return;
@@ -2829,13 +2829,13 @@
         doc.setTextColor(255, 255, 255);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(19);
-        doc.text('English Worship Roster - ' + monthTitle, 33, 13);
+        doc.text('Worship Roster - ' + monthTitle, 33, 13);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(10.5);
-        doc.text('Wesley Methodist Church Sibu   |   Sunday services at 7:30 am and 5:00 pm', 33, 20.5);
+        doc.text('Wesley Methodist Church Sibu   |   Services at 7:30 am and 5:00 pm', 33, 20.5);
 
         // Table
-        var head1 = [{ content: 'Role', rowSpan: 2, styles: { valign: 'middle', halign: 'left' } }];
+        var head1 = [{ content: 'Duty', rowSpan: 2, styles: { valign: 'middle', halign: 'left' } }];
         var head2 = [];
         sundays.forEach(function (d) {
           head1.push({ content: formatShortSun(d) + '\n' + getLiturgicalInfo(d).name, colSpan: 2, styles: { halign: 'center' } });
@@ -2849,7 +2849,7 @@
               SERVICES.forEach(function (_, sIdx) {
                 var mid = roster.cells[makeSlotKey(d, sIdx, role.id, i)];
                 var m = mid ? getMemberById(mid) : null;
-                row.push(m ? m.name : 'TBC');
+                row.push(m ? m.name : 'Needs someone');
               });
             });
             body.push(row);
@@ -2864,7 +2864,12 @@
           theme: 'grid',
           styles: { font: 'helvetica', fontSize: 10.5, cellPadding: 3.4, lineColor: [200, 214, 240], lineWidth: 0.2, textColor: [20, 27, 45], valign: 'middle', halign: 'center' },
           headStyles: { fillColor: [30, 77, 183], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 10.5 },
-          columnStyles: { 0: { fontStyle: 'bold', halign: 'left', cellWidth: 34, fillColor: [238, 243, 252] } },
+          columnStyles: (function () {
+            var cs = { 0: { fontStyle: 'bold', halign: 'left', cellWidth: 34, fillColor: [238, 243, 252] } };
+            var each = (W - 20 - 34) / Math.max(1, sundays.length * 2);
+            for (var ci = 1; ci <= sundays.length * 2; ci++) cs[ci] = { cellWidth: each };
+            return cs;
+          })(),
           alternateRowStyles: { fillColor: [248, 250, 254] },
           didParseCell: function (data) {
             if (data.section === 'head' && data.row.index === 0 && data.column.index > 0) {
@@ -2874,7 +2879,7 @@
               data.cell.styles.fillColor = [21, 57, 140];
               data.cell.styles.fontSize = 9.5;
             }
-            if (data.section === 'body' && data.column.index > 0 && data.cell.raw === 'TBC') {
+            if (data.section === 'body' && data.column.index > 0 && data.cell.raw === 'Needs someone') {
               data.cell.styles.fillColor = [255, 245, 222];
               data.cell.styles.textColor = [107, 61, 0];
               data.cell.styles.fontStyle = 'bold';
@@ -2891,99 +2896,67 @@
           }
         });
 
-        // Notes under the table
-        var y = doc.lastAutoTable.finalY + 8;
-        if (y > 176) { doc.addPage(); y = 18; }
-        var weekdayLines = [];
-        if (servicesEveryDay()) {
-          allDaysOfMonth(roster.month).filter(function (d) { return !isSundayIso(d); }).forEach(function (d) {
-            SERVICES.forEach(function (label, i) {
-              var parts = [];
-              ROLES.forEach(function (r) {
-                for (var k = 0; k < r.slotsPerService; k++) {
-                  var mid = roster.cells[makeSlotKey(d, i, r.id, k)];
-                  var m = mid ? getMemberById(mid) : null;
-                  if (m) parts.push(r.name + ': ' + m.name);
-                }
-              });
-              if (parts.length) weekdayLines.push(shortDate(d) + ' ' + label + '.  ' + parts.join('   '));
-            });
-          });
-        }
-        if (weekdayLines.length) {
-          doc.setTextColor(20, 27, 45);
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(10.5);
-          doc.text('Other days', 10, y);
-          y += 5.5;
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(9.5);
-          weekdayLines.forEach(function (line) {
-            if (y > 190) { doc.addPage(); y = 18; }
-            var wrapped = doc.splitTextToSize(line, 275);
-            doc.text(wrapped, 10, y);
-            y += 4.8 * wrapped.length + 1.5;
-          });
-          y += 4;
-          if (y > 176) { doc.addPage(); y = 18; }
-        }
-        var monthEvents = eventsInMonth(roster.month);
-        if (monthEvents.length) {
-          doc.setTextColor(20, 27, 45);
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(10.5);
-          doc.text('Special events', 10, y);
-          y += 5.5;
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(9.5);
-          monthEvents.forEach(function (ev) {
-            var parts = [];
-            (ev.roles || []).forEach(function (x) {
-              var r = getRoleById(x.roleId);
-              if (!r) return;
+        // Other days: weekday services that have someone on them, and special events (a small table)
+        var otherRows = [];
+        allDaysOfMonth(roster.month).forEach(function (d) {
+          getServicesForDate(d).forEach(function (svc) {
+            if (isSundayIso(d) && !svc.isEvent) return;
+            var parts = [], filled = 0, missing = [];
+            svc.roles.forEach(function (rc) {
               var names = [];
-              for (var i = 0; i < x.count; i++) {
-                var mid = roster.cells[makeSlotKey(ev.date, 'e:' + ev.id, x.roleId, i)];
+              for (var k2 = 0; k2 < rc.count; k2++) {
+                var mid = roster.cells[makeSlotKey(d, svc.sid, rc.role.id, k2)];
                 var m = mid ? getMemberById(mid) : null;
-                names.push(m ? m.name : 'TBC');
+                if (m) { names.push(m.name); filled++; }
               }
-              parts.push(r.name + ': ' + names.join(', '));
+              if (names.length) parts.push(rc.role.name + ': ' + names.join(', '));
+              if (names.length < rc.count) missing.push(rc.role.name);
             });
-            var line = shortDate(ev.date) + ' - ' + ev.name + (ev.time ? ' (' + ev.time + ')' : '') + '.  ' + parts.join('   ');
-            var wrapped = doc.splitTextToSize(line, 275);
-            doc.text(wrapped, 10, y);
-            y += 4.8 * wrapped.length + 1.5;
+            if (!svc.isEvent && !filled) return; // empty weekday services are left out
+            var who = parts.join('   ') + (missing.length ? (parts.length ? '   ' : '') + 'Needs someone: ' + missing.join(', ') : '');
+            otherRows.push([formatShortSun(d), svc.isEvent ? svc.label : svc.label + ' service', who, missing.length ? 1 : 0]);
           });
-          y += 4;
-          if (y > 176) { doc.addPage(); y = 18; }
+        });
+        var y = doc.lastAutoTable.finalY + 8;
+        if (otherRows.length) {
+          if (y > 180) { doc.addPage(); y = 18; }
+          doc.setTextColor(20, 27, 45);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(11);
+          doc.text('Other days', 10, y);
+          doc.autoTable({
+            head: [['Date', 'Service', 'Who is serving']],
+            body: otherRows.map(function (r) { return r.slice(0, 3); }),
+            startY: y + 2.5,
+            margin: { left: 10, right: 10, bottom: 14 },
+            theme: 'grid',
+            styles: { font: 'helvetica', fontSize: 9.5, cellPadding: 2.4, lineColor: [200, 214, 240], lineWidth: 0.2, textColor: [20, 27, 45], valign: 'middle' },
+            headStyles: { fillColor: [30, 77, 183], textColor: [255, 255, 255], fontStyle: 'bold' },
+            columnStyles: { 0: { cellWidth: 30, fontStyle: 'bold' }, 1: { cellWidth: 50 } },
+            didParseCell: function (data) {
+              if (data.section === 'body' && data.column.index === 2 && otherRows[data.row.index][3]) {
+                data.cell.styles.fillColor = [255, 245, 222];
+                data.cell.styles.textColor = [107, 61, 0];
+              }
+            }
+          });
+          y = doc.lastAutoTable.finalY + 6;
         }
-        var first = roster.month + '-01';
-        var last = sundays.length ? sundays[sundays.length - 1] : first;
-        var awayNow = state.away.filter(function (a) { return a.from <= last && a.to >= first && getMemberById(a.memberId); })
-          .sort(function (a, b) { return a.from.localeCompare(b.from); })
-          .map(function (a) {
-            return getMemberById(a.memberId).name + ' (' + (a.from === a.to ? shortDate(a.from) : shortDate(a.from) + ' to ' + shortDate(a.to)) + ')';
-          });
-        doc.setTextColor(20, 27, 45);
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(10.5);
-        doc.text('Absent this month', 10, y);
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9.5);
-        doc.text(doc.splitTextToSize(awayNow.length ? awayNow.join(',  ') : 'No absences recorded.', 170), 10, y + 5.5);
 
-        doc.setFillColor(238, 243, 252);
-        doc.roundedRect(192, y - 5, 95, 22, 3, 3, 'F');
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(10.5);
-        doc.text("Can't make it?", 197, y + 1);
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9.5);
-        doc.text(doc.splitTextToSize('Please tell the worship coordinator as early as possible so we can arrange a replacement. Thank you for serving!', 85), 197, y + 6.5);
-
-        doc.setFontSize(8);
-        doc.setTextColor(70, 83, 112);
-        doc.text('Prepared with Church Scheduling System on ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), 10, 203);
+        // Footer on every page
+        var pages = doc.getNumberOfPages();
+        var printed = 'Printed ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+        for (var pg = 1; pg <= pages; pg++) {
+          doc.setPage(pg);
+          doc.setDrawColor(200, 214, 240);
+          doc.setLineWidth(0.3);
+          doc.line(10, 199, W - 10, 199);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9);
+          doc.setTextColor(70, 83, 112);
+          doc.text("Can't make it? Tell the coordinator as early as you can. Thank you for serving!", 10, 204);
+          doc.text(printed + (pages > 1 ? '   |   Page ' + pg + ' of ' + pages : ''), W - 10, 204, { align: 'right' });
+        }
         return doc;
       }
 
@@ -3310,7 +3283,7 @@
         var ppLogo = document.querySelector('.brand-logo');
         var previewHtml =
           '<div class="pdf-preview" aria-hidden="true">' +
-            '<div class="pp-band">' + (ppLogo ? '<img src="' + ppLogo.src + '" alt="">' : '') + '<b>English Worship Roster - ' + escapeHtml(formatMonthTitle(activeRoster.month)) + '</b></div>' +
+            '<div class="pp-band">' + (ppLogo ? '<img src="' + ppLogo.src + '" alt="">' : '') + '<b>Worship Roster - ' + escapeHtml(formatMonthTitle(activeRoster.month)) + '</b></div>' +
             '<div class="pp-grid" style="grid-template-columns:repeat(' + ppSundays.length + ',minmax(0,1fr));">' +
               ppSundays.map(function (d) {
                 var lines = '';
