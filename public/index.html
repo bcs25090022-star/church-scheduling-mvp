@@ -3142,7 +3142,7 @@
                 '<div class="arch-date">' + escapeHtml(formatShortSun(date)) + '</div>' +
                 '<div class="arch-season">' +
                   '<span class="season-swatch" style="background:' + lit.swatch + ';" aria-hidden="true"></span>' +
-                  '<span>' + escapeHtml(isSundayIso(date) ? lit.name : 'Special event') + '</span>' +
+                  '<span>' + escapeHtml(isSundayIso(date) ? lit.name : ((state.events || []).some(function (e) { return e.date === date && !/^Service( \d+)?$/.test(e.name); }) ? 'Special event' : 'Service day')) + '</span>' +
                 '</div>' +
                 wreathHtml +
               '</div>' +
@@ -5722,7 +5722,7 @@
             '<div class="cal-top"><h2 class="panel-title" style="margin:0;">' + escapeHtml(formatMonthTitle(month)) + '</h2>' +
             '<span class="cal-legend"><span class="cal-key cal-key--ok"></span>All filled <span class="cal-key cal-key--warn"></span>Needs people <span class="cal-key cal-key--event"></span>Event</span></div>' +
             grid +
-            '<p class="panel-sub" style="margin:10px 0 0;">Tap a day to see its roles. Tap any other day to add a special event.</p>' +
+            '<p class="panel-sub" style="margin:10px 0 0;">Tap a day to see its duties. Tap any other day to add a service or a special event.</p>' +
           '</section>';
       }
 
@@ -5744,14 +5744,17 @@
               '</div>' +
               '<fieldset class="ev-roles"><legend>How many people for each role?</legend>' +
                 ROLES.map(function (r) {
-                  return '<label class="ev-role"><span>' + escapeHtml(r.name) + '</span><input type="number" class="input" min="0" max="10" value="0" data-ev-role="' + r.id + '"></label>';
+                  return '<label class="ev-role"><span>' + escapeHtml(r.name) + '</span><input type="number" class="input" min="0" max="10" value="1" data-ev-role="' + r.id + '"></label>';
                 }).join('') +
               '</fieldset>' +
               '<div class="coord-actions"><button type="submit" class="btn btn-primary">Add event</button>' +
               '<button type="button" class="btn btn-secondary" id="cancel-event-btn">Cancel</button></div>' +
             '</form>'
-          : '<button type="button" class="btn btn-secondary btn-sm" id="open-event-btn">Add an event on ' + escapeHtml(formatShortSun(date)) + '</button>';
-        return '<div class="event-manager">' + (list ? '<h3 class="feed-title">Events on this day</h3><ul class="event-list">' + list + '</ul>' : '') + form + '</div>';
+          : '<div class="coord-actions">' +
+              '<button type="button" class="btn btn-primary btn-sm" data-quick-service="' + date + '">Add a service on ' + escapeHtml(formatShortSun(date)) + '</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" id="open-event-btn">Add a special event</button></div>' +
+            '<p class="panel-sub" style="margin:6px 0 0;">A service has the same 5 duties as Sunday: Liturgist, Praise team, Scripture reader, Usher and AV booth.</p>';
+        return '<div class="event-manager">' + (list ? '<h3 class="feed-title">Added on this day</h3><ul class="event-list">' + list + '</ul>' : '') + form + '</div>';
       }
 
       function dayPanelHtml(date, cardHtml, hasRoster) {
@@ -5871,6 +5874,17 @@
           render();
           var panel = document.querySelector('.day-panel');
           if (panel && window.innerWidth < 720) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        if ((el = t.closest('[data-quick-service]'))) {
+          var qd = el.getAttribute('data-quick-service');
+          state.events = state.events || [];
+          var n0 = state.events.filter(function (e) { return e.date === qd; }).length;
+          state.events.push({ id: 'ev' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), date: qd, name: n0 ? 'Service ' + (n0 + 1) : 'Service', time: '',
+            roles: ROLES.map(function (r) { return { roleId: r.id, count: r.slotsPerService }; }) });
+          ui.calDate = qd; ui.eventFormOpen = false;
+          saveState();
+          render();
           return;
         }
         if (t.closest('#open-event-btn')) { ui.eventFormOpen = true; ui.eventError = ''; render(); var n = document.getElementById('ev-name'); if (n) n.focus(); return; }
