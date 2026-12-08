@@ -2007,6 +2007,7 @@
         var valid = {};
         ROLES.forEach(function (r) { valid[r.id] = r.slotsPerService; });
         (st.members || []).forEach(function (m) {
+          if (m.stage && OLD_STAGE[m.stage]) { m.stage = OLD_STAGE[m.stage]; roleMigrated = true; }
           var before = JSON.stringify(m.roles || []);
           var out = [];
           (m.roles || []).forEach(function (r) { var n = newRoleId(r); if (valid[n] && out.indexOf(n) === -1) out.push(n); });
@@ -2040,7 +2041,9 @@
       }
 
       var SERVICES = ['7:30 am', '5:00 pm'];
-      var STAGES = ['7–12', '13–17', '18–25', '26–40', '41–60', '61 and above'];
+      // WMC's own groups, from our Gate 1 interview (E06, 16:13–18:20)
+      var STAGES = ['Sunday School', 'Youth', 'Young adults', 'Young parents', 'Adults', 'Senior adults'];
+      var OLD_STAGE = { '7–12': 'Sunday School', '13–17': 'Youth', '18–25': 'Young adults', '26–40': 'Young parents', '41–60': 'Adults', '61 and above': 'Senior adults' };
 
       function currentMonth() {
         var now = new Date();
@@ -3240,7 +3243,7 @@
                   '<input id="member-name-input" class="input" type="text" placeholder="e.g. Joseph Wong" value="' + escapeHtml(ui.memberFormName) + '" />' +
                 '</div>' +
                 '<div class="field">' +
-                  '<label for="member-stage-input">Age range</label>' +
+                  '<label for="member-stage-input">Church group</label>' +
                   '<select id="member-stage-input" class="input">' + stageOptions(ui.memberFormStage) + '</select>' +
                 '</div>' +
               '</div>' +
@@ -3281,7 +3284,7 @@
             return '<span class="role-tag">' + renderRoleIcon(role.icon) + '<span>' + escapeHtml(role.name) + '</span></span>';
           }).join('') || '<span class="role-tag role-tag--none">No roles ticked yet</span>';
           var infoTags = '';
-          if (m.stage) infoTags += '<span class="role-tag">Age ' + escapeHtml(m.stage) + '</span>';
+          if (m.stage) infoTags += '<span class="role-tag">' + escapeHtml(m.stage) + '</span>';
           if (serviceLabel(m)) infoTags += '<span class="role-tag">' + serviceLabel(m) + '</span>';
           tags = infoTags + tags;
           if (m.onBreak) tags = '<span class="break-tag">Paused, not scheduled</span>' + tags;
@@ -3311,7 +3314,7 @@
                 ? '<div class="member-edit">' +
                     '<div class="form-row">' +
                       '<div class="field"><label for="edit-name-' + escapeHtml(m.id) + '">Full name</label><input id="edit-name-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="name" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.name) + '" /></div>' +
-                      '<div class="field"><label for="edit-stage-' + escapeHtml(m.id) + '">Age range</label><select id="edit-stage-' + escapeHtml(m.id) + '" class="input" data-edit-field="stage" data-member-id="' + escapeHtml(m.id) + '">' + stageOptions(m.stage) + '</select></div>' +
+                      '<div class="field"><label for="edit-stage-' + escapeHtml(m.id) + '">Church group</label><select id="edit-stage-' + escapeHtml(m.id) + '" class="input" data-edit-field="stage" data-member-id="' + escapeHtml(m.id) + '">' + stageOptions(m.stage) + '</select></div>' +
                     '</div>' +
                     '<div class="field"><label>Serving roles</label><div class="role-chips">' + chips + '</div></div>' +
                     '<div class="field"><label>Usually available for</label><div class="role-chips">' + serviceChips(m.services, 'data-toggle-service', m.id) + '</div></div>' +
