@@ -1874,6 +1874,7 @@
     .pw-wrap.is-locked .input { background: var(--surface-tint); cursor: not-allowed; }
     .pw-wrap.is-locked .pw-eye { visibility: hidden; }
     #password-form button[disabled] { opacity: 0.5; cursor: not-allowed; }
+    .welcome-msg { margin-bottom: 16px; }
     .v-month-nav { margin: 4px 0 8px; }
     .v-month-nav .btn[disabled] { opacity: 0.35; cursor: default; }
     .svc-hint { color: var(--warn-text); font-weight: 700; margin: 6px 0 0; }
@@ -5177,7 +5178,7 @@
         var box = document.getElementById('auth-view');
         if (!pub.data && !pub.loading) loadPublic();
         box.innerHTML =
-          (auth.message ? msgHtml(auth.message, auth.messageOk) : '') +
+          (auth.message ? '<div class="welcome-msg">' + msgHtml(auth.message, auth.messageOk) + '</div>' : '') +
           publicCalendarHtml() +
           '<p class="panel-sub" style="margin:4px 2px 0;">Volunteers: tap <strong>Sign in</strong> at the top to tell us the days you are away.</p>';
       };
