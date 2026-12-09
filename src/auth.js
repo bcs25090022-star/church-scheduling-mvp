@@ -168,7 +168,7 @@ function publicProfile(row) {
     churchRole: row.church_role,
     services: services,
     status: row.status,
-    isAdmin: !!row.is_admin,
+    isAdmin: row.status === 'active',
     mustChangePassword: !!row.must_change_pw,
     createdAt: row.created_at,
     lastLoginAt: row.last_login_at || null
@@ -207,7 +207,7 @@ export async function requireActive(request, env, opts) {
   if (user.status === 'pending') return { response: json({ error: 'pending' }, 403) };
   if (user.status !== 'active') return { response: json({ error: 'disabled' }, 403) };
   if (user.must_change_pw && !(opts && opts.allowMustChange)) return { response: json({ error: 'must_change_password' }, 403) };
-  if (opts && opts.admin && !user.is_admin) return { response: json({ error: 'admins_only' }, 403) };
+  // Every active coordinator has the same rights (no Admin-only pages).
   return { user };
 }
 
@@ -390,7 +390,7 @@ async function adminAction(request, env, id, action) {
     await env.DB.prepare("UPDATE coordinators SET status = 'active' WHERE id = ?").bind(id).run();
     await log(env.DB, g.user.id, 'approve', name);
   } else if (action === 'disable') {
-    if (lastAdmin) return json({ error: 'last_admin', message: 'You are the only admin. Make someone else admin first.' }, 400);
+    if (target.id === g.user.id) return json({ error: 'invalid', message: 'You can\'t turn off your own account.' }, 400);
     await env.DB.batch([
       env.DB.prepare("UPDATE coordinators SET status = 'disabled' WHERE id = ?").bind(id),
       env.DB.prepare('DELETE FROM sessions WHERE coordinator_id = ?').bind(id)
@@ -509,15 +509,11 @@ async function devOutbox(env) {
 
 // Router for /api/auth/*, /api/profile*, /api/coordinators*, /api/activity. Returns null if not matched.
 
-// Admin only: delete every account and all church data, so the next sign-up becomes the new Admin.
-// Needs the admin's own password. Does not touch the prototype database (PROTO_DB).
-const FRESH_TABLES = ['app_state', 'activity_log', 'login_attempts', 'password_resets', 'reset_requests',
-  'volunteer_links', 'volunteer_sessions', 'vol_away', 'vol_slots', 'vol_log', 'vol_writes',
-  'vol_name_sessions', 'vol_name_tries', 'vol_reasons', 'dev_outbox', 'sessions', 'coordinators'];
+// Any coordinator: delete members, rosters and away dates (accounts stay). Needs their own password.
+const DATA_TABLES = ['app_state', 'volunteer_links', 'volunteer_sessions', 'vol_away', 'vol_slots', 'vol_log',
+  'vol_writes', 'vol_name_sessions', 'vol_name_tries', 'vol_reasons'];
 
-async function startFresh(request, env) {
-  const g = await requireActive(request, env, { admin: true });
-  if (g.response) return g.response;
+async function checkOwnPassword(request, env, g) {
   if (await currentPwLocked(env, g.user.email)) return json({ error: 'locked', message: LOCKED_MSG }, 429);
   const body = await readJson(request);
   const pw = body && typeof body.password === 'string' ? body.password.slice(0, 200) : '';
@@ -526,6 +522,32 @@ async function startFresh(request, env) {
     await env.DB.prepare('INSERT INTO login_attempts (email, attempted_at) VALUES (?, ?)').bind(g.user.email, nowIso()).run();
     return json({ error: 'wrong', message: 'Password is wrong. Nothing was deleted.' }, 400);
   }
+  return null;
+}
+
+async function clearData(request, env) {
+  const g = await requireActive(request, env);
+  if (g.response) return g.response;
+  const bad = await checkOwnPassword(request, env, g);
+  if (bad) return bad;
+  for (const t of DATA_TABLES) {
+    try { await env.DB.prepare('DELETE FROM ' + t).run(); } catch (e) { /* table not created yet */ }
+  }
+  await log(env.DB, g.user.id, 'clear_data', null);
+  return json({ ok: true });
+}
+
+// Any coordinator: delete every account and all church data, so the app starts empty.
+// Needs their own password. Does not touch the prototype database (PROTO_DB).
+const FRESH_TABLES = ['app_state', 'activity_log', 'login_attempts', 'password_resets', 'reset_requests',
+  'volunteer_links', 'volunteer_sessions', 'vol_away', 'vol_slots', 'vol_log', 'vol_writes',
+  'vol_name_sessions', 'vol_name_tries', 'vol_reasons', 'dev_outbox', 'sessions', 'coordinators'];
+
+async function startFresh(request, env) {
+  const g = await requireActive(request, env);
+  if (g.response) return g.response;
+  const bad = await checkOwnPassword(request, env, g);
+  if (bad) return bad;
   for (const t of FRESH_TABLES) {
     try { await env.DB.prepare('DELETE FROM ' + t).run(); } catch (e) { /* table not created yet */ }
   }
@@ -549,6 +571,7 @@ export async function handleAuthRoutes(request, env, path) {
   if (path === '/api/profile/check-password' && method === 'POST') return checkCurrentPassword(request, env);
   if (path === '/api/coordinators' && method === 'GET') return listCoordinators(request, env);
   if (path === '/api/admin/start-fresh' && method === 'POST') return startFresh(request, env);
+  if (path === '/api/admin/clear-data' && method === 'POST') return clearData(request, env);
   if (path === '/api/activity' && method === 'GET') return activity(request, env);
 
   const m = path.match(/^\/api\/coordinators\/(\d+)\/(approve|disable|enable|admin|reset-password)$/);
