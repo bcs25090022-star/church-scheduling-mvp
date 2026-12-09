@@ -1871,6 +1871,8 @@
     .pw-col { display: flex; flex-direction: column; gap: 12px; max-width: 420px; }
     .back-link { display: inline-block; margin-bottom: 4px; font-weight: 700; }
     .member-delete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .v-month-nav { margin: 4px 0 8px; }
+    .v-month-nav .btn[disabled] { opacity: 0.35; cursor: default; }
     .svc-hint { color: var(--warn-text); font-weight: 700; margin: 6px 0 0; }
     /* ===== Sprint 4: availability ===== */
     .cal-day--away { border: 2px solid var(--danger-border); background: var(--danger-bg); }
@@ -4206,7 +4208,7 @@
             '<form id="password-form" class="auth-form" novalidate>' +
               msgHtml(auth.passwordMsg && auth.passwordMsg.text, auth.passwordMsg && auth.passwordMsg.ok) +
               '<div class="pw-col">' +
-                '<div class="field"><label for="pw-current">Current password</label><input id="pw-current" name="currentPassword" type="password" class="input" autocomplete="current-password"></div>' +
+                '<div class="field"><label for="pw-current">Current password</label><input id="pw-current" name="currentPassword" type="password" class="input" autocomplete="current-password"><span class="pw-match" id="pw-current-note" aria-live="polite"></span></div>' +
                 '<div class="field"><label for="pw-new">New password</label><input id="pw-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8"><span class="form-note">At least 8 characters, different from your current one.</span></div>' +
                 '<div class="field"><label for="pw-new2">Confirm new password</label><input id="pw-new2" name="newPassword2" type="password" class="input" autocomplete="new-password"></div>' +
                 '<div><button type="submit" class="btn btn-secondary">Change password</button></div>' +
@@ -4255,6 +4257,13 @@
         if (problem) { auth.passwordMsg = { text: problem, ok: false }; render(); return; }
         api('PUT', '/api/profile/password', { currentPassword: cur, newPassword: next }).then(function (r) {
           if (r.status === 401) { authLost(); return; }
+          if (!r.ok && r.body && (r.body.error === 'wrong' || r.body.error === 'locked')) {
+            // Show it under the Current password box, and keep what they typed
+            setCurrentNote(r.body.message, false);
+            var cbox = document.getElementById('pw-current');
+            if (cbox) { cbox.focus(); cbox.select(); }
+            return;
+          }
           auth.passwordMsg = r.ok
             ? { text: 'Password changed. Other devices were signed out.', ok: true }
             : { text: r.body.message || 'Could not change your password.', ok: false };
@@ -5312,9 +5321,15 @@
           if (svc) return { cls: 'plain', sub: svc, aria: svc, disabled: past };
           return past ? { cls: '', disabled: true } : null;
         }, null, true, 'data-v-cal');
-        var switcher = '<div class="month-switch" role="group" aria-label="Month">' + (me.awayMonths || []).map(function (m) {
-          return '<button type="button" class="btn btn-secondary btn-sm" data-v-month="' + m.month + '" aria-pressed="' + (m.month === am.month) + '">' + escapeHtml(formatMonthTitle(m.month)) + '</button>';
-        }).join('') + '</div>';
+        var ms = me.awayMonths || [];
+        var mi = ms.findIndex(function (m) { return m.month === am.month; });
+        var prevM = mi > 0 ? ms[mi - 1].month : '';
+        var nextM = mi < ms.length - 1 ? ms[mi + 1].month : '';
+        var switcher = '<div class="cal-top v-month-nav">' +
+            '<button type="button" class="btn btn-secondary btn-sm"' + (prevM ? ' data-v-month="' + prevM + '"' : ' disabled') + ' aria-label="Previous month">&lsaquo;</button>' +
+            '<h3 class="panel-title" style="margin:0;">' + escapeHtml(formatMonthTitle(am.month)) + '</h3>' +
+            '<button type="button" class="btn btn-secondary btn-sm"' + (nextM ? ' data-v-month="' + nextM + '"' : ' disabled') + ' aria-label="Next month">&rsaquo;</button>' +
+          '</div>';
         var saved = vol.busy
           ? '<p class="saved-line busy" role="status">Saving…</p>'
           : (vol.savedAt ? '<p class="saved-line" role="status">✓ Saved at ' + escapeHtml(clockTime(vol.savedAt)) + '</p>'
@@ -6323,6 +6338,31 @@
         if (e.target.form && e.target.closest('.pw-wrap')) checkMatch(e.target.form);
       });
       new MutationObserver(function () { enhancePasswords(); }).observe(document.body, { childList: true, subtree: true });
+
+      // ---------- Change password: check the current password as soon as it is typed ----------
+      function setCurrentNote(text, ok) {
+        var n = document.getElementById('pw-current-note');
+        if (!n) return;
+        n.textContent = text ? (ok ? '✓ ' + text : text) : '';
+        n.className = 'pw-match' + (text ? (ok ? ' ok' : ' bad') : '');
+        var box = document.getElementById('pw-current');
+        if (box) box.setAttribute('aria-invalid', text && !ok ? 'true' : 'false');
+      }
+      var lastChecked = null;
+      document.addEventListener('focusout', function (e) {
+        if (!e.target || e.target.id !== 'pw-current') return;
+        var v = e.target.value;
+        if (!v || v === lastChecked) return;
+        lastChecked = v;
+        api('POST', '/api/profile/check-password', { currentPassword: v }).then(function (r) {
+          if (document.getElementById('pw-current') && document.getElementById('pw-current').value !== v) return; // changed since
+          if (r.ok && r.body.ok) setCurrentNote('Correct', true);
+          else setCurrentNote((r.body && r.body.message) || 'Could not check right now.', false);
+        }).catch(function () { setCurrentNote('Could not check right now. Check your internet connection.', false); });
+      });
+      document.addEventListener('input', function (e) {
+        if (e.target && e.target.id === 'pw-current') { lastChecked = null; setCurrentNote('', true); }
+      });
 
       // ---------- My profile: edit mode ----------
       document.addEventListener('click', function (e) {
