@@ -320,6 +320,29 @@ async function updateProfile(request, env) {
   return json({ user: publicProfile(row) });
 }
 
+// Wrong current-password tries count toward the same lock as log in (5 tries, then 15 minutes)
+async function currentPwLocked(env, email) {
+  const since = new Date(Date.now() - LOCK_MINUTES * 60000).toISOString();
+  const fails = await env.DB.prepare('SELECT COUNT(*) AS n FROM login_attempts WHERE email = ? AND attempted_at > ?').bind(email, since).first();
+  return !!(fails && fails.n >= MAX_FAILS);
+}
+const LOCKED_MSG = 'Too many wrong tries. Wait 15 minutes, or tap Email me a reset link.';
+
+// Check the current password as soon as it is typed (My profile > Change password)
+async function checkCurrentPassword(request, env) {
+  const g = await requireActive(request, env, { allowMustChange: true });
+  if (g.response) return g.response;
+  if (await currentPwLocked(env, g.user.email)) return json({ ok: false, error: 'locked', message: LOCKED_MSG }, 429);
+  const body = await readJson(request);
+  const current = body && typeof body.currentPassword === 'string' ? body.currentPassword.slice(0, 200) : '';
+  const ok = !!current && sameString(await hashPassword(current, fromB64(g.user.pw_salt)), g.user.pw_hash);
+  if (!ok) {
+    await env.DB.prepare('INSERT INTO login_attempts (email, attempted_at) VALUES (?, ?)').bind(g.user.email, nowIso()).run();
+    return json({ ok: false, error: 'wrong', message: 'Current password is wrong.' });
+  }
+  return json({ ok: true });
+}
+
 async function changePassword(request, env) {
   const g = await requireActive(request, env, { allowMustChange: true });
   if (g.response) return g.response;
@@ -327,8 +350,12 @@ async function changePassword(request, env) {
   if (!body) return json({ error: 'bad_json' }, 400);
   const current = typeof body.currentPassword === 'string' ? body.currentPassword.slice(0, 200) : '';
   const next = typeof body.newPassword === 'string' ? body.newPassword : '';
+  if (await currentPwLocked(env, g.user.email)) return json({ error: 'locked', message: LOCKED_MSG }, 429);
   const okCurrent = sameString(await hashPassword(current, fromB64(g.user.pw_salt)), g.user.pw_hash);
-  if (!okCurrent) return json({ error: 'wrong', message: 'Your current password is wrong.' }, 400);
+  if (!okCurrent) {
+    await env.DB.prepare('INSERT INTO login_attempts (email, attempted_at) VALUES (?, ?)').bind(g.user.email, nowIso()).run();
+    return json({ error: 'wrong', message: 'Current password is wrong.' }, 400);
+  }
   if (next.length < 8 || next.length > 200) return json({ error: 'invalid', message: 'New password must be at least 8 characters.' }, 400);
   if (next === current) return json({ error: 'invalid', message: 'Choose a password different from the old one.' }, 400);
   const salt = randomBytes(16);
@@ -495,6 +522,7 @@ export async function handleAuthRoutes(request, env, path) {
   if (path === '/api/dev/outbox' && method === 'GET') return devOutbox(env);
   if (path === '/api/profile' && method === 'PUT') return updateProfile(request, env);
   if (path === '/api/profile/password' && method === 'PUT') return changePassword(request, env);
+  if (path === '/api/profile/check-password' && method === 'POST') return checkCurrentPassword(request, env);
   if (path === '/api/coordinators' && method === 'GET') return listCoordinators(request, env);
   if (path === '/api/activity' && method === 'GET') return activity(request, env);
 
