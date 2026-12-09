@@ -1858,7 +1858,9 @@
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .menu-who { margin: 4px 12px 6px; font-size: 0.85rem; color: var(--text-muted); }
     .menu-lang { justify-content: space-between; cursor: default; }
-    .lang-btns { display: inline-flex; gap: 4px; }
+    .lang-btns { display: inline-flex; gap: 4px; flex-shrink: 0; }
+    .lang-btn { white-space: nowrap; min-width: 52px; text-align: center; }
+    .menu-panel { min-width: 260px; }
     .lang-btn { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); border-radius: 8px; padding: 4px 8px; font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
     .lang-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #FFFFFF; }
     body.page-profile .nav-tabs { display: none !important; }
