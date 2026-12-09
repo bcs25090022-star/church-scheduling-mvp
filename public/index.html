@@ -1868,6 +1868,7 @@
     .pf-view { margin-bottom: 6px; }
     .pw-col { display: flex; flex-direction: column; gap: 12px; max-width: 420px; }
     .back-link { display: inline-block; margin-bottom: 4px; font-weight: 700; }
+    .member-delete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
     .svc-hint { color: var(--warn-text); font-weight: 700; margin: 6px 0 0; }
     /* ===== Sprint 4: availability ===== */
     .cal-day--away { border: 2px solid var(--danger-border); background: var(--danger-bg); }
@@ -2001,8 +2002,8 @@
   <div id="sync-bar" class="sync-bar" role="status" aria-live="polite"></div>
   <footer class="site-footer">
     <div class="footer-card">
-      <p>Church data is saved online and shared with every approved coordinator.</p>
-      <button type="button" id="reset-sample-btn" class="btn btn-secondary btn-sm">Delete all church data</button>
+      <p>Church data is saved online and shared with all coordinators.</p>
+      <button type="button" id="reset-sample-btn" class="btn btn-secondary btn-sm" hidden>Delete all church data</button>
     </div>
   </footer>
 
@@ -3418,9 +3419,6 @@
                 '<span class="member-name">' + escapeHtml(m.name) + '</span>' +
                 '<div class="member-actions">' +
                   '<button type="button" class="btn btn-sm btn-secondary" data-edit-roles="' + escapeHtml(m.id) + '" aria-expanded="' + isEditing + '">' + (isEditing ? 'Done' : 'Edit') + '</button>' +
-                  '<button type="button" class="btn btn-sm ' + (isConfirming ? 'btn-warn-solid' : 'btn-quiet') + '" data-delete-member="' + escapeHtml(m.id) + '">' +
-                    (isConfirming ? 'Tap again to delete' : 'Delete') +
-                  '</button>' +
                 '</div>' +
               '</div>' +
               (isEditing
@@ -3443,6 +3441,12 @@
                       '<p class="panel-sub" style="margin:4px 0 0;">Pause a member who has asked for a rest. They are not scheduled until you set them back to Active.</p>' +
                     '</div>' +
                     '<p class="panel-sub" style="margin:0;">Changes save automatically.</p>' +
+                    '<div class="member-delete">' +
+                      '<button type="button" class="btn btn-sm ' + (isConfirming ? 'btn-warn-solid' : 'btn-secondary') + '" data-delete-member="' + escapeHtml(m.id) + '">' +
+                        (isConfirming ? 'Tap again to delete ' + escapeHtml(m.name.split(' ')[0]) : 'Delete this member') +
+                      '</button>' +
+                      '<span class="panel-sub">' + (isConfirming ? 'They will be removed from every roster.' : 'Removes them from the list and every roster.') + '</span>' +
+                    '</div>' +
                   '</div>'
                 : '<div class="role-tags">' + tags + '</div>' + (extraLine ? '<p class="member-extra">' + escapeHtml(extraLine) + '</p>' : '')) +
 
@@ -5113,6 +5117,8 @@
 
       // ---------- top-right menu ----------
       function updateMenu() {
+        var resetBtn = document.getElementById('reset-sample-btn');
+        if (resetBtn) resetBtn.hidden = !(auth.user && auth.user.isAdmin && !vol.active);
         var who = document.getElementById('menu-name');
         var isCoord = !!auth.user && !vol.active && !document.body.classList.contains('auth-mode');
         var isVol = vol.active;
@@ -5533,9 +5539,9 @@
         var hasLink = {};
         volData.links.forEach(function (l) { hasLink[l.memberId] = l; });
         document.querySelectorAll('#app-view .member-card').forEach(function (card) {
-          var del = card.querySelector('[data-delete-member]');
+          var del = card.querySelector('[data-edit-roles]');
           if (!del) return;
-          var id = del.getAttribute('data-delete-member');
+          var id = del.getAttribute('data-edit-roles');
           var l = hasLink[id];
           var actions = card.querySelector('.member-actions');
           actions.insertAdjacentHTML('afterbegin',
