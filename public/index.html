@@ -2009,7 +2009,6 @@
   <footer class="site-footer">
     <div class="footer-card">
       <p>Church data is saved online and shared with all coordinators.</p>
-      <button type="button" id="reset-sample-btn" class="btn btn-secondary btn-sm" hidden>Delete all church data</button>
     </div>
   </footer>
 
@@ -4167,7 +4166,7 @@
             '<section class="panel" aria-labelledby="profile-heading">' +
               '<h2 id="profile-heading" class="panel-title">My profile</h2>' +
               '<div class="profile-facts">' +
-                '<span>Account: <strong>' + (u.isAdmin ? 'Admin' : 'Coordinator') + '</strong></span>' +
+                '<span>Account: <strong>Coordinator</strong></span>' +
                 '<span>Joined ' + escapeHtml(fmtDay(u.createdAt)) + '</span>' +
                 (u.lastLoginAt ? '<span>Last login ' + escapeHtml(fmtWhen(u.lastLoginAt)) + '</span>' : '') +
               '</div>' +
@@ -4183,7 +4182,7 @@
           '<section class="panel" aria-labelledby="profile-heading">' +
             '<h2 id="profile-heading" class="panel-title">My profile</h2>' +
             '<div class="profile-facts">' +
-              '<span>Account: <strong>' + (u.isAdmin ? 'Admin' : 'Coordinator') + '</strong></span>' +
+              '<span>Account: <strong>Coordinator</strong></span>' +
               '<span>Joined ' + escapeHtml(fmtDay(u.createdAt)) + '</span>' +
               (u.lastLoginAt ? '<span>Last login ' + escapeHtml(fmtWhen(u.lastLoginAt)) + '</span>' : '') +
             '</div>' +
@@ -4288,7 +4287,8 @@
         remove_admin: 'removed admin from',
         reset_pw: 'reset the password of',
         password_change: 'changed their password',
-        profile_edit: 'updated their profile'
+        profile_edit: 'updated their profile',
+        clear_data: 'deleted all church data'
       };
 
       function loadAdminData() {
@@ -4314,7 +4314,7 @@
         var me = auth.user && c.id === auth.user.id;
         var tags = '<span class="status-tag status-' + c.status + '">' +
           (c.status === 'pending' ? 'Waiting for approval' : c.status === 'active' ? 'Active' : 'Turned off') + '</span>' +
-          (c.isAdmin ? ' <span class="status-tag status-admin">Admin</span>' : '');
+          '';
         var buttons = '';
         var key = function (a) { return c.id + ':' + a; };
         var confirmLabel = function (a, normal, sure) { return auth.confirmKey === key(a) ? sure : normal; };
@@ -4324,7 +4324,6 @@
             buttons += '<button type="button" class="btn btn-secondary btn-sm" data-coord-action="disable" data-coord-id="' + c.id + '">' + confirmLabel('disable', 'Reject', 'Tap again to reject') + '</button>';
           } else if (c.status === 'active') {
             buttons += '<button type="button" class="btn btn-secondary btn-sm" data-coord-action="reset-password" data-coord-id="' + c.id + '">' + confirmLabel('reset-password', 'Reset password', 'Tap again to reset') + '</button>';
-            buttons += '<button type="button" class="btn btn-secondary btn-sm" data-coord-action="admin" data-make-admin="' + (c.isAdmin ? '0' : '1') + '" data-coord-id="' + c.id + '">' + (c.isAdmin ? 'Remove admin' : 'Make admin') + '</button>';
             buttons += '<button type="button" class="btn btn-warn btn-sm" data-coord-action="disable" data-coord-id="' + c.id + '">' + confirmLabel('disable', 'Turn off account', 'Tap again to turn off') + '</button>';
           } else {
             buttons += '<button type="button" class="btn btn-secondary btn-sm" data-coord-action="enable" data-coord-id="' + c.id + '">Turn on account</button>';
@@ -4378,35 +4377,42 @@
               }).join('') + '</ul>'
             : '<p class="panel-sub" style="margin:0;">Nothing yet.</p>') +
         '</section>';
-        html += '<section class="panel" aria-labelledby="fresh-heading">' +
-          '<h2 id="fresh-heading" class="panel-title">Start fresh</h2>' +
-          '<p class="panel-sub">Deletes every coordinator account (yours too), all members, rosters and away dates. ' +
-          'The next person who signs up becomes the Admin. This cannot be undone.</p>' +
-          (auth.freshMsg ? msgHtml(auth.freshMsg, false) : '') +
-          '<form id="fresh-form" class="form-grid" style="max-width:360px;" novalidate>' +
-            '<label class="field-label" for="fresh-pw">Your password</label>' +
-            '<input id="fresh-pw" class="input" type="password" autocomplete="current-password" required>' +
-            '<button type="submit" class="btn btn-warn-solid" id="fresh-btn">Delete everything</button>' +
-          '</form>' +
-        '</section>';
+        var dangerForm = function (id, title, text, btnLabel) {
+          return '<section class="panel" aria-labelledby="' + id + '-heading">' +
+            '<h2 id="' + id + '-heading" class="panel-title">' + title + '</h2>' +
+            '<p class="panel-sub">' + text + '</p>' +
+            (auth.dangerMsg && auth.dangerMsg.id === id ? msgHtml(auth.dangerMsg.text, false) : '') +
+            '<form id="' + id + '-form" class="form-grid danger-form" data-danger="' + id + '" style="max-width:360px;" novalidate>' +
+              '<label class="field-label" for="' + id + '-pw">Your password</label>' +
+              '<input id="' + id + '-pw" class="input" type="password" autocomplete="current-password" required>' +
+              '<button type="submit" class="btn btn-warn-solid" id="' + id + '-btn" data-label="' + btnLabel + '">' + btnLabel + '</button>' +
+            '</form>' +
+          '</section>';
+        };
+        html += dangerForm('clear', 'Delete church data',
+          'Deletes all members, rosters and away dates. Coordinator accounts stay. This cannot be undone.', 'Delete church data');
+        html += dangerForm('fresh', 'Start fresh',
+          'Deletes every coordinator account (yours too), all members, rosters and away dates. The app goes back to empty. This cannot be undone.', 'Delete everything');
         return html;
       }
 
-      function submitFresh(form) {
-        var pw = document.getElementById('fresh-pw').value;
-        var btn = document.getElementById('fresh-btn');
-        if (!pw) { auth.freshMsg = 'Type your password first.'; render(); return; }
-        if (!auth.freshConfirm) {
-          auth.freshConfirm = true;
-          btn.textContent = 'Tap again: delete everything';
-          setTimeout(function () { auth.freshConfirm = false; var b = document.getElementById('fresh-btn'); if (b) b.textContent = 'Delete everything'; }, 5000);
+      function submitDanger(form) {
+        var id = form.getAttribute('data-danger');
+        var pw = document.getElementById(id + '-pw').value;
+        var btn = document.getElementById(id + '-btn');
+        var label = btn.getAttribute('data-label');
+        if (!pw) { auth.dangerMsg = { id: id, text: 'Type your password first.' }; render(); return; }
+        if (auth.dangerConfirm !== id) {
+          auth.dangerConfirm = id;
+          btn.textContent = 'Tap again to confirm';
+          setTimeout(function () { if (auth.dangerConfirm === id) auth.dangerConfirm = null; var b = document.getElementById(id + '-btn'); if (b) b.textContent = label; }, 5000);
           return;
         }
-        auth.freshConfirm = false;
+        auth.dangerConfirm = null;
         btn.disabled = true; btn.textContent = 'Deleting…';
-        api('POST', '/api/admin/start-fresh', { password: pw }).then(function (r) {
-          if (r.ok) { window.location.hash = ''; window.location.reload(); return; }
-          auth.freshMsg = (r.body && r.body.message) || 'Could not delete. Try again.';
+        api('POST', id === 'fresh' ? '/api/admin/start-fresh' : '/api/admin/clear-data', { password: pw }).then(function (r) {
+          if (r.ok) { window.location.hash = id === 'fresh' ? '' : 'roster'; window.location.reload(); return; }
+          auth.dangerMsg = { id: id, text: (r.body && r.body.message) || 'Could not delete. Try again.' };
           render();
         });
       }
@@ -4479,7 +4485,8 @@
           'reset-form': submitReset,
           'profile-form': submitProfile,
           'password-form': submitPassword,
-          'fresh-form': submitFresh
+          'fresh-form': submitDanger,
+          'clear-form': submitDanger
         };
         var fn = handlers[form.id];
         if (!fn) return;
