@@ -1928,14 +1928,12 @@
     body.vol-limited .nav-tab.vtab:not([data-route="my-dates"]) { display: none !important; }
     .month-switch { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 4px; }
     .month-switch .btn[aria-pressed="true"] { background: var(--royal); color: #FFFFFF; border-color: var(--royal); }
-    .pub-roles { list-style: none; margin: 4px 0 0; padding: 0 0 0 4px; font-size: 0.92rem; }
-    .pub-roles li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px dashed var(--border); }
-    .pub-roles li:last-child { border-bottom: 0; }
-    .pub-roles .need { color: var(--warn-text); font-weight: 700; }
-    .pub-svc { padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .pub-svc { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.95rem; }
     .pub-svc:last-child { border-bottom: 0; }
-    .pub-svc h4 { margin: 0; display: flex; justify-content: space-between; gap: 8px; font-size: 1rem; }
-    .pub-svc h4 small { color: var(--text-muted); font-weight: 600; }
+    .pub-name { font-weight: 700; }
+    .pub-st { color: var(--text-muted); }
+    .pub-st.need { color: var(--warn-text); font-weight: 600; }
+    .pub-st.ok { color: var(--success-text); font-weight: 600; }
     @media (max-width: 520px) {
       .cal-grid { gap: 3px; }
       .cal-day { min-height: 52px; padding: 3px; border-radius: 8px; }
@@ -6086,12 +6084,14 @@
           : day
           ? '<div class="day-panel"><h3 class="day-title">' + escapeHtml(formatLongDay(day.date)) + '</h3><ul class="reply-list">' +
               '</ul>' + day.services.map(function (s) {
-                return '<div class="pub-svc"><h4><span>' + escapeHtml(s.label) + '</span><small>' + (d.published ? s.filled + ' of ' + s.total + ' filled' : 'Being planned') + '</small></h4>' +
-                  '<ul class="pub-roles">' + (s.roles || []).map(function (r) {
-                    var txt = r.total > 1 ? r.total + ' needed' : '1 needed';
-                    if (d.published) txt = r.filled >= r.total ? (r.total > 1 ? r.filled + ' of ' + r.total + ' filled' : 'Filled') : '<span class="need">Needs ' + (r.total - r.filled) + (r.total > 1 ? ' more' : ' person') + '</span>';
-                    return '<li><span>' + escapeHtml(r.name) + '</span><span>' + txt + '</span></li>';
-                  }).join('') + '</ul></div>';
+                var roles = s.roles || [];
+                var st;
+                if (!d.published) st = '<span class="pub-st">Being planned · ' + roles.length + (roles.length === 1 ? ' duty' : ' duties') + '</span>';
+                else {
+                  var left = roles.filter(function (r) { return (r.filled || 0) < r.total; }).map(function (r) { return escapeHtml(r.name); });
+                  st = left.length ? '<span class="pub-st need">Still needed: ' + left.join(', ') + '</span>' : '<span class="pub-st ok">✓ All duties filled</span>';
+                }
+                return '<div class="pub-svc"><span class="pub-name">' + escapeHtml(s.label.replace(/ service$/, '')) + '</span>' + st + '</div>';
               }).join('') +
               '<p class="panel-sub" style="margin:8px 0 0;">Names are shown only to people who sign in.</p></div>'
           : '';
