@@ -1871,6 +1871,9 @@
     .pw-col { display: flex; flex-direction: column; gap: 12px; max-width: 420px; }
     .back-link { display: inline-block; margin-bottom: 4px; font-weight: 700; }
     .member-delete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .pw-wrap.is-locked .input { background: var(--surface-tint); cursor: not-allowed; }
+    .pw-wrap.is-locked .pw-eye { visibility: hidden; }
+    #password-form button[disabled] { opacity: 0.5; cursor: not-allowed; }
     .v-month-nav { margin: 4px 0 8px; }
     .v-month-nav .btn[disabled] { opacity: 0.35; cursor: default; }
     .svc-hint { color: var(--warn-text); font-weight: 700; margin: 6px 0 0; }
@@ -4208,10 +4211,10 @@
             '<form id="password-form" class="auth-form" novalidate>' +
               msgHtml(auth.passwordMsg && auth.passwordMsg.text, auth.passwordMsg && auth.passwordMsg.ok) +
               '<div class="pw-col">' +
-                '<div class="field"><label for="pw-current">Current password</label><input id="pw-current" name="currentPassword" type="password" class="input" autocomplete="current-password"><span class="pw-match" id="pw-current-note" aria-live="polite"></span></div>' +
-                '<div class="field"><label for="pw-new">New password</label><input id="pw-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8"><span class="form-note">At least 8 characters, different from your current one.</span></div>' +
-                '<div class="field"><label for="pw-new2">Confirm new password</label><input id="pw-new2" name="newPassword2" type="password" class="input" autocomplete="new-password"></div>' +
-                '<div><button type="submit" class="btn btn-secondary">Change password</button></div>' +
+                '<div class="field"><label for="pw-current">Current password</label><input id="pw-current" name="currentPassword" type="password" class="input" autocomplete="current-password"><span class="pw-match" id="pw-current-note" aria-live="polite"></span><span class="form-note" id="pw-current-hint">Type your current password first. Then you can choose a new one.</span></div>' +
+                '<div class="field"><label for="pw-new">New password</label><input id="pw-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8" disabled><span class="form-note">At least 8 characters, different from your current one.</span></div>' +
+                '<div class="field"><label for="pw-new2">Confirm new password</label><input id="pw-new2" name="newPassword2" type="password" class="input" autocomplete="new-password" disabled></div>' +
+                '<div><button type="submit" class="btn btn-secondary" disabled>Change password</button></div>' +
                 '<p class="form-note" style="margin:0;">Forgot your current password? <button type="button" class="link-btn" id="pw-email-reset">Email me a reset link</button></p>' +
                 (ui.pwResetMsg ? '<p class="form-note" role="status" style="margin:0;font-weight:700;">' + escapeHtml(ui.pwResetMsg) + '</p>' : '') +
               '</div>' +
@@ -4265,7 +4268,7 @@
             return;
           }
           auth.passwordMsg = r.ok
-            ? { text: 'Password changed. Other devices were signed out.', ok: true }
+            ? (lastChecked = null, { text: 'Password changed. Other devices were signed out.', ok: true })
             : { text: r.body.message || 'Could not change your password.', ok: false };
           render();
         }).catch(function () {
@@ -6216,7 +6219,7 @@
 
       document.addEventListener('keydown', function (e) {
         // In sign-up and password forms, Enter moves to the next box. Only the last box sends the form.
-        if (e.key === 'Enter' && e.target.matches && e.target.matches('#signup-form input, #change-form input, #password-form input, #profile-form input, #login-form input, #reset-form input')) {
+        if (e.key === 'Enter' && e.target.matches && e.target.matches('#signup-form input, #change-form input, #password-form input:not(#pw-current), #profile-form input, #login-form input, #reset-form input')) {
           var boxes = Array.prototype.slice.call(e.target.form.querySelectorAll('input:not([type=hidden]):not([disabled]), select'));
           var i = boxes.indexOf(e.target);
           if (i !== -1 && i < boxes.length - 1) {
@@ -6343,25 +6346,58 @@
       function setCurrentNote(text, ok) {
         var n = document.getElementById('pw-current-note');
         if (!n) return;
-        n.textContent = text ? (ok ? '✓ ' + text : text) : '';
-        n.className = 'pw-match' + (text ? (ok ? ' ok' : ' bad') : '');
+        n.textContent = text ? (ok === true ? '✓ ' + text : text) : '';
+        n.className = 'pw-match' + (text && ok !== null ? (ok ? ' ok' : ' bad') : '');
         var box = document.getElementById('pw-current');
         if (box) box.setAttribute('aria-invalid', text && !ok ? 'true' : 'false');
       }
       var lastChecked = null;
-      document.addEventListener('focusout', function (e) {
-        if (!e.target || e.target.id !== 'pw-current') return;
-        var v = e.target.value;
-        if (!v || v === lastChecked) return;
+      // New password boxes stay locked until the current password is checked and correct
+      function setNewPwLocked(locked) {
+        ['pw-new', 'pw-new2'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (!el) return;
+          el.disabled = locked;
+          if (locked) el.value = '';
+          var wrap = el.closest('.pw-wrap');
+          if (wrap) wrap.classList.toggle('is-locked', locked);
+        });
+        var btn = document.querySelector('#password-form button[type="submit"]');
+        if (btn) btn.disabled = locked;
+        var hint = document.getElementById('pw-current-hint');
+        if (hint) hint.hidden = !locked || !!(document.getElementById('pw-current-note') || {}).textContent;
+      }
+      function checkCurrent(goNext) {
+        var box = document.getElementById('pw-current');
+        if (!box) return;
+        var v = box.value;
+        if (!v) { setCurrentNote('Type your current password.', false); setNewPwLocked(true); return; }
+        if (v === lastChecked) { if (goNext && !document.getElementById('pw-new').disabled) document.getElementById('pw-new').focus(); return; }
         lastChecked = v;
+        setCurrentNote('Checking…', null);
         api('POST', '/api/profile/check-password', { currentPassword: v }).then(function (r) {
-          if (document.getElementById('pw-current') && document.getElementById('pw-current').value !== v) return; // changed since
-          if (r.ok && r.body.ok) setCurrentNote('Correct', true);
-          else setCurrentNote((r.body && r.body.message) || 'Could not check right now.', false);
-        }).catch(function () { setCurrentNote('Could not check right now. Check your internet connection.', false); });
+          var b2 = document.getElementById('pw-current');
+          if (!b2 || b2.value !== v) return; // changed since
+          if (r.ok && r.body.ok) {
+            setCurrentNote('Correct', true);
+            setNewPwLocked(false);
+            if (goNext) document.getElementById('pw-new').focus();
+          } else {
+            setCurrentNote((r.body && r.body.message) || 'Could not check right now.', false);
+            setNewPwLocked(true);
+            lastChecked = null;
+            b2.focus(); b2.select();
+          }
+        }).catch(function () { lastChecked = null; setCurrentNote('Could not check right now. Check your internet connection.', false); setNewPwLocked(true); });
+      }
+      document.addEventListener('focusout', function (e) {
+        if (e.target && e.target.id === 'pw-current' && e.target.value && e.target.value !== lastChecked) checkCurrent(false);
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && e.target && e.target.id === 'pw-current') { e.preventDefault(); checkCurrent(true); }
       });
       document.addEventListener('input', function (e) {
-        if (e.target && e.target.id === 'pw-current') { lastChecked = null; setCurrentNote('', true); }
+        if (e.target && e.target.id === 'pw-current') { lastChecked = null; setCurrentNote('', true); setNewPwLocked(true); }
       });
 
       // ---------- My profile: edit mode ----------
