@@ -4378,7 +4378,37 @@
               }).join('') + '</ul>'
             : '<p class="panel-sub" style="margin:0;">Nothing yet.</p>') +
         '</section>';
+        html += '<section class="panel" aria-labelledby="fresh-heading">' +
+          '<h2 id="fresh-heading" class="panel-title">Start fresh</h2>' +
+          '<p class="panel-sub">Deletes every coordinator account (yours too), all members, rosters and away dates. ' +
+          'The next person who signs up becomes the Admin. This cannot be undone.</p>' +
+          (auth.freshMsg ? msgHtml(auth.freshMsg, false) : '') +
+          '<form id="fresh-form" class="form-grid" style="max-width:360px;" novalidate>' +
+            '<label class="field-label" for="fresh-pw">Your password</label>' +
+            '<input id="fresh-pw" class="input" type="password" autocomplete="current-password" required>' +
+            '<button type="submit" class="btn btn-warn-solid" id="fresh-btn">Delete everything</button>' +
+          '</form>' +
+        '</section>';
         return html;
+      }
+
+      function submitFresh(form) {
+        var pw = document.getElementById('fresh-pw').value;
+        var btn = document.getElementById('fresh-btn');
+        if (!pw) { auth.freshMsg = 'Type your password first.'; render(); return; }
+        if (!auth.freshConfirm) {
+          auth.freshConfirm = true;
+          btn.textContent = 'Tap again: delete everything';
+          setTimeout(function () { auth.freshConfirm = false; var b = document.getElementById('fresh-btn'); if (b) b.textContent = 'Delete everything'; }, 5000);
+          return;
+        }
+        auth.freshConfirm = false;
+        btn.disabled = true; btn.textContent = 'Deleting…';
+        api('POST', '/api/admin/start-fresh', { password: pw }).then(function (r) {
+          if (r.ok) { window.location.hash = ''; window.location.reload(); return; }
+          auth.freshMsg = (r.body && r.body.message) || 'Could not delete. Try again.';
+          render();
+        });
       }
 
       function runCoordAction(btn) {
@@ -4448,7 +4478,8 @@
           'forgot-form': submitForgot,
           'reset-form': submitReset,
           'profile-form': submitProfile,
-          'password-form': submitPassword
+          'password-form': submitPassword,
+          'fresh-form': submitFresh
         };
         var fn = handlers[form.id];
         if (!fn) return;

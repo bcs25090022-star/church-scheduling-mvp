@@ -508,6 +508,30 @@ async function devOutbox(env) {
 }
 
 // Router for /api/auth/*, /api/profile*, /api/coordinators*, /api/activity. Returns null if not matched.
+
+// Admin only: delete every account and all church data, so the next sign-up becomes the new Admin.
+// Needs the admin's own password. Does not touch the prototype database (PROTO_DB).
+const FRESH_TABLES = ['app_state', 'activity_log', 'login_attempts', 'password_resets', 'reset_requests',
+  'volunteer_links', 'volunteer_sessions', 'vol_away', 'vol_slots', 'vol_log', 'vol_writes',
+  'vol_name_sessions', 'vol_name_tries', 'vol_reasons', 'dev_outbox', 'sessions', 'coordinators'];
+
+async function startFresh(request, env) {
+  const g = await requireActive(request, env, { admin: true });
+  if (g.response) return g.response;
+  if (await currentPwLocked(env, g.user.email)) return json({ error: 'locked', message: LOCKED_MSG }, 429);
+  const body = await readJson(request);
+  const pw = body && typeof body.password === 'string' ? body.password.slice(0, 200) : '';
+  const ok = !!pw && sameString(await hashPassword(pw, fromB64(g.user.pw_salt)), g.user.pw_hash);
+  if (!ok) {
+    await env.DB.prepare('INSERT INTO login_attempts (email, attempted_at) VALUES (?, ?)').bind(g.user.email, nowIso()).run();
+    return json({ error: 'wrong', message: 'Password is wrong. Nothing was deleted.' }, 400);
+  }
+  for (const t of FRESH_TABLES) {
+    try { await env.DB.prepare('DELETE FROM ' + t).run(); } catch (e) { /* table not created yet */ }
+  }
+  return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0, request) });
+}
+
 export async function handleAuthRoutes(request, env, path) {
   const method = request.method;
   if (method !== 'GET' && !sameOrigin(request)) return json({ error: 'bad_origin' }, 403);
@@ -524,6 +548,7 @@ export async function handleAuthRoutes(request, env, path) {
   if (path === '/api/profile/password' && method === 'PUT') return changePassword(request, env);
   if (path === '/api/profile/check-password' && method === 'POST') return checkCurrentPassword(request, env);
   if (path === '/api/coordinators' && method === 'GET') return listCoordinators(request, env);
+  if (path === '/api/admin/start-fresh' && method === 'POST') return startFresh(request, env);
   if (path === '/api/activity' && method === 'GET') return activity(request, env);
 
   const m = path.match(/^\/api\/coordinators\/(\d+)\/(approve|disable|enable|admin|reset-password)$/);
