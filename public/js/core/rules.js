@@ -1,5 +1,5 @@
+import { allDaysOf, datesOf, isSunday, makeSlotKey, servicesOf, slotKeysOf } from '../shared/roster-rules.js';
 import { ROLES, SERVICES } from './config.js';
-import { getSundaysOfMonth, parseIso } from './format.js';
 import { state } from './state.js';
 import { volAwayHas } from './volunteer-data.js';
 
@@ -42,9 +42,7 @@ export function isMemberAwayOnDate(memberId, isoDate) {
   }) || volAwayHas(memberId, isoDate);
 }
 
-export function makeSlotKey(date, serviceIndex, roleId, slotIndex) {
-  return date + '|' + serviceIndex + '|' + roleId + '|' + slotIndex;
-}
+export { makeSlotKey };
 
 export function parseSlotKey(key) {
   var parts = key.split('|');
@@ -56,50 +54,21 @@ export function parseSlotKey(key) {
   };
 }
 
-// ---- Sundays plus special events (any day) ----
-export function isSundayIso(iso) { return parseIso(iso).getDay() === 0; }
+// ---- Sundays plus special events (any day): rules in shared/roster-rules.js ----
+export function isSundayIso(iso) { return isSunday(iso); }
 
-function eventsInMonth(monthStr) {
-  return (state.events || []).filter(function (e) { return e.date.slice(0, 7) === monthStr; })
-    .sort(function (a, b) { return (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')); });
-}
+export function allDaysOfMonth(monthStr) { return allDaysOf(monthStr); }
 
-export function allDaysOfMonth(monthStr) {
-  var p = monthStr.split('-').map(Number);
-  var n = new Date(p[0], p[1], 0).getDate();
-  var out = [];
-  for (var d = 1; d <= n; d++) out.push(monthStr + '-' + String(d).padStart(2, '0'));
-  return out;
-}
+export function getRosterDates(monthStr) { return datesOf(monthStr, state); }
 
-// The two regular services are on Sundays only. Other days have only the services and events an admin adds.
-function servicesEveryDay() { return false; }
-
-export function getRosterDates(monthStr) {
-  var dates = (servicesEveryDay() ? allDaysOfMonth(monthStr) : getSundaysOfMonth(monthStr)).slice();
-  eventsInMonth(monthStr).forEach(function (e) { if (dates.indexOf(e.date) === -1) dates.push(e.date); });
-  return dates.sort();
-}
-
-// The services on a date: the two Sunday services, plus any events that day
+// The services on a date, with the role objects and labels the screens use
 export function getServicesForDate(date) {
-  var out = [];
-  if (isSundayIso(date) || servicesEveryDay()) {
-    SERVICES.forEach(function (label, i) {
-      out.push({ sid: i, label: label, roles: ROLES.map(function (r) { return { role: r, count: r.slotsPerService }; }) });
-    });
-  }
-  (state.events || []).filter(function (e) { return e.date === date; }).forEach(function (e) {
-    out.push({
-      sid: 'e:' + e.id,
-      label: e.name + (e.time ? ' · ' + e.time : ''),
-      isEvent: true,
-      event: e,
-      roles: (e.roles || []).map(function (x) { return { role: getRoleById(x.roleId), count: x.count }; })
-        .filter(function (x) { return x.role && x.count > 0; })
-    });
+  return servicesOf(date, state).map(function (svc) {
+    var roles = svc.roles.map(function (r) { return { role: getRoleById(r.id), count: r.count }; });
+    if (!svc.event) return { sid: Number(svc.sid), label: svc.time, roles: roles };
+    var e = svc.event;
+    return { sid: svc.sid, label: e.name + (e.time ? ' · ' + e.time : ''), isEvent: true, event: e, roles: roles };
   });
-  return out;
 }
 
 export function serviceLabelFor(date, sid) {
@@ -107,19 +76,7 @@ export function serviceLabelFor(date, sid) {
   return svc ? (svc.isEvent ? svc.label : svc.label + ' service') : '';
 }
 
-export function getRosterSlotKeys(monthStr) {
-  var keys = [];
-  getRosterDates(monthStr).forEach(function (date) {
-    getServicesForDate(date).forEach(function (svc) {
-      svc.roles.forEach(function (rc) {
-        for (var i = 0; i < rc.count; i++) {
-          keys.push(makeSlotKey(date, svc.sid, rc.role.id, i));
-        }
-      });
-    });
-  });
-  return keys;
-}
+export function getRosterSlotKeys(monthStr) { return slotKeysOf(monthStr, state); }
 
 export function computeDutyCounts(roster) {
   var counts = {};

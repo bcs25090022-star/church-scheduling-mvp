@@ -14,6 +14,7 @@ only approved coordinators can sign in.
 | `public/index.html` | The page shell (HTML) |
 | `public/css/app.css` | All the styles |
 | `public/js/main.js` | Starts the app: loads the modules and runs their start-up steps in order |
+| `public/js/shared/roster-rules.js` | Roles, service times, roster days and slot keys. Used by both the website and the server, so a rule is changed in one place |
 | `public/js/core/` | Data, saving, dates, roster rules, roster generation, PDF and WhatsApp export |
 | `public/js/screens/` | One file per screen (roster, members, availability, events, profile…) |
 | `public/js/ui/` | Pieces used by many screens (calendar, clock picker, sign in pop-up, menu, theme) |
