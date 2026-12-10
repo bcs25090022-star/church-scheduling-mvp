@@ -17,6 +17,8 @@
   var OLD_ROLE = { wl: 'pt', pia: 'pt', pa: 'av', pc: 'av' };
   function newRoleId(id) { return OLD_ROLE[id] || id; }
   var roleMigrated = false;
+  // True once if loading changed old data (so it gets saved again)
+  function takeRoleMigrated() { var was = roleMigrated; roleMigrated = false; return was; }
   function linkRosters(st) {
     st.rosters = st.rosters || {};
     if (st.roster && st.roster.month) st.rosters[st.roster.month] = st.roster;
@@ -147,7 +149,7 @@
       })
       .then(function (body) {
         if (!body) return;
-        state = body.data ? normalizeState(body.data) : createEmptyState();
+        setState(body.data ? normalizeState(body.data) : createEmptyState());
         sync.version = body.version || 0;
         sync.updatedBy = body.updatedBy || null;
         sync.updatedAt = body.updatedAt || null;
@@ -158,7 +160,7 @@
         render();
         refreshVolData();
         startVolPolling();
-        if (roleMigrated) { roleMigrated = false; saveState(); }
+        if (takeRoleMigrated()) saveState();
       })
       .catch(function () {
         sync.status = 'error';
@@ -204,7 +206,7 @@
           sync.pending = false;
           checkAuth();
         } else if (r.res.status === 409) {
-          state = r.body.data ? normalizeState(r.body.data) : createEmptyState();
+          setState(r.body.data ? normalizeState(r.body.data) : createEmptyState());
           applyVolOverlay();
           sync.version = r.body.version || 0;
           sync.updatedBy = r.body.updatedBy || null;
@@ -268,10 +270,6 @@
       .replace(/'/g, '&#39;');
   }
 
-  function pad2(n) {
-    return n < 10 ? '0' + n : String(n);
-  }
-
   function toIsoDate(date) {
     return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
   }
@@ -297,12 +295,14 @@
   }
 
   function formatMonthTitle(monthStr) {
+    if (zhDates()) return ZH_FMT.formatMonthTitle(monthStr);
     var parts = monthStr.split('-').map(Number);
     var dt = new Date(parts[0], parts[1] - 1, 1);
     return dt.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   }
 
   function formatShortSun(iso) {
+    if (zhDates()) return ZH_FMT.formatShortSun(iso);
     var dt = parseIso(iso);
     var day = dt.getDate();
     var mon = dt.toLocaleDateString('en-GB', { month: 'short' });
@@ -311,6 +311,7 @@
   }
 
   function formatLongDate(iso) {
+    if (zhDates()) return ZH_FMT.formatLongDate(iso);
     var dt = parseIso(iso);
     return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }
@@ -736,6 +737,9 @@
   }
 
   function buildWhatsAppText(roster) {
+    return inEnglish(buildWhatsAppTextInEnglish, this, arguments);
+  }
+  function buildWhatsAppTextInEnglish(roster) {
     var monthTitle = formatMonthTitle(roster.month);
     var sundays = getRosterDates(roster.month);
     var lines = ['*WMC Worship Roster – ' + monthTitle + '*', ''];
@@ -771,10 +775,14 @@
   }
 
   function shortDate(iso) {
+    if (zhDates()) return ZH_FMT.shortDate(iso);
     return parseIso(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   }
 
   function buildRosterPdf(roster) {
+    return inEnglish(buildRosterPdfInEnglish, this, arguments);
+  }
+  function buildRosterPdfInEnglish(roster) {
     var J = window.jspdf && window.jspdf.jsPDF;
     if (!J) return null;
     var doc = new J({ orientation: 'landscape', unit: 'mm', format: 'a4' });
@@ -941,6 +949,7 @@
 
   // Application State
   var state = loadState();
+  function setState(s) { state = s; }
   var ui = {
     route: 'roster',
     justGenerated: false,
@@ -996,7 +1005,8 @@
     });
   }
 
-  function render() {
+  // Draws the coordinator screen for the current route (renderSignedIn and render wrap it)
+  function renderScreens() {
     ui.route = getRouteFromHash();
     syncNavTabs();
 
@@ -1743,6 +1753,7 @@
   }
 
   function fmtWhen(iso) {
+    if (zhDates()) return ZH_FMT.fmtWhen(iso);
     if (!iso) return '';
     var d = new Date(iso);
     if (isNaN(d.getTime())) return '';
@@ -1750,6 +1761,7 @@
   }
 
   function fmtDay(iso) {
+    if (zhDates()) return ZH_FMT.fmtDay(iso);
     if (!iso) return '';
     var d = new Date(iso);
     if (isNaN(d.getTime())) return '';
@@ -1817,7 +1829,7 @@
     sync.updatedAt = null;
     sync.message = '';
     clearTimeout(sync.timer);
-    state = createEmptyState();
+    setState(createEmptyState());
     auth.coordinators = null;
     auth.activity = null;
     auth.newCode = null;
@@ -1860,7 +1872,8 @@
     renderAuth();
   }
 
-  function renderAuth() {
+  // The log in, sign up, forgot password ... pages (renderAuth wraps it)
+  function renderAuthForms() {
     var box = document.getElementById('auth-view');
     if (!box) return;
     var m = auth.mode;
@@ -2288,7 +2301,7 @@
         return;
       }
       auth.passwordMsg = r.ok
-        ? (lastChecked = null, { text: 'Password changed. Other devices were signed out.', ok: true })
+        ? (forgetCheckedPassword(), { text: 'Password changed. Other devices were signed out.', ok: true })
         : { text: r.body.message || 'Could not change your password.', ok: false };
       render();
     }).catch(function () {
@@ -2469,13 +2482,12 @@
     if (getRouteFromHash() === 'coordinators') auth.coordinators = null;
   });
 
-  var renderBase = render;
-  render = function () {
+  function renderSignedIn() {
     if (!sync.loaded) return;
     if (document.body.classList.contains('auth-mode')) return;
-    renderBase();
+    renderScreens();
     renderSyncBar();
-  };
+  }
 
   // Event Delegation
   document.addEventListener('click', function (e) {
@@ -2515,7 +2527,7 @@
         ui.confirmReset = false;
         btn.textContent = 'Delete all church data';
         btn.className = 'btn btn-secondary btn-sm';
-        state = createEmptyState();
+        setState(createEmptyState());
         ui.justGenerated = false;
         ui.copyStatus = '';
         ui.copyFallbackText = '';
@@ -3098,6 +3110,7 @@
   function nowIso() { return new Date().toISOString(); }
 
   function timeAgo(iso) {
+    if (zhDates()) return ZH_FMT.timeAgo(iso);
     if (!iso) return '';
     var s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
     if (s < 60) return 'just now';
@@ -3217,11 +3230,11 @@
   }
 
   // ---------- welcome page (not signed in) ----------
-  var renderAuthV1 = renderAuth;
-  renderAuth = function () {
+  // The sign-in area: the welcome page with its role choice, or one of the forms
+  function renderAuth() {
     updateMenu();
     if (auth.mode !== 'welcome' && auth.mode !== 'roster') {
-      renderAuthV1();
+      renderAuthForms();
       var box0 = document.getElementById('auth-view');
       var sw = box0 && box0.querySelector('.auth-switch');
       if (sw && (auth.mode === 'login' || auth.mode === 'signup')) {
@@ -3251,7 +3264,7 @@
         '<p class="panel-sub start-note">Only Admin needs to log in. Volunteer and Worship Roster do not.</p>' +
       '</section>' +
       startPreviewHtml();
-  };
+  }
 
   // Start page: a short preview of the next day with services (public data, no names)
   var startPrev = { data: null, loading: false };
@@ -3438,6 +3451,7 @@
   }
 
   function clockTime(d) {
+    if (zhDates()) return ZH_FMT.clockTime(d);
     return new Date(d).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
   }
 
@@ -3609,6 +3623,7 @@
 
   // ---------- coordinator: replies tab (F8) ----------
   function reminderText(missing) {
+    if (curLang === 'zh') return zhReminderText(missing);
     var link = window.location.origin + '/';
     return 'Hi! A reminder from the English congregation roster team. We are planning the ' + formatMonthTitle(state.month) + ' roster. ' +
       'Please open the church roster website, tap "Sign in", choose "Volunteer" and type your name. Then tap the days you are not available. It takes 30 seconds. ' +
@@ -3837,8 +3852,8 @@
   }
 
   // ---------- render wrapper ----------
-  var renderV1 = render;
-  render = function () {
+  // Draws whatever is showing: the volunteer view, the availability page or the coordinator screens
+  function render() {
     document.body.classList.toggle('page-profile', !vol.active && window.location.hash === '#profile');
     if (vol.active) { renderVolunteer(); return; }
     updateMenu();
@@ -3848,7 +3863,7 @@
       document.getElementById('app-view').innerHTML = renderAvailabilityPage();
       if (ui.editingSlotKey) renderSlotModal();
     } else {
-      renderV1();
+      renderSignedIn();
       if (ui.route === 'roster') decorateRoster();
       if (ui.route === 'members') decorateMembers();
     }
@@ -3858,7 +3873,7 @@
       count.textContent = n ? String(n) : '';
       count.hidden = !n;
     }
-  };
+  }
 
   // ---------- clicks ----------
   // Runs before the main handler: keep volunteer data in step with coordinator edits.
@@ -4068,6 +4083,7 @@
   var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   function formatLongDay(iso) {
+    if (zhDates()) return ZH_FMT.formatLongDay(iso);
     return parseIso(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   }
 
@@ -4078,7 +4094,7 @@
     var first = parseIso(monthStr + '-01');
     var startDow = first.getDay();
     var daysIn = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-    var html = WEEKDAYS.map(function (d) { return '<div class="cal-h" aria-hidden="true">' + d + '</div>'; }).join('');
+    var html = (zhDates() ? ZH_WD : WEEKDAYS).map(function (d) { return '<div class="cal-h" aria-hidden="true">' + d + '</div>'; }).join('');
     for (var b = 0; b < startDow; b++) html += '<div class="cal-blank" aria-hidden="true"></div>';
     for (var d = 1; d <= daysIn; d++) {
       var iso = monthStr + '-' + String(d).padStart(2, '0');
@@ -4704,6 +4720,7 @@
     if (box) box.setAttribute('aria-invalid', text && !ok ? 'true' : 'false');
   }
   var lastChecked = null;
+  function forgetCheckedPassword() { lastChecked = null; }
   // New password boxes stay locked until the current password is checked and correct
   function setNewPwLocked(locked) {
     ['pw-new', 'pw-new2'].forEach(function (id) {
@@ -5130,44 +5147,40 @@
   var ZH_WD = ['日', '一', '二', '三', '四', '五', '六'];
   function zhClock(d) { var h = d.getHours(); return (h < 12 ? '上午' : '下午') + ((h % 12) || 12) + ':' + String(d.getMinutes()).padStart(2, '0'); }
   function zhMD(d) { return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
-  if (curLang === 'zh') {
-    // The PDF and the WhatsApp roster text stay in English (the PDF font has no Chinese letters).
-    var enFmt = [formatMonthTitle, formatShortSun, formatLongDate, formatLongDay, shortDate, fmtWhen, fmtDay, clockTime, timeAgo, WEEKDAYS];
-    var withEnglish = function (fn) {
-      return function () {
-        var zhFmt = [formatMonthTitle, formatShortSun, formatLongDate, formatLongDay, shortDate, fmtWhen, fmtDay, clockTime, timeAgo, WEEKDAYS];
-        var put = function (f) { formatMonthTitle = f[0]; formatShortSun = f[1]; formatLongDate = f[2]; formatLongDay = f[3]; shortDate = f[4]; fmtWhen = f[5]; fmtDay = f[6]; clockTime = f[7]; timeAgo = f[8]; WEEKDAYS = f[9]; };
-        put(enFmt);
-        try { return fn.apply(this, arguments); } finally { put(zhFmt); }
-      };
-    };
-    buildRosterPdf = withEnglish(buildRosterPdf);
-    buildWhatsAppText = withEnglish(buildWhatsAppText);
-    formatMonthTitle = function (monthStr) { var p = monthStr.split('-').map(Number); return p[0] + '年' + p[1] + '月'; };
-    formatShortSun = function (iso) { var d = parseIso(iso); return zhMD(d) + '（周' + ZH_WD[d.getDay()] + '）'; };
-    formatLongDate = function (iso) { var d = parseIso(iso); return d.getFullYear() + '年' + zhMD(d); };
-    formatLongDay = function (iso) { var d = parseIso(iso); return zhMD(d) + ' 星期' + ZH_WD[d.getDay()]; };
-    shortDate = function (iso) { return zhMD(parseIso(iso)); };
-    fmtWhen = function (iso) { if (!iso) return ''; var d = new Date(iso); return isNaN(d.getTime()) ? '' : zhMD(d) + ' ' + zhClock(d); };
-    fmtDay = function (iso) { if (!iso) return ''; var d = new Date(iso); return isNaN(d.getTime()) ? '' : d.getFullYear() + '年' + zhMD(d); };
-    clockTime = function (d) { return zhClock(new Date(d)); };
-    timeAgo = function (iso) {
+  // Chinese dates and times. The PDF and the WhatsApp roster text stay in English (the PDF font has no Chinese letters).
+  var englishOnly = 0;
+  function zhDates() { return curLang === 'zh' && !englishOnly; }
+  function inEnglish(fn, self, args) {
+    englishOnly++;
+    try { return fn.apply(self, args); } finally { englishOnly--; }
+  }
+  var ZH_FMT = {
+    formatMonthTitle: function (monthStr) { var p = monthStr.split('-').map(Number); return p[0] + '年' + p[1] + '月'; },
+    formatShortSun: function (iso) { var d = parseIso(iso); return zhMD(d) + '（周' + ZH_WD[d.getDay()] + '）'; },
+    formatLongDate: function (iso) { var d = parseIso(iso); return d.getFullYear() + '年' + zhMD(d); },
+    formatLongDay: function (iso) { var d = parseIso(iso); return zhMD(d) + ' 星期' + ZH_WD[d.getDay()]; },
+    shortDate: function (iso) { return zhMD(parseIso(iso)); },
+    fmtWhen: function (iso) { if (!iso) return ''; var d = new Date(iso); return isNaN(d.getTime()) ? '' : zhMD(d) + ' ' + zhClock(d); },
+    fmtDay: function (iso) { if (!iso) return ''; var d = new Date(iso); return isNaN(d.getTime()) ? '' : d.getFullYear() + '年' + zhMD(d); },
+    clockTime: function (d) { return zhClock(new Date(d)); },
+    timeAgo: function (iso) {
       if (!iso) return '';
       var s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
       if (s < 60) return '刚刚';
       if (s < 3600) return Math.round(s / 60) + ' 分钟前';
       if (s < 86400) return Math.round(s / 3600) + ' 小时前';
       return zhMD(new Date(iso));
-    };
-    WEEKDAYS = ZH_WD.slice();
+    }
+  };
+  function zhReminderText(missing) {
+    return '您好！英文堂排班团队提醒：我们正在安排' + formatMonthTitle(state.month) + '的排班表。请打开教会排班网站，点“义工”并输入您的名字，然后点选您不能服事的日子。只需 30 秒。' +
+      '\n\n谢谢您的服事！' +
+      (missing.length ? '\n\n（尚未回复：' + missing.map(function (m) { return m.name; }).join('、') + '）' : '') +
+      '\n\n' + window.location.origin + '/';
+  }
+  if (curLang === 'zh') {
     var ZH_ACTIONS = { signup: '创建了账户', login: '登录了', roster_save: '更改了排班表', approve: '批准了', disable: '停用了', enable: '启用了', make_admin: '设为管理员：', remove_admin: '取消管理员：', reset_pw: '重设了密码：', password_change: '更改了自己的密码', profile_edit: '更新了资料', clear_data: '删除了所有教会资料' };
     Object.keys(ZH_ACTIONS).forEach(function (k) { ACTION_WORDS[k] = ZH_ACTIONS[k]; });
-    reminderText = function (missing) {
-      return '您好！英文堂排班团队提醒：我们正在安排' + formatMonthTitle(state.month) + '的排班表。请打开教会排班网站，点“义工”并输入您的名字，然后点选您不能服事的日子。只需 30 秒。' +
-        '\n\n谢谢您的服事！' +
-        (missing.length ? '\n\n（尚未回复：' + missing.map(function (m) { return m.name; }).join('、') + '）' : '') +
-        '\n\n' + window.location.origin + '/';
-    };
   }
   var ZH_ATTRS = ['placeholder', 'aria-label', 'title'];
   function translateEl(el) {
