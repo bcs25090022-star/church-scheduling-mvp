@@ -1922,6 +1922,12 @@
     .saved-line { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-weight: 700; color: var(--success-text); min-height: 24px; }
     .saved-line.busy { color: var(--text-muted); }
     .back-box { display: block; width: 100%; margin-top: 14px; }
+    .pub-hide { font-size: 0.85rem; margin-top: 8px; }
+    .pub-draft { border-color: var(--warn-border); background: var(--warn-bg); }
+    .my-serving { list-style: none; margin: 8px 0 0; padding: 0; }
+    .my-serving li { padding: 8px 0; border-bottom: 1px solid var(--border); font-weight: 700; }
+    .my-serving li:last-child { border-bottom: 0; }
+    .my-serving .ms-sep { color: var(--text-muted); font-weight: 400; }
     .away-rows { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
     .away-rows li { border: 1px solid var(--border); background: var(--surface); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: 1fr; gap: 8px; }
     .away-rows .ar-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 800; color: var(--text); }
@@ -2181,6 +2187,7 @@
           rosters: {},
           serviceDays: 'sun',
           published: {},
+          publishedCells: {},
           events: []
         });
       }
@@ -2212,6 +2219,7 @@
           rosters: parsed.rosters && typeof parsed.rosters === 'object' ? parsed.rosters : {},
           serviceDays: 'sun',
           published: parsed.published && typeof parsed.published === 'object' ? parsed.published : {},
+          publishedCells: parsed.publishedCells && typeof parsed.publishedCells === 'object' ? parsed.publishedCells : {},
           events: Array.isArray(parsed.events) ? parsed.events : []
         }));
       }
@@ -4399,11 +4407,10 @@
           '</section>';
         }
         if (auth.adminMsg) html += msgHtml(auth.adminMsg.text, auth.adminMsg.ok);
-        html += '<section class="panel" aria-labelledby="pending-heading">' +
+        // Shown only when someone is waiting, so the page stays short
+        if (pending.length) html += '<section class="panel" aria-labelledby="pending-heading">' +
           '<h2 id="pending-heading" class="panel-title">Waiting for approval (' + pending.length + ')</h2>' +
-          (pending.length
-            ? '<p class="panel-sub">Only approve people you know are helping plan the roster.</p><div class="coord-list">' + pending.map(coordCard).join('') + '</div>'
-            : '<p class="panel-sub" style="margin:0;">No one is waiting. New sign-ups will show here.</p>') +
+          '<p class="panel-sub">Only approve people you know are helping plan the roster.</p><div class="coord-list">' + pending.map(coordCard).join('') + '</div>' +
         '</section>';
         html += '<section class="panel" aria-labelledby="coord-heading">' +
           '<h2 id="coord-heading" class="panel-title">Coordinators (' + others.length + ')</h2>' +
@@ -5214,6 +5221,23 @@
         });
       }
 
+      // Has the coordinator changed the roster since it was published? (Volunteer changes don't count.)
+      function rosterDraftChanged() {
+        var r = state.roster && state.roster.month === state.month ? state.roster : null;
+        if (!r) return false;
+        state.publishedCells = state.publishedCells || {};
+        var snap = state.publishedCells[state.month];
+        if (!snap) { state.publishedCells[state.month] = JSON.parse(JSON.stringify(r.cells)); return false; } // published before drafts existed
+        var eff = Object.assign({}, snap);
+        volData.slots.forEach(function (s) {
+          if (!(s.slotKey in eff)) return;
+          if (s.kind === 'cant' && eff[s.slotKey] === s.memberId) eff[s.slotKey] = null;
+          if (s.kind === 'took' && !eff[s.slotKey]) eff[s.slotKey] = s.memberId;
+        });
+        var keys = Object.keys(Object.assign({}, eff, r.cells));
+        return keys.some(function (k) { return (eff[k] || null) !== (r.cells[k] || null); });
+      }
+
       function slotStatus(key) {
         var s = volData.slots.find(function (x) { return x.slotKey === key; });
         if (!s || !state.roster) return null;
@@ -5567,7 +5591,16 @@
           '</form></section>';
         var top = '<section class="panel"><div class="v-topline"><h2 class="v-hello">Hi ' + escapeHtml(me.member.name.split(' ')[0]) + '</h2>' +
             (me.limited ? '<span>Not you? <button type="button" class="btn btn-secondary btn-sm" id="v-logout">Log out</button></span>' : '') + '</div></section>';
-        return (me.limited ? top : '') + '<section class="panel cal-panel"><h2 class="panel-title">My availability</h2>' + switcher +
+        var sv = am.servingList || [];
+        var servingPanel = '<section class="panel"><h2 class="panel-title">My serving days</h2>' +
+          '<p class="panel-sub" style="margin:0;">' + escapeHtml(formatMonthTitle(am.month)) + '</p>' +
+          (sv.length
+            ? '<ul class="my-serving">' + sv.map(function (x) {
+                return '<li><span>' + escapeHtml(formatShortSun(x.date)) + '</span><span class="ms-sep"> · </span><span>' + escapeHtml(x.svc) + '</span><span class="ms-sep"> · </span><span>' + escapeHtml(x.role) + '</span></li>';
+              }).join('') + '</ul>'
+            : '<p class="empty-note">' + (am.published ? 'No duties this month yet.' : 'No duties this month yet. The roster is not out yet.') + '</p>') +
+          '</section>';
+        return (me.limited ? top : '') + servingPanel + '<section class="panel cal-panel"><h2 class="panel-title">My availability</h2>' + switcher +
             '<p class="panel-sub">Tap a date you are <strong>not available</strong>. Tap it again to undo. It saves straight away.</p>' +
             volNotice() + grid +
             '<div class="cal-legend-row"><span class="lg-away">Not available</span><span class="lg-serve">You serve</span><span class="lg-svc">Service or event</span></div>' +
@@ -5717,6 +5750,7 @@
         var ok = filled.filter(function (k) { var s = slotStatus(k); return s && s.kind === 'ok'; }).length;
         var cant = keys.filter(function (k) { var s = slotStatus(k); return s && s.kind === 'cant'; }).length;
         var pub = state.published && state.published[state.month];
+        var draft = pub && rosterDraftChanged();
         // Roster page: only problems that are on the roster right now. The full feed is on Availability.
         var clashes = keys.filter(function (k) { return r.cells[k] && isMemberAwayOnDate(r.cells[k], parseSlotKey(k).date); });
         var feed = clashes.length
@@ -5726,14 +5760,20 @@
               return '<li class="warn">' + escapeHtml((m ? m.name : 'Someone') + ' is not available on ' + w.date + ' (' + w.role + ', ' + w.svc + '). Tap that day and choose someone else.') + '</li>';
             }).join('') + '</ul><p class="panel-sub" style="margin:6px 0 0;">See all updates on <a href="#availability">Availability</a>.</p>'
           : '';
-        var panel = pub
-          ? '<section class="panel" aria-label="Shared with volunteers"><div class="pub-bar"><div>' +
-              '<h2 class="panel-title" style="margin:0;">Shared with volunteers</h2>' +
-              '<p class="panel-sub" style="margin:2px 0 0;">Published ' + escapeHtml(timeAgo(pub)) + '. Volunteers see changes straight away.</p>' +
+        var hideLink = '<button type="button" class="link-btn pub-hide" id="unpublish-btn">Hide from volunteers</button>';
+        var panel = draft
+          ? '<section class="panel pub-draft" aria-label="Changes not published"><div class="pub-bar"><div>' +
+              '<h2 class="panel-title" style="margin:0;">Changes not published yet</h2>' +
+              '<p class="panel-sub" style="margin:2px 0 0;">Volunteers still see the roster you published ' + escapeHtml(timeAgo(pub)) + '. Publish to share your changes.</p>' +
+            '</div><button type="button" class="btn btn-primary" id="publish-btn">Publish changes</button></div>' + hideLink + feed + '</section>'
+          : pub
+          ? '<section class="panel" aria-label="Published"><div class="pub-bar"><div>' +
+              '<h2 class="panel-title" style="margin:0;">Published</h2>' +
+              '<p class="panel-sub" style="margin:2px 0 0;">Volunteers can see this roster.</p>' +
               '<div class="pub-stats"><span class="v-pill v-pill--ok">' + ok + ' confirmed</span>' +
               '<span class="v-pill v-pill--wait">' + (filled.length - ok) + ' not confirmed yet</span>' +
               (cant ? '<span class="v-pill v-pill--cant">' + cant + ' can\'t make it</span>' : '') + '</div>' +
-            '</div><button type="button" class="btn btn-secondary btn-sm" id="unpublish-btn">Hide from volunteers</button></div>' + feed + '</section>'
+            '</div></div>' + hideLink + feed + '</section>'
           : '<section class="panel" aria-label="Share with volunteers"><div class="pub-bar"><div>' +
               '<h2 class="panel-title" style="margin:0;">Ready? Share it with volunteers</h2>' +
               '<p class="panel-sub" style="margin:2px 0 0;">Serving days are shown once the roster is published.</p>' +
@@ -5912,6 +5952,7 @@
           // A new roster: old confirmations no longer apply, and it must be published again
           volData.slots = volData.slots.filter(function (s) { return s.slotKey.indexOf(state.month) !== 0; });
           if (state.published && state.published[state.month]) delete state.published[state.month];
+          if (state.publishedCells) delete state.publishedCells[state.month];
           api('POST', '/api/vol/reset', { month: state.month }).then(function () { refreshVolData(); });
           return;
         }
@@ -6030,12 +6071,16 @@
         if (t.closest('#publish-btn')) {
           state.published = state.published || {};
           state.published[state.month] = nowIso();
+          // Volunteers see this copy. Later edits stay a draft until Publish changes.
+          state.publishedCells = state.publishedCells || {};
+          if (state.roster && state.roster.month === state.month) state.publishedCells[state.month] = JSON.parse(JSON.stringify(state.roster.cells));
           saveState();
           render();
           return;
         }
         if (t.closest('#unpublish-btn')) {
           if (state.published) delete state.published[state.month];
+          if (state.publishedCells) delete state.publishedCells[state.month];
           saveState();
           render();
           return;
@@ -7028,7 +7073,9 @@
         '. It lets them sign in without a password, so send it only to them.': '。他们不用密码就能登录，所以只发给本人。',
         'volunteers, thank you for serving!': '的义工们，谢谢您们的服事！', '✓ All duties filled': '✓ 所有岗位已安排', '✓ Confirmed': '✓ 已确认',
         '✓ Passwords match': '✓ 两个密码一样', 'page, then generate the roster.': '页面添加成员，然后生成排班。',
-        'and tap': '然后点', 'Send': '发送', 'Absence dates': '不在日期', 'Waiting for approval': '等候批准', 'Signed in as': '登录身份：', 'Nothing to show yet.': '暂时没有内容。', 'Nothing yet.': '暂时没有。', 'Downloaded': '已下载', 'Printed': '已打印', 'Done': '完成'
+        'and tap': '然后点', 'Changes not published yet': '更改尚未发布', 'Publish changes': '发布更改',
+        'Volunteers can see this roster.': '义工可以看到这份排班表。', 'My serving days': '我的服事日子',
+        'No duties this month yet.': '这个月还没有服事。', 'No duties this month yet. The roster is not out yet.': '这个月还没有服事。排班表尚未公布。', 'Send': '发送', 'Absence dates': '不在日期', 'Waiting for approval': '等候批准', 'Signed in as': '登录身份：', 'Nothing to show yet.': '暂时没有内容。', 'Nothing yet.': '暂时没有。', 'Downloaded': '已下载', 'Printed': '已打印', 'Done': '完成'
       };
       Object.keys(ZH2).forEach(function (k) { if (!ZH[k]) ZH[k] = ZH2[k]; });
 
@@ -7080,6 +7127,7 @@
         [/^Edit (.+)$/, function (n) { return '编辑 ' + n; }],
         [/^Usher (\d+)$/, function (n) { return '招待 ' + n; }],
         [/^(.+) \(you\)$/, function (n) { return n + '（您）'; }],
+        [/^Volunteers still see the roster you published (.+)\. Publish to share your changes\.$/, function (w) { return '义工看到的仍是您' + w + '发布的排班表。发布后才会看到您的更改。'; }],
         [/^Full roster · (.+)$/, function (m) { return '完整排班表 · ' + m; }],
         [/^No free (.+) this day\. Everyone below has a clash, so pick carefully or ask someone new\.$/, function (r) { return '这天没有空的' + zhRole(r) + '。下面每个人都有冲突，请小心选择或找新的人。'; }],
         [/^No other volunteers have (.+) ticked yet\.$/, function (r) { return '还没有其他义工选了' + zhRole(r) + '。'; }],

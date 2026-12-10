@@ -264,12 +264,22 @@ function rosterFor(st, month) {
   return r && r.cells ? r : null;
 }
 
+// The coordinator's cells that volunteers see: the copy taken at the last Publish.
+// Edits after publishing stay a draft until the coordinator taps Publish changes.
+// (Months published before this copy existed fall back to the live cells.)
+function sharedCells(st, month) {
+  const snap = st && st.publishedCells && st.publishedCells[month];
+  if (snap && typeof snap === 'object') return snap;
+  const r = rosterFor(st, month);
+  return r ? r.cells : null;
+}
+
 // Volunteer-facing cells of a month: only if that month's roster is published
 function publishedCells(all, month) {
   const st = all.state;
   const r = rosterFor(st, month);
   if (!r || !(st.published && st.published[month])) return null;
-  return effectiveCells(r.cells, all.slots);
+  return effectiveCells(sharedCells(st, month), all.slots);
 }
 
 function activeMonth(all) {
@@ -399,9 +409,11 @@ function awayMonthsOf(all, memberId) {
       else if (isSunday(d)) services[d] = 'Service';
     });
     const serving = {};
-    mine.filter(function (k) { return k.slice(0, 7) === month; }).forEach(function (k) {
+    const servingList = [];
+    mine.filter(function (k) { return k.slice(0, 7) === month; }).sort().forEach(function (k) {
       const i = slotInfo(k, st);
       serving[i.iso] = (serving[i.iso] ? serving[i.iso] + ', ' : '') + i.role + ' (' + i.svc + ')';
+      servingList.push({ date: i.iso, svc: i.svc, role: i.role });
     });
     return {
       month: month,
@@ -412,7 +424,9 @@ function awayMonthsOf(all, memberId) {
         return (st.away || []).some(function (a) { return a.memberId === memberId && a.from <= d && d <= a.to; });
       }),
       services: services,
-      serving: serving
+      serving: serving,
+      servingList: servingList,
+      published: !!(st.published && st.published[month])
     };
   });
 }
@@ -578,7 +592,7 @@ async function volMe(env, memberId, limited) {
   };
 
   if (published && !limited) {
-    const cells = effectiveCells(st.roster.cells, all.slots);
+    const cells = effectiveCells(sharedCells(st, month), all.slots);
     const names = {};
     (st.members || []).forEach(function (m) { names[m.id] = m.name; });
     const keys = slotKeysOf(month, st);
@@ -624,7 +638,7 @@ async function volSlotAction(request, env, memberId, action) {
   if (!member) return json({ error: 'no_member' }, 404);
   if (!isPublished(all)) return json({ error: 'not_published', message: 'The roster is not out yet.' }, 409);
   if (slotKeysOf(st.month, st).indexOf(key) === -1) return json({ error: 'bad_slot' }, 400);
-  const cells = effectiveCells(st.roster.cells, all.slots);
+  const cells = effectiveCells(sharedCells(st, st.month), all.slots);
   const now = nowIso();
   const put = function (kind) {
     return env.DB.prepare(
@@ -643,7 +657,7 @@ async function volSlotAction(request, env, memberId, action) {
   if (action === 'cant') {
     if (cells[key] !== memberId) return json({ error: 'not_yours', message: 'That slot is no longer yours. Reload the page.' }, 409);
     const existing = all.slots.find(function (s) { return s.slot_key === key; });
-    if (existing && existing.kind === 'took' && existing.member_id === memberId && st.roster.cells[key] !== memberId) {
+    if (existing && existing.kind === 'took' && existing.member_id === memberId && sharedCells(st, st.month)[key] !== memberId) {
       await env.DB.prepare('DELETE FROM vol_slots WHERE slot_key = ?').bind(key).run(); // give back a slot they took
     } else {
       await put('cant');
