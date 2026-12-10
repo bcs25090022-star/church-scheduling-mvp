@@ -2175,7 +2175,7 @@
           month: currentMonth(),
           roster: null,
           rosters: {},
-          serviceDays: 'all',
+          serviceDays: 'sun',
           published: {},
           events: []
         });
@@ -2206,7 +2206,7 @@
           month: typeof parsed.month === 'string' && /^\d{4}-\d{2}$/.test(parsed.month) ? parsed.month : currentMonth(),
           roster: parsed.roster && typeof parsed.roster === 'object' ? parsed.roster : null,
           rosters: parsed.rosters && typeof parsed.rosters === 'object' ? parsed.rosters : {},
-          serviceDays: 'all',
+          serviceDays: 'sun',
           published: parsed.published && typeof parsed.published === 'object' ? parsed.published : {},
           events: Array.isArray(parsed.events) ? parsed.events : []
         }));
@@ -2580,7 +2580,8 @@
         return out;
       }
 
-      function servicesEveryDay() { return state.serviceDays !== 'sun'; }
+      // The two regular services are on Sundays only. Other days have only the services and events an admin adds.
+      function servicesEveryDay() { return false; }
 
       function getRosterDates(monthStr) {
         var dates = (servicesEveryDay() ? allDaysOfMonth(monthStr) : getSundaysOfMonth(monthStr)).slice();
