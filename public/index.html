@@ -1825,6 +1825,7 @@
     .ev-roles legend { font-weight: 700; margin-bottom: 6px; }
     .ev-role { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.92rem; }
     .ev-role .input { width: 64px; }
+    .event-actions { display: flex; gap: 6px; flex-shrink: 0; }
     .no-free { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); border-radius: 10px; padding: 8px 10px; font-weight: 700; margin: 0 0 8px; }
     .welcome-choices--small .welcome-choice { padding: 10px 12px; }
     .pw-wrap { position: relative; display: block; }
@@ -6117,21 +6118,27 @@
           var confirming = ui.confirmEvent === e.id;
           return '<li class="event-row"><div><strong>' + escapeHtml(e.name) + '</strong>' + (e.time ? ' · ' + escapeHtml(e.time) : '') +
             '<br><small>' + escapeHtml(roles || 'No roles') + '</small></div>' +
-            '<button type="button" class="btn btn-sm ' + (confirming ? 'btn-warn-solid' : 'btn-quiet') + '" data-remove-event="' + escapeHtml(e.id) + '">' + (confirming ? 'Tap again to remove' : 'Remove') + '</button></li>';
+            '<span class="event-actions"><button type="button" class="btn btn-sm btn-quiet" data-edit-event="' + escapeHtml(e.id) + '">Edit</button>' +
+            '<button type="button" class="btn btn-sm ' + (confirming ? 'btn-warn-solid' : 'btn-quiet') + '" data-remove-event="' + escapeHtml(e.id) + '">' + (confirming ? 'Tap again to remove' : 'Remove') + '</button></span></li>';
         }).join('');
+        var editing = ui.editEventId ? evs.find(function (e) { return e.id === ui.editEventId; }) : null;
+        var draft = ui.eventDraft || (editing ? { name: editing.name, time: editing.time || '', counts: (editing.roles || []).reduce(function (o, x) { o[x.roleId] = x.count; return o; }, {}) } : null);
+        var roleVal = function (id) { return draft ? (draft.counts[id] || 0) : 1; };
         var form = ui.eventFormOpen
           ? '<form id="add-event-form" class="event-form" novalidate>' +
+              (editing ? '<h3 class="feed-title">Edit ' + escapeHtml(editing.name) + '</h3>' : '') +
               (ui.eventError ? '<div class="form-msg" role="alert">' + escapeHtml(ui.eventError) + '</div>' : '') +
               '<div class="form-row">' +
-                '<div class="field"><label for="ev-name">Event name</label><input id="ev-name" class="input" maxlength="50" placeholder="Christmas carol night" required></div>' +
-                '<div class="field"><label for="ev-time">Time (optional)</label><input id="ev-time" class="input" maxlength="20" placeholder="7:30 pm"></div>' +
+                '<div class="field"><label for="ev-name">Event name</label><input id="ev-name" class="input" maxlength="50" placeholder="Christmas carol night" required value="' + escapeHtml(draft ? draft.name : '') + '"></div>' +
+                '<div class="field"><label for="ev-time">Time (optional)</label><input id="ev-time" class="input" type="time" value="' + escapeHtml(draft ? toTimeInput(draft.time) : '') + '">' +
+                  (draft && draft.time && !toTimeInput(draft.time) ? '<span class="form-note">Saved as "' + escapeHtml(draft.time) + '". Choose the time again, with am or pm.</span>' : '') + '</div>' +
               '</div>' +
               '<fieldset class="ev-roles"><legend>How many people for each role?</legend>' +
                 ROLES.map(function (r) {
-                  return '<label class="ev-role"><span>' + escapeHtml(r.name) + '</span><input type="number" class="input" min="0" max="10" value="1" data-ev-role="' + r.id + '"></label>';
+                  return '<label class="ev-role"><span>' + escapeHtml(r.name) + '</span><input type="number" class="input" min="0" max="10" value="' + roleVal(r.id) + '" data-ev-role="' + r.id + '"></label>';
                 }).join('') +
               '</fieldset>' +
-              '<div class="coord-actions"><button type="submit" class="btn btn-primary">Add event</button>' +
+              '<div class="coord-actions"><button type="submit" class="btn btn-primary">' + (editing ? (ui.confirmTrim ? 'Save anyway' : 'Save') : 'Add event') + '</button>' +
               '<button type="button" class="btn btn-secondary" id="cancel-event-btn">Cancel</button></div>' +
             '</form>'
           : '<div class="coord-actions">' +
@@ -6151,23 +6158,90 @@
           '<h2 class="day-title">' + escapeHtml(formatLongDay(date)) + '</h2>' + body + eventManagerHtml(date) + '</section>';
       }
 
+      // Times: the form uses a time picker ("19:30"); events store and show "7:30 pm".
+      function fromTimeInput(v) {
+        var m = /^(\d{1,2}):(\d{2})/.exec(v || '');
+        if (!m) return '';
+        var h = parseInt(m[1], 10);
+        return ((h % 12) || 12) + ':' + m[2] + ' ' + (h < 12 ? 'am' : 'pm');
+      }
+      // Reads a saved time back into the picker. Returns '' when it is unclear (e.g. "7:30" without am or pm).
+      function toTimeInput(t) {
+        var m = /^\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s*$/i.exec(t || '');
+        if (!m) return '';
+        var h = parseInt(m[1], 10), min = m[2] || '00', ap = m[3] ? m[3].charAt(0).toLowerCase() : '';
+        if (h > 23 || parseInt(min, 10) > 59) return '';
+        if (ap) { if (h < 1 || h > 12) return ''; h = (h % 12) + (ap === 'p' ? 12 : 0); }
+        else if (h < 13) return '';
+        return String(h).padStart(2, '0') + ':' + min;
+      }
+
+      function closeEventForm() {
+        ui.eventFormOpen = false; ui.eventError = ''; ui.editEventId = null; ui.eventDraft = null; ui.confirmTrim = false;
+      }
+
       function addEventFromForm(form) {
         var name = form.querySelector('#ev-name').value.trim().slice(0, 50);
-        var time = form.querySelector('#ev-time').value.trim().slice(0, 20);
+        var time = fromTimeInput(form.querySelector('#ev-time').value);
         var roles = [];
+        var counts = {};
         form.querySelectorAll('[data-ev-role]').forEach(function (inp) {
           var n = Math.max(0, Math.min(10, parseInt(inp.value, 10) || 0));
+          counts[inp.getAttribute('data-ev-role')] = n;
           if (n > 0) roles.push({ roleId: inp.getAttribute('data-ev-role'), count: n });
         });
+        ui.eventDraft = { name: name, time: time, counts: counts };
         if (!name) { ui.eventError = 'Enter a name for the event.'; render(); return; }
         if (!roles.length) { ui.eventError = 'Choose at least one duty (for example 1 usher).'; render(); return; }
+        if (ui.editEventId) { saveEditedEvent(name, time, roles, counts); return; }
         state.events = state.events || [];
         state.events.push({ id: 'ev' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), date: ui.calDate, name: name, time: time, roles: roles });
         if (state.roster && state.roster.month === ui.calDate.slice(0, 7)) {
           getRosterSlotKeys(state.month).forEach(function (k) { if (!(k in state.roster.cells)) state.roster.cells[k] = null; });
         }
-        ui.eventFormOpen = false;
-        ui.eventError = '';
+        closeEventForm();
+        saveState();
+        render();
+      }
+
+      // Edit an added service or event: name, time and duty counts. People already assigned stay.
+      function saveEditedEvent(name, time, roles, counts) {
+        var ev = (state.events || []).find(function (e) { return e.id === ui.editEventId; });
+        if (!ev) { closeEventForm(); render(); return; }
+        var cells = state.roster && state.roster.cells ? state.roster.cells : null;
+        var prefix = ev.date + '|e:' + ev.id + '|';
+        var dropped = [];
+        if (cells) {
+          Object.keys(cells).forEach(function (k) {
+            if (k.indexOf(prefix) !== 0) return;
+            var parts = k.slice(prefix.length).split('|');
+            if (parseInt(parts[1], 10) >= (counts[parts[0]] || 0) && cells[k]) {
+              var m = getMemberById(cells[k]);
+              var r = getRoleById(parts[0]);
+              dropped.push((m ? m.name : 'Someone') + ' from ' + (r ? r.name : parts[0]));
+            }
+          });
+        }
+        if (dropped.length && !ui.confirmTrim) {
+          ui.confirmTrim = true;
+          ui.eventError = 'This removes ' + dropped.join(', ') + '. Tap Save anyway to confirm.';
+          render();
+          return;
+        }
+        ev.name = name;
+        ev.time = time;
+        ev.roles = roles;
+        if (cells) {
+          Object.keys(cells).forEach(function (k) {
+            if (k.indexOf(prefix) !== 0) return;
+            var parts = k.slice(prefix.length).split('|');
+            if (parseInt(parts[1], 10) >= (counts[parts[0]] || 0)) delete cells[k];
+          });
+          if (state.roster.month === ev.date.slice(0, 7)) {
+            getRosterSlotKeys(state.month).forEach(function (k) { if (!(k in cells)) cells[k] = null; });
+          }
+        }
+        closeEventForm();
         saveState();
         render();
       }
@@ -6266,8 +6340,16 @@
           render();
           return;
         }
-        if (t.closest('#open-event-btn')) { ui.eventFormOpen = true; ui.eventError = ''; render(); var n = document.getElementById('ev-name'); if (n) n.focus(); return; }
-        if (t.closest('#cancel-event-btn')) { ui.eventFormOpen = false; ui.eventError = ''; render(); return; }
+        if (t.closest('#open-event-btn')) { closeEventForm(); ui.eventFormOpen = true; render(); var n = document.getElementById('ev-name'); if (n) n.focus(); return; }
+        if (t.closest('#cancel-event-btn')) { closeEventForm(); render(); return; }
+        if ((el = t.closest('[data-edit-event]'))) {
+          closeEventForm();
+          ui.editEventId = el.getAttribute('data-edit-event');
+          ui.eventFormOpen = true; ui.confirmEvent = null;
+          render();
+          var en = document.getElementById('ev-name'); if (en) en.focus();
+          return;
+        }
         if ((el = t.closest('[data-remove-event]'))) {
           var id = el.getAttribute('data-remove-event');
           if (ui.confirmEvent === id) removeEvent(id); else { ui.confirmEvent = id; render(); }
