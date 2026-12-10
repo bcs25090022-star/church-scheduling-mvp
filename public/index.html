@@ -5216,7 +5216,7 @@
         box.innerHTML =
           (auth.message ? '<div class="welcome-msg">' + msgHtml(auth.message, auth.messageOk) + '</div>' : '') +
           publicCalendarHtml() +
-          '<p class="panel-sub" style="margin:4px 2px 0;">Volunteers: tap <strong>Sign in</strong> at the top to tell us the days you are away.</p>';
+          '<p class="panel-sub" style="margin:4px 2px 0;">Volunteers: <button type="button" class="link-btn" id="vol-signin-link">Sign in</button> to tell us the days you are away.</p>';
       };
 
       function volOrWelcome() {
@@ -6241,6 +6241,11 @@
         var t = e.target;
         var el;
         if (t.closest('#signin-btn')) { openSignin(); return; }
+        if (t.closest('#vol-signin-link')) {
+          openSignin(); signin.step = 'vol'; renderSignin();
+          var vf = document.querySelector('#signin-body input'); if (vf) vf.focus();
+          return;
+        }
         if (t.closest('#signin-close') || t.id === 'signin-modal') { closeSignin(); return; }
         if ((el = t.closest('[data-signin-step]'))) {
           signin.step = el.getAttribute('data-signin-step'); signin.err = '';
