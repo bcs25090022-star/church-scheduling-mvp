@@ -253,6 +253,8 @@ var ZH_RULES = [
   [/^(\d+) of (\d+) roles filled(, .*)?$/, function (a, b, c) { return '已安排 ' + a + ' / ' + b + ' 个岗位' + (c ? '，' + zhOf(c.slice(2)) : ''); }],
   [/^(\d+) away$/, function (n) { return n + ' 人不在'; }],
   [/^(\d+) not available(, roster clash)?$/, function (n, c) { return n + ' 人不能服事' + (c ? '，排班冲突' : ''); }],
+  [/^([^A-Za-z]+?),? (\d+) not available(, roster clash)?$/, function (d, n, c) { return d + '，' + n + ' 人不能服事' + (c ? '，排班冲突' : ''); }],
+  [/^Updated by them (.+)$/, function (t) { return '由他们更新 ' + t; }],
   [/^(\d+) slots?$/, function (n) { return n + ' 个岗位'; }],
   [/^(\d+) dut(?:y|ies)$/, function (n) { return n + ' 个岗位'; }],
   [/^(\d+) confirmed$/, function (n) { return n + ' 人已确认'; }],
