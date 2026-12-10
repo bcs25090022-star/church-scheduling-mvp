@@ -3945,7 +3945,6 @@
               '<h2 id="auth-title" class="panel-title">Create a coordinator account</h2>' +
               '<p class="panel-sub">For church coordinators who plan the roster.</p>' +
               '<form id="signup-form" class="auth-form" novalidate>' +
-                msgHtml(auth.message, auth.messageOk) +
                 '<div class="field"><label for="su-name">Full name</label><input id="su-name" name="fullName" class="input" autocomplete="name" maxlength="80" required></div>' +
                 '<div class="field"><label for="su-email">Email</label><input id="su-email" name="email" type="email" class="input" autocomplete="email" maxlength="120" required></div>' +
                 '<div class="field"><label for="su-phone">Phone (WhatsApp)</label><input id="su-phone" name="phone" type="tel" class="input" autocomplete="tel" maxlength="20" placeholder="e.g. 012-345 6789" required></div>' +
@@ -3953,6 +3952,8 @@
                 '<div class="field"><span style="font-weight:700;">Services you usually help plan</span>' + serviceChecks('su', [0, 1]) + '</div>' +
                 '<div class="field"><label for="su-password">Password</label><input id="su-password" name="password" type="password" class="input" autocomplete="new-password" minlength="8" required><span class="form-note">At least 8 characters.</span></div>' +
                 '<div class="field"><label for="su-password2">Confirm password</label><input id="su-password2" name="password2" type="password" class="input" autocomplete="new-password" required></div>' +
+                msgHtml(auth.message, auth.messageOk) +
+                (/already exists/.test(auth.message || '') ? '<p class="form-note" style="margin:0;"><button type="button" class="link-btn" data-auth-mode="login">Log in with this email</button></p>' : '') +
                 '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Creating account…' : 'Create account') + '</button>' +
                 '<p class="form-note">We keep your name, email and phone only to run the church roster.</p>' +
               '</form>' +
