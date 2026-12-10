@@ -3376,10 +3376,13 @@
         }).join('');
 
         var stageOptions = function (selected) {
-          return '<option value="">Not set</option>' + STAGES.map(function (st) {
+          return '<option value=""' + (selected ? '' : ' selected') + ' disabled>Choose a group</option>' + STAGES.map(function (st) {
             return '<option value="' + escapeHtml(st) + '"' + (selected === st ? ' selected' : '') + '>' + escapeHtml(st) + '</option>';
           }).join('');
         };
+        var addErr = ui.memberFormErrors || {};
+        var fieldErr = function (msg) { return msg ? '<span class="field-msg" role="alert">' + escapeHtml(msg) + '</span>' : ''; };
+        var editErr = function (m, f) { return ui.memberEditError && ui.memberEditError.id === m.id && ui.memberEditError.field === f ? fieldErr(ui.memberEditError.msg) : ''; };
         var serviceChips = function (services, attr, memberId) {
           return SERVICES.map(function (label, sIdx) {
             var on = !!services && services.indexOf(sIdx) !== -1;
@@ -3395,21 +3398,21 @@
               '<div class="form-row">' +
                 '<div class="field">' +
                   '<label for="member-name-input">Full name</label>' +
-                  '<input id="member-name-input" class="input" type="text" placeholder="e.g. Joseph Wong" value="' + escapeHtml(ui.memberFormName) + '" />' +
+                  '<input id="member-name-input" class="input" type="text" placeholder="e.g. Joseph Wong" value="' + escapeHtml(ui.memberFormName) + '" />' + fieldErr(addErr.name) +
                 '</div>' +
                 '<div class="field">' +
                   '<label for="member-stage-input">Church group</label>' +
-                  '<select id="member-stage-input" class="input">' + stageOptions(ui.memberFormStage) + '</select>' +
+                  '<select id="member-stage-input" class="input">' + stageOptions(ui.memberFormStage) + '</select>' + fieldErr(addErr.stage) +
                 '</div>' +
               '</div>' +
               '<div class="field">' +
                 '<label>Serving roles</label>' +
-                '<div class="role-chips">' + roleChipsForm + '</div>' +
+                '<div class="role-chips">' + roleChipsForm + '</div>' + fieldErr(addErr.roles) +
               '</div>' +
               '<div class="field">' +
                 '<label>Usually available for</label>' +
-                '<div class="role-chips">' + serviceChips(ui.memberFormServices, 'data-add-service') + '</div>' +
-                '<p class="form-note" style="margin:6px 0 0;">Tap the services this person usually comes to. If none is chosen, they can be put in either.</p>' +
+                '<div class="role-chips">' + serviceChips(ui.memberFormServices, 'data-add-service') + '</div>' + fieldErr(addErr.services) +
+                '<p class="form-note" style="margin:6px 0 0;">Tap the services this person usually comes to.</p>' +
               '</div>' +
               '<div class="field">' +
                 '<label for="member-interests-input">Serving interests (optional)</label>' +
@@ -3460,11 +3463,11 @@
               (isEditing
                 ? '<div class="member-edit">' +
                     '<div class="form-row">' +
-                      '<div class="field"><label for="edit-name-' + escapeHtml(m.id) + '">Full name</label><input id="edit-name-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="name" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.name) + '" /></div>' +
-                      '<div class="field"><label for="edit-stage-' + escapeHtml(m.id) + '">Church group</label><select id="edit-stage-' + escapeHtml(m.id) + '" class="input" data-edit-field="stage" data-member-id="' + escapeHtml(m.id) + '">' + stageOptions(m.stage) + '</select></div>' +
+                      '<div class="field"><label for="edit-name-' + escapeHtml(m.id) + '">Full name</label><input id="edit-name-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="name" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.name) + '" />' + editErr(m, 'name') + '</div>' +
+                      '<div class="field"><label for="edit-stage-' + escapeHtml(m.id) + '">Church group</label><select id="edit-stage-' + escapeHtml(m.id) + '" class="input" data-edit-field="stage" data-member-id="' + escapeHtml(m.id) + '">' + stageOptions(m.stage) + '</select>' + editErr(m, 'stage') + '</div>' +
                     '</div>' +
-                    '<div class="field"><label>Serving roles</label><div class="role-chips">' + chips + '</div></div>' +
-                    '<div class="field"><label>Usually available for</label><div class="role-chips">' + serviceChips(m.services, 'data-toggle-service', m.id) + '</div>' +
+                    '<div class="field"><label>Serving roles</label><div class="role-chips">' + chips + '</div>' + editErr(m, 'roles') + '</div>' +
+                    '<div class="field"><label>Usually available for</label><div class="role-chips">' + serviceChips(m.services, 'data-toggle-service', m.id) + '</div>' + editErr(m, 'services') +
                     '</div>' +
                     '<div class="form-row">' +
                       '<div class="field"><label for="edit-interests-' + escapeHtml(m.id) + '">Serving interests</label><input id="edit-interests-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="interests" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.interests || '') + '" /></div>' +
@@ -4733,6 +4736,7 @@
           var idx = ui.memberFormRoles.indexOf(rId);
           if (idx === -1) ui.memberFormRoles.push(rId);
           else ui.memberFormRoles.splice(idx, 1);
+          if (ui.memberFormErrors && ui.memberFormRoles.length) delete ui.memberFormErrors.roles;
           render();
           return;
         }
@@ -4746,6 +4750,7 @@
           if (at === -1) list.push(sv);
           else list.splice(at, 1);
           ui.memberFormServices = list.sort();
+          if (ui.memberFormErrors && list.length) delete ui.memberFormErrors.services;
           render();
           return;
         }
@@ -4758,6 +4763,12 @@
             var sv2 = Number(editSvcBtn.getAttribute('data-toggle-service'));
             var cur = (em.services || []).slice();
             var at2 = cur.indexOf(sv2);
+            ui.memberEditError = null;
+            if (at2 !== -1 && cur.length === 1) {
+              ui.memberEditError = { id: em.id, field: 'services', msg: 'Keep at least one service. Choose the other one first.' };
+              render();
+              return;
+            }
             if (at2 === -1) cur.push(sv2);
             else cur.splice(at2, 1);
             em.services = cur.sort();
@@ -4775,6 +4786,12 @@
           var member = getMemberById(mId);
           if (member) {
             var pos = member.roles.indexOf(roleId);
+            ui.memberEditError = null;
+            if (pos !== -1 && member.roles.length === 1) {
+              ui.memberEditError = { id: member.id, field: 'roles', msg: 'Keep at least one serving role. Choose another role first.' };
+              render();
+              return;
+            }
             if (pos === -1) member.roles.push(roleId);
             else member.roles.splice(pos, 1);
             saveState();
@@ -4811,6 +4828,18 @@
         var editRolesBtn = target.closest('[data-edit-roles]');
         if (editRolesBtn) {
           var erId = editRolesBtn.getAttribute('data-edit-roles');
+          ui.memberEditError = null;
+          if (ui.editRolesMemberId === erId) {
+            // Done: every section must be filled (older members may have gaps)
+            var dm = getMemberById(erId);
+            var nameBox = document.getElementById('edit-name-' + erId);
+            var miss = !dm ? null
+              : (nameBox && !nameBox.value.trim()) ? ['name', 'Enter a name.']
+              : !dm.stage ? ['stage', 'Choose a church group.']
+              : !(dm.roles || []).length ? ['roles', 'Choose at least one serving role.']
+              : !(dm.services || []).length ? ['services', 'Choose at least one service.'] : null;
+            if (miss) { ui.memberEditError = { id: erId, field: miss[0], msg: miss[1] }; render(); return; }
+          }
           ui.editRolesMemberId = ui.editRolesMemberId === erId ? null : erId;
           render();
           var again = document.querySelector('[data-edit-roles="' + erId + '"]');
@@ -4923,10 +4952,12 @@
           ui.awayFormTo = target.value;
         } else if (target.id === 'member-stage-input') {
           ui.memberFormStage = target.value;
+          if (ui.memberFormErrors && target.value) { delete ui.memberFormErrors.stage; var se = target.parentNode.querySelector('.field-msg'); if (se) se.remove(); }
         } else if (target.getAttribute && target.getAttribute('data-edit-field') === 'stage') {
           var sm = getMemberById(target.getAttribute('data-member-id'));
           if (sm) {
             sm.stage = target.value;
+            if (ui.memberEditError && ui.memberEditError.field === 'stage') { ui.memberEditError = null; var sme = target.parentNode.querySelector('.field-msg'); if (sme) sme.remove(); }
             saveState();
           }
         } else if (target.id === 'pair-a-select') {
@@ -4943,6 +4974,7 @@
         if (target.id === 'member-name-input') {
           ui.memberFormName = target.value;
           ui.memberFormError = '';
+          if (ui.memberFormErrors && ui.memberFormErrors.name && target.value.trim()) { delete ui.memberFormErrors.name; var ne = target.parentNode.querySelector('.field-msg'); if (ne) ne.remove(); }
         } else if (target.id === 'member-gifts-input') {
           ui.memberFormGifts = target.value;
         } else if (target.id === 'member-interests-input') {
@@ -4953,6 +4985,9 @@
           if (im) {
             if (field === 'name') {
               if (target.value.trim()) im.name = target.value.trim();
+              var nmsg = target.parentNode.querySelector('.field-msg');
+              if (!target.value.trim() && !nmsg) target.insertAdjacentHTML('afterend', '<span class="field-msg" role="alert">Enter a name.</span>');
+              else if (target.value.trim() && nmsg) nmsg.remove();
             } else {
               im[field] = target.value;
             }
@@ -4979,19 +5014,19 @@
         if (form.id === 'add-member-form') {
           e.preventDefault();
           var name = (ui.memberFormName || '').trim();
-          if (!name) {
-            ui.memberFormError = 'Please enter a name.';
+          // Every section except Serving interests must be filled before saving.
+          var errs = {};
+          if (!name) errs.name = 'Enter a name.';
+          else if (state.members.some(function (m) { return m.name.toLowerCase() === name.toLowerCase(); })) errs.name = name + ' is already in the member list.';
+          if (!ui.memberFormStage) errs.stage = 'Choose a church group.';
+          if (!ui.memberFormRoles.length) errs.roles = 'Choose at least one serving role.';
+          if (!ui.memberFormServices.length) errs.services = 'Choose at least one service.';
+          ui.memberFormErrors = errs;
+          ui.memberFormError = '';
+          if (Object.keys(errs).length) {
             render();
-            return;
-          }
-          if (state.members.some(function (m) { return m.name.toLowerCase() === name.toLowerCase(); })) {
-            ui.memberFormError = name + ' is already in the member list.';
-            render();
-            return;
-          }
-          if (ui.memberFormRoles.length === 0) {
-            ui.memberFormError = 'Please choose at least one serving role.';
-            render();
+            var firstBad = errs.name ? '#member-name-input' : errs.stage ? '#member-stage-input' : errs.roles ? '[data-add-role]' : '[data-add-service]';
+            var fb = document.querySelector(firstBad); if (fb) fb.focus();
             return;
           }
           state.members.push({
@@ -5009,6 +5044,7 @@
           ui.memberFormGifts = '';
           ui.memberFormInterests = '';
           ui.memberFormError = '';
+          ui.memberFormErrors = {};
           saveState();
           render();
         } else if (form.id === 'add-pair-form') {
@@ -6782,7 +6818,7 @@
         '7:30 am service': '早上 7:30 崇拜', '5:00 pm service': '傍晚 5:00 崇拜', 'Not assigned': '未安排',
         'Assign': '安排', 'Edit': '编辑', 'Delete': '删除', 'Add Member': '添加成员', 'Church group': '教会小组', 'Serving roles': '服事岗位',
         'Usually available for': '通常可服事', 'Morning, 7:30 am': '早上 7:30', 'Evening, 5:00 pm': '傍晚 5:00',
-        'Serving interests (optional)': '服事兴趣（可选）', 'Find a member': '查找成员', 'Not set': '未设定',
+        'Serving interests (optional)': '服事兴趣（可选）', 'Choose a group': '选择小组', 'Choose a church group.': '请选择小组。', 'Choose at least one serving role.': '请至少选择一个服事岗位。', 'Choose at least one service.': '请至少选择一堂崇拜。', 'Enter a name.': '请输入姓名。', 'Tap the services this person usually comes to.': '点选此人通常参加的崇拜。', 'Find a member': '查找成员', 'Not set': '未设定',
         'Sunday School': '主日学', 'Youth': '青少年', 'Young adults': '青年', 'Young parents': '年轻父母', 'Adults': '成人', 'Senior adults': '乐龄',
         'Send sign-in link': '发送登录链接', 'Send link again': '再次发送链接', 'Send on WhatsApp': '用 WhatsApp 发送', 'Copy message': '复制信息',
         'Show message': '显示信息', 'Link opened ✓': '链接已打开 ✓', 'Link sent, not opened yet': '链接已发送，尚未打开',
