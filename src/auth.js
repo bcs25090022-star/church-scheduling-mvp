@@ -509,50 +509,6 @@ async function devOutbox(env) {
 
 // Router for /api/auth/*, /api/profile*, /api/coordinators*, /api/activity. Returns null if not matched.
 
-// Any coordinator: delete members, rosters and away dates (accounts stay). Needs their own password.
-const DATA_TABLES = ['app_state', 'volunteer_links', 'volunteer_sessions', 'vol_away', 'vol_slots', 'vol_log',
-  'vol_writes', 'vol_name_sessions', 'vol_name_tries', 'vol_reasons'];
-
-async function checkOwnPassword(request, env, g) {
-  if (await currentPwLocked(env, g.user.email)) return json({ error: 'locked', message: LOCKED_MSG }, 429);
-  const body = await readJson(request);
-  const pw = body && typeof body.password === 'string' ? body.password.slice(0, 200) : '';
-  const ok = !!pw && sameString(await hashPassword(pw, fromB64(g.user.pw_salt)), g.user.pw_hash);
-  if (!ok) {
-    await env.DB.prepare('INSERT INTO login_attempts (email, attempted_at) VALUES (?, ?)').bind(g.user.email, nowIso()).run();
-    return json({ error: 'wrong', message: 'Password is wrong. Nothing was deleted.' }, 400);
-  }
-  return null;
-}
-
-async function clearData(request, env) {
-  const g = await requireActive(request, env);
-  if (g.response) return g.response;
-  const bad = await checkOwnPassword(request, env, g);
-  if (bad) return bad;
-  for (const t of DATA_TABLES) {
-    try { await env.DB.prepare('DELETE FROM ' + t).run(); } catch (e) { /* table not created yet */ }
-  }
-  await log(env.DB, g.user.id, 'clear_data', null);
-  return json({ ok: true });
-}
-
-// Any coordinator: delete every account and all church data, so the app starts empty.
-// Needs their own password. Does not touch the prototype database (PROTO_DB).
-const FRESH_TABLES = ['app_state', 'activity_log', 'login_attempts', 'password_resets', 'reset_requests',
-  'volunteer_links', 'volunteer_sessions', 'vol_away', 'vol_slots', 'vol_log', 'vol_writes',
-  'vol_name_sessions', 'vol_name_tries', 'vol_reasons', 'dev_outbox', 'sessions', 'coordinators'];
-
-async function startFresh(request, env) {
-  const g = await requireActive(request, env);
-  if (g.response) return g.response;
-  const bad = await checkOwnPassword(request, env, g);
-  if (bad) return bad;
-  for (const t of FRESH_TABLES) {
-    try { await env.DB.prepare('DELETE FROM ' + t).run(); } catch (e) { /* table not created yet */ }
-  }
-  return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0, request) });
-}
 
 export async function handleAuthRoutes(request, env, path) {
   const method = request.method;
@@ -570,8 +526,6 @@ export async function handleAuthRoutes(request, env, path) {
   if (path === '/api/profile/password' && method === 'PUT') return changePassword(request, env);
   if (path === '/api/profile/check-password' && method === 'POST') return checkCurrentPassword(request, env);
   if (path === '/api/coordinators' && method === 'GET') return listCoordinators(request, env);
-  if (path === '/api/admin/start-fresh' && method === 'POST') return startFresh(request, env);
-  if (path === '/api/admin/clear-data' && method === 'POST') return clearData(request, env);
   if (path === '/api/activity' && method === 'GET') return activity(request, env);
 
   const m = path.match(/^\/api\/coordinators\/(\d+)\/(approve|disable|enable|admin|reset-password)$/);
