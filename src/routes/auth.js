@@ -2,6 +2,9 @@
 // Sign up, log in, log out, profile, admin approval and an activity log.
 // Uses only Workers built-ins: Web Crypto (PBKDF2, SHA-256, random bytes) and D1.
 
+import { json, nowIso, getCookie, sameOrigin, readJson } from '../lib/http.js';
+import { toB64, fromB64, randomBytes, toHex, sameString, sha256Hex } from '../lib/crypto.js';
+
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS coordinators (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -65,73 +68,15 @@ export async function ensureSchema(db) {
   schemaReady = true;
 }
 
-export function json(body, status = 200, extraHeaders) {
-  const headers = new Headers({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-  if (extraHeaders) for (const [k, v] of Object.entries(extraHeaders)) headers.append(k, v);
-  return new Response(JSON.stringify(body), { status, headers });
-}
-
-function nowIso() { return new Date().toISOString(); }
-
-// ---------- crypto helpers ----------
-function toB64(bytes) {
-  let s = '';
-  const arr = new Uint8Array(bytes);
-  for (let i = 0; i < arr.length; i++) s += String.fromCharCode(arr[i]);
-  return btoa(s);
-}
-function fromB64(str) {
-  const s = atob(str);
-  const out = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
-  return out;
-}
-function randomBytes(n) { return crypto.getRandomValues(new Uint8Array(n)); }
-function toHex(bytes) { return [...new Uint8Array(bytes)].map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); }
-
 async function hashPassword(password, saltBytes) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: saltBytes, iterations: PBKDF2_ITERATIONS }, key, 256);
   return toB64(bits);
 }
 
-function sameString(a, b) {
-  // constant-time compare for equal-length strings
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
-async function sha256Hex(text) {
-  return toHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
-}
-
-
-// ---------- request helpers ----------
-function getCookie(request, name) {
-  const header = request.headers.get('cookie') || '';
-  for (const part of header.split(';')) {
-    const idx = part.indexOf('=');
-    if (idx > -1 && part.slice(0, idx).trim() === name) return part.slice(idx + 1).trim();
-  }
-  return null;
-}
-
 function sessionCookie(token, maxAge, request) {
   const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
   return 'session=' + token + '; HttpOnly' + secure + '; SameSite=Lax; Path=/; Max-Age=' + maxAge;
-}
-
-// Reject cross-site form posts: a write must come from this app's own page.
-export function sameOrigin(request) {
-  const origin = request.headers.get('origin');
-  if (!origin) return true; // same-origin fetch from some browsers omits it on same-site requests
-  return origin === new URL(request.url).origin;
-}
-
-async function readJson(request) {
-  try { return await request.json(); } catch (err) { return null; }
 }
 
 function cleanText(value, max) {
@@ -534,4 +479,4 @@ export async function handleAuthRoutes(request, env, path) {
   return null;
 }
 
-export { log, publicProfile, getCookie, sha256Hex, randomBytes, toHex, readJson };
+export { log, publicProfile };

@@ -1,8 +1,8 @@
-// Rule tests for the server's roster rules (src/volunteer.js). No browser, a few seconds.
+// Rule tests for the server's roster rules (src/routes/volunteer.js). No browser, a few seconds.
 // Run with: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { datesOf, servicesOf, effectiveCells } from '../../src/volunteer.js';
+import { datesOf, servicesOf, effectiveCells } from '../../src/routes/volunteer.js';
 
 const empty = { events: [] };
 

@@ -16,13 +16,12 @@
 //   POST /api/v/session { token }   POST /api/v/signin-name { name }   GET /api/v/me   POST /api/v/away { month, dates }
 //   POST /api/v/day { date, away, reason }   POST /api/v/confirm | /api/v/cant | /api/v/take { slotKey }   POST /api/v/logout
 
-import {
-  json, sameOrigin, requireActive, ensureSchema,
-  getCookie, sha256Hex, randomBytes, toHex, readJson
-} from './auth.js';
+import { requireActive, ensureSchema } from './auth.js';
+import { json, nowIso, sameOrigin, getCookie, readJson } from '../lib/http.js';
+import { sha256Hex, randomBytes, toHex } from '../lib/crypto.js';
 import {
   ROLES, OLD_ROLE, datesOf, allDaysOf, isSunday, slotKeysOf, servicesOf as sharedServicesOf
-} from '../public/js/shared/roster-rules.js';
+} from '../../public/js/shared/roster-rules.js';
 
 export { datesOf };
 
@@ -107,8 +106,6 @@ async function ensureVolSchema(db) {
   await db.batch(SCHEMA.map(function (sql) { return db.prepare(sql); }));
   ready = true;
 }
-
-function nowIso() { return new Date().toISOString(); }
 
 // ---------- roster helpers (the rules themselves are in public/js/shared/roster-rules.js) ----------
 function parseKey(key) {

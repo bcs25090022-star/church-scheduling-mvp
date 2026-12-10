@@ -1,7 +1,16 @@
-import { onRequestGet, onRequestPut } from '../functions/api/state.js';
-import { handleAuthRoutes, json } from './auth.js';
-import { handlePrototypeRoutes } from './prototype.js';
-import { handleVolunteerRoutes } from './volunteer.js';
+// Church Scheduling System - Cloudflare Worker
+// Serves the app (public/) and the API. Each /api/ area has its own file in routes/.
+// To add an API area: write routes/<name>.js exporting a handler that returns a
+// Response for its own paths and null for any other path, then add it to ROUTES.
+
+import { json } from './lib/http.js';
+import { handlePrototypeRoutes } from './routes/prototype.js';
+import { handleVolunteerRoutes } from './routes/volunteer.js';
+import { handleStateRoutes } from './routes/state.js';
+import { handleAuthRoutes } from './routes/auth.js';
+
+// Tried in this order; the first one that answers wins
+const ROUTES = [handlePrototypeRoutes, handleVolunteerRoutes, handleStateRoutes, handleAuthRoutes];
 
 export default {
   async fetch(request, env) {
@@ -11,17 +20,10 @@ export default {
     if (path.startsWith('/api/')) {
       if (!env.DB) return json({ error: 'no_database' }, 500);
       try {
-        const proto = await handlePrototypeRoutes(request, env, path);
-        if (proto) return proto;
-        const vol = await handleVolunteerRoutes(request, env, path);
-        if (vol) return vol;
-        if (path === '/api/state') {
-          if (request.method === 'GET') return await onRequestGet({ request, env });
-          if (request.method === 'PUT') return await onRequestPut({ request, env });
-          return json({ error: 'method_not_allowed' }, 405);
+        for (const handle of ROUTES) {
+          const res = await handle(request, env, path);
+          if (res) return res;
         }
-        const res = await handleAuthRoutes(request, env, path);
-        if (res) return res;
         return json({ error: 'not_found' }, 404);
       } catch (err) {
         console.error(err);
