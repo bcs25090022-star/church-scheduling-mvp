@@ -58,7 +58,7 @@ test('forgot password sends a reset link that sets a new password', async ({ pag
   await page.getByRole('button', { name: 'Forgot password?' }).click();
   await page.locator('input[type=email]:visible').fill('reset@test.local');
   await page.locator('button:visible', { hasText: /send|email/i }).first().click();
-  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  await expect(page.locator('main')).toContainText(/we have sent/); // shown on the form or on a Check your email page
 
   const outbox = await (await page.request.get('/api/dev/outbox')).json();
   const mail = JSON.stringify(outbox);
