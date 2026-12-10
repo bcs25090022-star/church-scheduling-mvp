@@ -25,6 +25,9 @@ jobs:
         run: npm run test:e2e
         env:
           WRANGLER_SEND_METRICS: 'false'
+      - name: Show what the failing tests saw
+        if: failure()
+        run: for f in test-results/*/error-context.md; do echo "=== $f"; sed -n '/Error details/,/Test source/p' "$f"; done
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

@@ -24,6 +24,7 @@ export default defineConfig({
     url: 'http://localhost:' + PORT + '/',
     reuseExistingServer: false,
     timeout: 120000,
+    stdout: process.env.CI ? 'pipe' : 'ignore', // server logs in the GitHub run
     env: { WRANGLER_SEND_METRICS: 'false' }
   }
 });
