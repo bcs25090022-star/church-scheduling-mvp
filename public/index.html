@@ -4457,44 +4457,7 @@
               }).join('') + '</ul>'
             : '<p class="panel-sub" style="margin:0;">Nothing yet.</p>') +
         '</section>';
-        var dangerForm = function (id, title, text, btnLabel) {
-          return '<section class="panel" aria-labelledby="' + id + '-heading">' +
-            '<h2 id="' + id + '-heading" class="panel-title">' + title + '</h2>' +
-            '<p class="panel-sub">' + text + '</p>' +
-            (auth.dangerMsg && auth.dangerMsg.id === id ? msgHtml(auth.dangerMsg.text, false) : '') +
-            '<form id="' + id + '-form" class="form-grid danger-form" data-danger="' + id + '" style="max-width:360px;" novalidate>' +
-              '<label class="field-label" for="' + id + '-pw">Your password</label>' +
-              '<input id="' + id + '-pw" class="input" type="password" autocomplete="current-password" required>' +
-              '<button type="submit" class="btn btn-warn-solid" id="' + id + '-btn" data-label="' + btnLabel + '">' + btnLabel + '</button>' +
-            '</form>' +
-          '</section>';
-        };
-        html += dangerForm('clear', 'Delete church data',
-          'Deletes all members, rosters and away dates. Coordinator accounts stay. This cannot be undone.', 'Delete church data');
-        html += dangerForm('fresh', 'Start fresh',
-          'Deletes every coordinator account (yours too), all members, rosters and away dates. The app goes back to empty. This cannot be undone.', 'Delete everything');
         return html;
-      }
-
-      function submitDanger(form) {
-        var id = form.getAttribute('data-danger');
-        var pw = document.getElementById(id + '-pw').value;
-        var btn = document.getElementById(id + '-btn');
-        var label = btn.getAttribute('data-label');
-        if (!pw) { auth.dangerMsg = { id: id, text: 'Type your password first.' }; render(); return; }
-        if (auth.dangerConfirm !== id) {
-          auth.dangerConfirm = id;
-          btn.textContent = 'Tap again to confirm';
-          setTimeout(function () { if (auth.dangerConfirm === id) auth.dangerConfirm = null; var b = document.getElementById(id + '-btn'); if (b) b.textContent = label; }, 5000);
-          return;
-        }
-        auth.dangerConfirm = null;
-        btn.disabled = true; btn.textContent = 'Deleting…';
-        api('POST', id === 'fresh' ? '/api/admin/start-fresh' : '/api/admin/clear-data', { password: pw }).then(function (r) {
-          if (r.ok) { window.location.hash = id === 'fresh' ? '' : 'roster'; window.location.reload(); return; }
-          auth.dangerMsg = { id: id, text: (r.body && r.body.message) || 'Could not delete. Try again.' };
-          render();
-        });
       }
 
       function runCoordAction(btn) {
@@ -4564,9 +4527,7 @@
           'forgot-form': submitForgot,
           'reset-form': submitReset,
           'profile-form': submitProfile,
-          'password-form': submitPassword,
-          'fresh-form': submitDanger,
-          'clear-form': submitDanger
+          'password-form': submitPassword
         };
         var fn = handlers[form.id];
         if (!fn) return;
