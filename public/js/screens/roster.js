@@ -1,0 +1,271 @@
+import { ROLES, SERVICES } from '../core/config.js';
+import { buildWhatsAppText } from '../core/export.js';
+import { escapeHtml, formatMonthTitle, formatShortSun, getSundaysOfMonth } from '../core/format.js';
+import { computeDutyCounts, computeSundayCounts, getMemberById, getRosterDates, getRosterSlotKeys, getServicesForDate, getSlotWarnings, isSundayIso, makeSlotKey } from '../core/rules.js';
+import { state, ui } from '../core/state.js';
+import { coordCalendarHtml, dayPanelHtml } from './roster-calendar.js';
+import { pickCalDate } from '../ui/calendar.js';
+import { getLiturgicalInfo, renderAdventWreathSvg, renderDoveSvg, renderRoleIcon, renderTowerWatermarkSvg } from '../ui/church-year.js';
+
+export function renderRosterScreen() {
+  var hasMatchingRoster = Boolean(state.roster && state.roster.month === state.month);
+  var activeRoster = hasMatchingRoster ? state.roster : null;
+  var sundays = getRosterDates(state.month);
+  var calDate = pickCalDate(state.month, sundays);
+
+  var controlsHtml =
+    '<section class="panel" aria-label="Roster settings">' +
+      '<div class="controls-grid">' +
+        '<div class="field">' +
+          '<label for="cap-input">Max duties per person each month</label>' +
+          '<input id="cap-input" class="input" type="number" min="1" max="8" value="' + escapeHtml(state.cap) + '" />' +
+        '</div>' +
+        '<div>' +
+          '<button type="button" id="generate-btn" class="btn btn-primary btn-generate' + (ui.justGenerated ? ' shine' : '') + '" style="width: 100%;">' +
+            (activeRoster && Object.keys(activeRoster.cells).some(function (k) { return activeRoster.cells[k]; }) ? 'Generate again' : 'Generate roster') +
+          '</button>' +
+        '</div>' +
+      '</div>' +
+    '</section>';
+
+  var noMembersNote = state.members.length === 0
+    ? '<div class="notice-bar" role="status">No members yet. Add members on the <a href="#members">Members</a> page, then generate the roster.</div>'
+    : '';
+  controlsHtml = noMembersNote + controlsHtml;
+
+  if (!activeRoster) {
+    return (
+      controlsHtml +
+      '<section class="empty-window" aria-label="Empty roster">' +
+        renderTowerWatermarkSvg(false) +
+        '<h2 style="font-size:1.35rem;">No roster for ' + escapeHtml(formatMonthTitle(state.month)) + ' yet</h2>' +
+        '<p style="color: var(--text-muted); max-width: 38ch;">' +
+          'Generate the roster to fill every Sunday service fairly. Absence dates and monthly limits are respected.' +
+        '</p>' +
+        '<p style="color: var(--text-muted);">Add any special events on the calendar first, then tap <strong>Generate roster</strong> above.</p>' +
+      '</section>' +
+      coordCalendarHtml(null) +
+      dayPanelHtml(calDate, '', false)
+    );
+  }
+
+  // Compute roster metrics
+  var allKeys = getRosterSlotKeys(state.month);
+  var dutyCounts = computeDutyCounts(activeRoster);
+  var sundayCountsByDate = {};
+  sundays.forEach(function (date) {
+    sundayCountsByDate[date] = computeSundayCounts(activeRoster, date);
+  });
+
+  var filledCount = 0;
+  var emptyCount = 0;
+  var warningSlotsCount = 0;
+
+  allKeys.forEach(function (key) {
+    var mId = activeRoster.cells[key];
+    if (mId) {
+      filledCount += 1;
+      var w = getSlotWarnings(key, activeRoster, dutyCounts, sundayCountsByDate);
+      if (w.length > 0) warningSlotsCount += 1;
+    } else {
+      emptyCount += 1;
+    }
+  });
+
+  var needLookCount = warningSlotsCount;
+  var maxDuties = 0;
+  var notServingCount = 0;
+  state.members.forEach(function (m) {
+    var c = dutyCounts[m.id] || 0;
+    if (c > maxDuties) maxDuties = c;
+    if (c === 0) notServingCount += 1;
+  });
+
+  // Simple roster summary: one headline, a progress bar, and only the to-dos that apply.
+  var totalSlots = allKeys.length;
+  var pct = totalSlots ? Math.round(filledCount / totalSlots * 100) : 0;
+  var overCapCount = state.members.filter(function (m) { return (dutyCounts[m.id] || 0) > state.cap; }).length;
+  var todo = [];
+  if (emptyCount > 0) {
+    todo.push('<li><strong>' + emptyCount + (emptyCount === 1 ? ' role still needs a person.' : ' roles still need a person.') + '</strong> Tap a box that says "Not assigned" to choose one.</li>');
+  }
+  if (needLookCount > 0) {
+    todo.push('<li><strong>' + needLookCount + (needLookCount === 1 ? ' role to check.' : ' roles to check.') + '</strong> Look for "! Check": the person may be away or already serving that Sunday.</li>');
+  }
+  if (overCapCount > 0) {
+    todo.push('<li><strong>' + overCapCount + (overCapCount === 1 ? ' person has' : ' people have') + ' more than ' + state.cap + ' duties this month.</strong> Swap some of their roles to someone else.</li>');
+  }
+  // The "roles filled" box was removed: with services every day the count was not useful.
+  var summaryHtml = '<div class="summary-anchor" hidden></div>';
+
+  var celebrationHtml = '';
+  if (emptyCount === 0 && warningSlotsCount === 0 && allKeys.length > 0) {
+    celebrationHtml =
+      '<div class="celebration-banner" role="status">' +
+        renderDoveSvg() +
+        '<span>Every slot is filled. <span class="font-script">Wesley</span> volunteers, thank you for serving!</span>' +
+      '</div>';
+  }
+
+  // Sunday Cards (Royal blue header + thin liturgical colour stripe + church tower watermark)
+  var cardsHtml = sundays.filter(function (d) { return d === calDate; }).map(function (date, idx) {
+    var lit = getLiturgicalInfo(date);
+    var wreathHtml = lit.adventNum > 0
+      ? '<div class="wreath-wrap">' + renderAdventWreathSvg(lit.adventNum) + '</div>'
+      : '';
+
+    var servicesHtml = getServicesForDate(date).map(function (svc) {
+      var svcLabel = svc.label;
+      var sIdx = svc.sid;
+      var slotTotal = svc.roles.reduce(function (n, rc) { return n + rc.count; }, 0);
+      var rowsHtml = svc.roles.map(function (rc) {
+        var role = rc.role;
+        var out = '';
+        for (var slotIdx = 0; slotIdx < rc.count; slotIdx++) {
+          var key = makeSlotKey(date, sIdx, role.id, slotIdx);
+          var memberId = activeRoster.cells[key];
+          var member = memberId ? getMemberById(memberId) : null;
+          var warnings = memberId ? getSlotWarnings(key, activeRoster, dutyCounts, sundayCountsByDate) : [];
+          var roleLabel = rc.count > 1 ? role.name + ' ' + (slotIdx + 1) : role.name;
+
+          var btnClass = 'slot-btn';
+          if (!memberId) btnClass += ' slot-btn--empty';
+          else if (warnings.length > 0) btnClass += ' slot-btn--warn';
+
+          var personText = !memberId
+            ? 'Not assigned'
+            : (member ? escapeHtml(member.name) : 'Deleted member');
+
+          var warnNote = warnings.length > 0
+            ? '<div class="warn-note">' + escapeHtml(warnings.join(' · ')) + '</div>'
+            : '';
+
+          var rightSide = !memberId
+            ? '<span class="slot-right" style="font-weight:700;font-size:0.88rem;">Assign</span>'
+            : (warnings.length > 0
+              ? '<span class="slot-right"><span class="warn-badge" title="' + escapeHtml(warnings.join('; ')) + '">! Check</span></span>'
+              : '<span class="slot-right" style="color:var(--text-muted);font-size:0.86rem;">Edit</span>');
+
+          out +=
+            '<button type="button" class="' + btnClass + '" data-slot-key="' + escapeHtml(key) + '" aria-label="' + escapeHtml(roleLabel + ', ' + svcLabel + ', ' + formatShortSun(date) + ': ' + (member ? member.name : 'Not assigned')) + '">' +
+              '<div class="slot-left">' +
+                renderRoleIcon(role.icon) +
+                '<div style="min-width:0;">' +
+                  '<div class="slot-role">' + escapeHtml(roleLabel) + '</div>' +
+                  '<div class="slot-person">' + personText + '</div>' +
+                  warnNote +
+                '</div>' +
+              '</div>' +
+              rightSide +
+            '</button>';
+        }
+        return out;
+      }).join('');
+
+      return (
+        '<div class="service-block">' +
+          '<div class="service-heading">' +
+            '<span>' + escapeHtml(svcLabel) + (svc.isEvent ? '' : ' Service') + '</span>' +
+            '<span style="font-family:Atkinson Hyperlegible,sans-serif;text-transform:none;letter-spacing:0;font-size:0.85rem;color:var(--text-muted);">' + slotTotal + (slotTotal === 1 ? ' slot' : ' slots') + '</span>' +
+          '</div>' +
+          '<div class="slots-list">' + rowsHtml + '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    return (
+      '<article class="sunday-card' + (ui.justGenerated ? ' animate-reveal' : '') + '" style="--card-index:' + idx + ';">' +
+        '<div class="liturgical-stripe" style="background:' + lit.swatch + ';" aria-hidden="true"></div>' +
+        '<div class="card-header-blue">' +
+          '<div class="arch-date">' + escapeHtml(formatShortSun(date)) + '</div>' +
+          '<div class="arch-season">' +
+            '<span class="season-swatch" style="background:' + lit.swatch + ';" aria-hidden="true"></span>' +
+            '<span>' + escapeHtml(isSundayIso(date) ? lit.name : ((state.events || []).some(function (e) { return e.date === date && !/^Service( \d+)?$/.test(e.name); }) ? 'Special event' : 'Weekday services')) + '</span>' +
+          '</div>' +
+          wreathHtml +
+        '</div>' +
+        '<div class="card-body">' +
+          renderTowerWatermarkSvg(true) +
+          '<div class="services-grid">' + servicesHtml + '</div>' +
+        '</div>' +
+      '</article>'
+    );
+  }).join('');
+
+  // Workload panel
+  var sortedMembers = state.members.slice().sort(function (a, b) {
+    var diff = (dutyCounts[b.id] || 0) - (dutyCounts[a.id] || 0);
+    return diff !== 0 ? diff : a.name.localeCompare(b.name);
+  });
+  var maxScale = Math.max(state.cap, maxDuties, 1);
+
+  var workloadRows = sortedMembers.map(function (m) {
+    var c = dutyCounts[m.id] || 0;
+    var pct = Math.min(100, Math.round((c / maxScale) * 100));
+    var isOver = c > state.cap;
+    return (
+      '<div class="workload-row">' +
+        '<span class="workload-name" title="' + escapeHtml(m.name) + '">' + escapeHtml(m.name) + '</span>' +
+        '<div class="workload-track" aria-hidden="true">' +
+          '<div class="workload-fill' + (isOver ? ' workload-fill--over' : '') + '" style="width:' + pct + '%;"></div>' +
+        '</div>' +
+        '<span class="workload-count' + (isOver ? ' workload-count--over' : '') + '">' + c + (isOver ? ' (!)' : '') + '</span>' +
+      '</div>'
+    );
+  }).join('');
+
+  // Show the workload only once someone has a duty this month (Gate 2 US7)
+  var workloadPanel = maxDuties === 0 ? '' :
+    '<section class="panel" aria-labelledby="workload-heading">' +
+      '<h2 id="workload-heading" class="panel-title">Who is serving how often</h2>' +
+      '<p class="panel-sub">Monthly limit is set to ' + state.cap + ' ' + (state.cap === 1 ? 'duty' : 'duties') + '.</p>' +
+      (workloadRows ? '<div class="workload-list">' + workloadRows + '</div>' : '<p class="empty-note">No members yet.</p>') +
+    '</section>';
+
+  // WhatsApp panel
+  var waText = buildWhatsAppText(activeRoster);
+  var fallbackHtml = ui.copyFallbackText
+    ? '<textarea id="wa-fallback-textarea" class="copy-fallback-area" readonly aria-label="Roster text to copy">' + escapeHtml(ui.copyFallbackText) + '</textarea>'
+    : '';
+
+  var ppSundays = getSundaysOfMonth(activeRoster.month);
+  var ppLogo = document.querySelector('.brand-logo');
+  var previewHtml =
+    '<div class="pdf-preview" aria-hidden="true">' +
+      '<div class="pp-band">' + (ppLogo ? '<img src="' + ppLogo.src + '" alt="">' : '') + '<b>Worship Roster - ' + escapeHtml(formatMonthTitle(activeRoster.month)) + '</b></div>' +
+      '<div class="pp-grid" style="grid-template-columns:repeat(' + ppSundays.length + ',minmax(0,1fr));">' +
+        ppSundays.map(function (d) {
+          var lines = '';
+          ROLES.forEach(function (role) {
+            for (var i = 0; i < role.slotsPerService; i++) {
+              var filled = SERVICES.every(function (_, sIdx) { return !!activeRoster.cells[makeSlotKey(d, sIdx, role.id, i)]; });
+              lines += '<span' + (filled ? '' : ' class="tbc"') + '></span>';
+            }
+          });
+          return '<div class="pp-col"><i style="background:' + getLiturgicalInfo(d).swatch + ';"></i><b>' + escapeHtml(formatShortSun(d)) + '</b>' + lines + '</div>';
+        }).join('') +
+      '</div>' +
+    '</div>';
+
+  var whatsappPanel =
+    '<section class="panel" aria-labelledby="pdf-heading">' +
+      '<h2 id="pdf-heading" class="panel-title">Download roster</h2>' +
+      '<p class="panel-sub">A one-page PDF of the whole month. Print it for the notice board or send it to volunteers on WhatsApp.</p>' +
+      previewHtml +
+      '<div class="pdf-actions">' +
+        '<button type="button" id="download-pdf-btn" class="btn btn-primary">Download PDF</button>' +
+        (ui.pdfStatus ? '<span class="pdf-status" role="status">' + escapeHtml(ui.pdfStatus) + '</span>' : '') +
+        (ui.copyStatus ? '<span class="pdf-status" role="status">' + escapeHtml(ui.copyStatus) + '</span>' : '') +
+      '</div>' +
+      fallbackHtml +
+    '</section>';
+
+  return (
+    controlsHtml +
+    summaryHtml +
+    celebrationHtml +
+    coordCalendarHtml(activeRoster) +
+    dayPanelHtml(calDate, cardsHtml, true) +
+    '<div class="lower-panels">' + workloadPanel + whatsappPanel + '</div>'
+  );
+}

@@ -11,7 +11,15 @@ only approved coordinators can sign in.
 
 | Part | What it does |
 |---|---|
-| `public/index.html` | The whole app (HTML, CSS, JavaScript) |
+| `public/index.html` | The page shell (HTML) |
+| `public/css/app.css` | All the styles |
+| `public/js/main.js` | Starts the app: loads the modules and runs their start-up steps in order |
+| `public/js/core/` | Data, saving, dates, roster rules, roster generation, PDF and WhatsApp export |
+| `public/js/screens/` | One file per screen (roster, members, availability, events, profile…) |
+| `public/js/ui/` | Pieces used by many screens (calendar, clock picker, sign in pop-up, menu, theme) |
+| `public/js/auth/`, `public/js/events/`, `public/js/app/` | Sign in forms, click and form handlers, page start-up |
+| `public/js/i18n/zh.js` | Chinese mode |
+| `public/vendor/` | jsPDF, served from the site (no CDN) |
 | `src/worker.js` | Cloudflare Worker: serves the app and the API |
 | `src/auth.js` | Coordinator accounts: sign up, log in, profile, approval, activity log |
 | `functions/api/state.js` | Loads and saves the church data (signed-in coordinators only) |
