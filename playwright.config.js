@@ -19,8 +19,8 @@ export default defineConfig({
     launchOptions: chrome ? { executablePath: chrome } : {}
   },
   webServer: {
-    // Fresh database every run, password-reset emails kept locally (DEV_MAIL=1)
-    command: 'rm -rf .wrangler/e2e && npx wrangler dev --local --port ' + PORT + ' --var DEV_MAIL:1 --persist-to .wrangler/e2e',
+    // Fresh database every run
+    command: 'rm -rf .wrangler/e2e && npx wrangler dev --local --port ' + PORT + ' --persist-to .wrangler/e2e',
     url: 'http://localhost:' + PORT + '/',
     reuseExistingServer: false,
     timeout: 120000,

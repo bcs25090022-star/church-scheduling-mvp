@@ -1,5 +1,3 @@
-import { mailReady, sendMail } from './mail.js';
-
 // Church Scheduling System - coordinator accounts
 // Sign up, log in, log out, profile, admin approval and an activity log.
 // Uses only Workers built-ins: Web Crypto (PBKDF2, SHA-256, random bytes) and D1.
@@ -37,21 +35,16 @@ const SCHEMA = [
     email TEXT NOT NULL,
     attempted_at TEXT NOT NULL
   )`,
-  // Forgot password: one-time links sent by email (only the hash is kept)
-  `CREATE TABLE IF NOT EXISTS password_resets (
-    token_hash TEXT PRIMARY KEY,
-    coordinator_id INTEGER NOT NULL,
-    created_at TEXT NOT NULL,
-    expires_at TEXT NOT NULL,
-    used_at TEXT
-  )`,
-  `CREATE TABLE IF NOT EXISTS reset_requests (
-    ip TEXT NOT NULL,
+  // Forgot password with a recovery code: failed tries, for the rate limit (key = 'ip:..' or 'email:..')
+  `CREATE TABLE IF NOT EXISTS recovery_attempts (
+    k TEXT NOT NULL,
     at TEXT NOT NULL
   )`
 ];
-const RESET_MINUTES = 30;
-const RESET_REQUESTS_PER_HOUR = 5;
+// Recovery codes: 8 letters/digits (no 0/O, 1/I/L), shown as K7QM-2XPA. Only a hash is kept.
+const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const RECOVERY_FAILS_PER_EMAIL = 5;  // per 15 minutes
+const RECOVERY_FAILS_PER_IP = 10;    // per hour
 
 const SESSION_DAYS = 14;
 const PBKDF2_ITERATIONS = 100000;
@@ -63,6 +56,10 @@ let schemaReady = false;
 export async function ensureSchema(db) {
   if (schemaReady) return;
   await db.batch(SCHEMA.map(function (sql) { return db.prepare(sql); }));
+  // Recovery code columns (added Dec 2026). ALTER fails harmlessly once they exist.
+  for (const col of ['recovery_hash TEXT', 'recovery_salt TEXT']) {
+    try { await db.prepare('ALTER TABLE coordinators ADD COLUMN ' + col).run(); } catch (e) { /* already there */ }
+  }
   // New coordinators no longer wait for approval: let in anyone who was still waiting
   await db.prepare("UPDATE coordinators SET status = 'active' WHERE status = 'pending'").run();
   schemaReady = true;
@@ -110,13 +107,6 @@ async function sha256Hex(text) {
   return toHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
 }
 
-function tempPassword() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-  const bytes = randomBytes(10);
-  let out = '';
-  for (let i = 0; i < bytes.length; i++) out += chars.charAt(bytes[i] % chars.length);
-  return out;
-}
 
 // ---------- request helpers ----------
 function getCookie(request, name) {
@@ -170,6 +160,7 @@ function publicProfile(row) {
     status: row.status,
     isAdmin: row.status === 'active',
     mustChangePassword: !!row.must_change_pw,
+    hasRecoveryCode: !!row.recovery_hash,
     createdAt: row.created_at,
     lastLoginAt: row.last_login_at || null
   };
@@ -245,10 +236,11 @@ async function signup(request, env) {
   ).bind(email, fullName, phone, churchRole, JSON.stringify(cleanServices(body.services)), hash, toB64(salt), now, now).run();
 
   const id = result.meta.last_row_id;
+  const recoveryCode = await setRecoveryCode(env.DB, id);
   const row = await env.DB.prepare('SELECT * FROM coordinators WHERE id = ?').bind(id).first();
   await log(env.DB, id, 'signup', row.is_admin ? 'First account, made Admin' : 'New coordinator');
   const cookie = await startSession(env.DB, id, request);
-  return json({ user: publicProfile(row) }, 201, { 'set-cookie': cookie });
+  return json({ user: publicProfile(row), recoveryCode: recoveryCode }, 201, { 'set-cookie': cookie });
 }
 
 async function login(request, env) {
@@ -326,7 +318,7 @@ async function currentPwLocked(env, email) {
   const fails = await env.DB.prepare('SELECT COUNT(*) AS n FROM login_attempts WHERE email = ? AND attempted_at > ?').bind(email, since).first();
   return !!(fails && fails.n >= MAX_FAILS);
 }
-const LOCKED_MSG = 'Too many wrong tries. Wait 15 minutes, or tap Email me a reset link.';
+const LOCKED_MSG = 'Too many wrong tries. Wait 15 minutes, then try again.';
 
 // Check the current password as soon as it is typed (My profile > Change password)
 async function checkCurrentPassword(request, env) {
@@ -407,17 +399,6 @@ async function adminAction(request, env, id, action) {
     if (!makeAdmin && lastAdmin) return json({ error: 'last_admin', message: 'You are the only admin. Make someone else admin first.' }, 400);
     await env.DB.prepare('UPDATE coordinators SET is_admin = ? WHERE id = ?').bind(makeAdmin ? 1 : 0, id).run();
     await log(env.DB, g.user.id, makeAdmin ? 'make_admin' : 'remove_admin', name);
-  } else if (action === 'reset-password') {
-    if (target.id === g.user.id) return json({ error: 'invalid', message: 'Use My profile to change your own password.' }, 400);
-    const temp = tempPassword();
-    const salt = randomBytes(16);
-    await env.DB.batch([
-      env.DB.prepare('UPDATE coordinators SET pw_hash = ?, pw_salt = ?, must_change_pw = 1 WHERE id = ?').bind(await hashPassword(temp, salt), toB64(salt), id),
-      env.DB.prepare('DELETE FROM sessions WHERE coordinator_id = ?').bind(id),
-      env.DB.prepare('DELETE FROM login_attempts WHERE email = ?').bind(target.email)
-    ]);
-    await log(env.DB, g.user.id, 'reset_pw', name);
-    return json({ ok: true, temporaryPassword: temp });
   } else {
     return json({ error: 'not_found' }, 404);
   }
@@ -433,78 +414,100 @@ async function activity(request, env) {
   return json({ activity: rows.results.map(function (r) { return { id: r.id, action: r.action, detail: r.detail, at: r.created_at, by: r.full_name || null }; }) });
 }
 
-// ---------- forgot password (email link) ----------
-async function forgotPassword(request, env) {
-  await ensureSchema(env.DB);
-  if (!mailReady(env)) {
-    return json({ error: 'email_off', message: 'Email reset is not set up yet. Ask an admin to reset your password in Coordinators.' }, 503);
-  }
-  const ip = request.headers.get('cf-connecting-ip') || 'local';
-  const since = new Date(Date.now() - 3600000).toISOString();
-  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM reset_requests WHERE ip = ? AND at > ?').bind(ip, since).first();
-  if (n && n.n >= RESET_REQUESTS_PER_HOUR) return json({ error: 'slow_down', message: 'Too many requests. Please wait an hour and try again.' }, 429);
-  await env.DB.prepare('INSERT INTO reset_requests (ip, at) VALUES (?, ?)').bind(ip, nowIso()).run();
-  await env.DB.prepare('DELETE FROM reset_requests WHERE at < ?').bind(since).run();
-
-  const body = await readJson(request);
-  const email = cleanText(body && body.email, 120).toLowerCase();
-  const done = json({ ok: true, message: 'If that email has an account, we have sent a reset link. Check your inbox and spam folder.' });
-  if (!email || email.indexOf('@') < 1) return done;
-  const row = await env.DB.prepare('SELECT id, full_name, status FROM coordinators WHERE email = ?').bind(email).first();
-  if (!row || row.status === 'disabled') return done; // same answer either way, so emails cannot be guessed
-
-  const token = toHex(randomBytes(32));
-  const now = new Date();
-  await env.DB.prepare('DELETE FROM password_resets WHERE coordinator_id = ? OR expires_at < ?').bind(row.id, now.toISOString()).run();
-  await env.DB.prepare('INSERT INTO password_resets (token_hash, coordinator_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
-    .bind(await sha256Hex(token), row.id, now.toISOString(), new Date(now.getTime() + RESET_MINUTES * 60000).toISOString()).run();
-  const link = new URL(request.url).origin + '/#reset=' + token;
-  try {
-    await sendMail(env, email, 'Reset your password - Church Scheduling System',
-      'Hi ' + row.full_name.split(' ')[0] + ',\n\n' +
-      'Someone asked to reset the password for your Church Scheduling System account.\n\n' +
-      'Tap this link to choose a new password. It works for ' + RESET_MINUTES + ' minutes and only once:\n' + link + '\n\n' +
-      'If you did not ask for this, you can ignore this email. Your password stays the same.\n\n' +
-      'Wesley Methodist Church Sibu · Worship Roster');
-  } catch (err) {
-    console.error('reset email failed', err);
-    return json({ error: 'email_failed', message: 'We could not send the email right now. Please try again later, or ask an admin to reset your password.' }, 502);
-  }
-  await log(env.DB, row.id, 'reset_requested', null);
-  return done;
+// ---------- forgot password: recovery codes ----------
+function makeRecoveryCode() {
+  const bytes = randomBytes(8);
+  let out = '';
+  for (let i = 0; i < 8; i++) out += CODE_LETTERS[bytes[i] % CODE_LETTERS.length];
+  return out.slice(0, 4) + '-' + out.slice(4);
 }
 
-async function resetPassword(request, env) {
+// What people type: any case, with or without the dash or spaces
+function normalizeCode(value) {
+  return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+}
+
+// Makes a new code for this coordinator (the old one stops working) and returns it to show once.
+async function setRecoveryCode(db, coordinatorId) {
+  const code = makeRecoveryCode();
+  const salt = randomBytes(16);
+  await db.prepare('UPDATE coordinators SET recovery_hash = ?, recovery_salt = ? WHERE id = ?')
+    .bind(await hashPassword(normalizeCode(code), salt), toB64(salt), coordinatorId).run();
+  return code;
+}
+
+async function recoveryFails(db, key, minutes) {
+  const since = new Date(Date.now() - minutes * 60000).toISOString();
+  const r = await db.prepare('SELECT COUNT(*) AS n FROM recovery_attempts WHERE k = ? AND at > ?').bind(key, since).first();
+  return r ? r.n : 0;
+}
+
+// Email + recovery code + new password. Same answer whether or not the email has an account.
+async function recoverPassword(request, env) {
   await ensureSchema(env.DB);
   const body = await readJson(request);
-  const token = body && typeof body.token === 'string' ? body.token : '';
-  const password = body && typeof body.password === 'string' ? body.password : '';
-  if (!/^[0-9a-f]{64}$/.test(token)) return json({ error: 'bad_link', message: 'This reset link does not work. Ask for a new one.' }, 400);
+  if (!body) return json({ error: 'bad_json' }, 400);
+  const email = cleanText(body.email, 120).toLowerCase();
+  const code = normalizeCode(body.code);
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!email || email.indexOf('@') < 1) return json({ error: 'invalid', message: 'Please type your email.' }, 400);
+  if (!code) return json({ error: 'invalid', message: 'Please type your recovery code.' }, 400);
   if (password.length < 8) return json({ error: 'invalid', message: 'Password must be at least 8 characters.' }, 400);
   if (password.length > 200) return json({ error: 'invalid', message: 'Password is too long.' }, 400);
-  const hash = await sha256Hex(token);
-  const row = await env.DB.prepare('SELECT coordinator_id, expires_at, used_at FROM password_resets WHERE token_hash = ?').bind(hash).first();
-  if (!row || row.used_at || row.expires_at < nowIso()) return json({ error: 'bad_link', message: 'This reset link has expired or was already used. Ask for a new one.' }, 400);
-  const user = await env.DB.prepare('SELECT id, status FROM coordinators WHERE id = ?').bind(row.coordinator_id).first();
-  if (!user || user.status === 'disabled') return json({ error: 'bad_link', message: 'This account is turned off. Ask an admin.' }, 400);
+
+  const ipKey = 'ip:' + (request.headers.get('cf-connecting-ip') || 'local');
+  const emailKey = 'email:' + email;
+  if (await recoveryFails(env.DB, emailKey, 15) >= RECOVERY_FAILS_PER_EMAIL || await recoveryFails(env.DB, ipKey, 60) >= RECOVERY_FAILS_PER_IP) {
+    return json({ error: 'locked', message: 'Too many tries. Wait 15 minutes, then try again.' }, 429);
+  }
+
+  const row = await env.DB.prepare('SELECT * FROM coordinators WHERE email = ?').bind(email).first();
+  let ok = false;
+  if (row && row.recovery_hash && row.status !== 'disabled') {
+    ok = sameString(await hashPassword(code, fromB64(row.recovery_salt)), row.recovery_hash);
+  } else {
+    await hashPassword(code, randomBytes(16)); // same work either way, so emails cannot be guessed
+  }
+  if (!ok) {
+    const now = nowIso();
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO recovery_attempts (k, at) VALUES (?, ?)').bind(emailKey, now),
+      env.DB.prepare('INSERT INTO recovery_attempts (k, at) VALUES (?, ?)').bind(ipKey, now),
+      env.DB.prepare('DELETE FROM recovery_attempts WHERE at < ?').bind(new Date(Date.now() - 86400000).toISOString())
+    ]);
+    return json({ error: 'wrong', message: 'That email and recovery code do not match. Check the code and try again.' }, 400);
+  }
+
   const salt = randomBytes(16);
   await env.DB.batch([
-    env.DB.prepare('UPDATE coordinators SET pw_hash = ?, pw_salt = ?, must_change_pw = 0 WHERE id = ?').bind(await hashPassword(password, salt), toB64(salt), user.id),
-    env.DB.prepare('UPDATE password_resets SET used_at = ? WHERE token_hash = ?').bind(nowIso(), hash),
-    env.DB.prepare('DELETE FROM sessions WHERE coordinator_id = ?').bind(user.id),
-    env.DB.prepare('DELETE FROM login_attempts WHERE email = (SELECT email FROM coordinators WHERE id = ?)').bind(user.id)
+    env.DB.prepare('UPDATE coordinators SET pw_hash = ?, pw_salt = ?, must_change_pw = 0, last_login_at = ? WHERE id = ?').bind(await hashPassword(password, salt), toB64(salt), nowIso(), row.id),
+    env.DB.prepare('DELETE FROM sessions WHERE coordinator_id = ?').bind(row.id),
+    env.DB.prepare('DELETE FROM login_attempts WHERE email = ?').bind(email),
+    env.DB.prepare('DELETE FROM recovery_attempts WHERE k = ?').bind(emailKey)
   ]);
-  await log(env.DB, user.id, 'password_reset', 'by email link');
-  const cookie = await startSession(env.DB, user.id, request);
-  const fresh = await env.DB.prepare('SELECT * FROM coordinators WHERE id = ?').bind(user.id).first();
-  return json({ user: publicProfile(fresh) }, 200, { 'set-cookie': cookie });
+  // The code is used up: make a new one to show once
+  const recoveryCode = await setRecoveryCode(env.DB, row.id);
+  await log(env.DB, row.id, 'password_reset', 'with recovery code');
+  const cookie = await startSession(env.DB, row.id, request);
+  const fresh = await env.DB.prepare('SELECT * FROM coordinators WHERE id = ?').bind(row.id).first();
+  return json({ user: publicProfile(fresh), recoveryCode: recoveryCode }, 200, { 'set-cookie': cookie });
 }
 
-// Local testing only (DEV_MAIL=1): read the captured emails
-async function devOutbox(env) {
-  if (env.DEV_MAIL !== '1') return json({ error: 'not_found' }, 404);
-  const rows = await env.DB.prepare('SELECT * FROM dev_outbox ORDER BY id DESC LIMIT 5').all().catch(function () { return { results: [] }; });
-  return json({ emails: rows.results || [] });
+// My profile: make a new recovery code (needs the current password; the old code stops working)
+async function newRecoveryCode(request, env) {
+  const g = await requireActive(request, env);
+  if (g.response) return g.response;
+  const body = await readJson(request);
+  const current = body && typeof body.currentPassword === 'string' ? body.currentPassword.slice(0, 200) : '';
+  if (await currentPwLocked(env, g.user.email)) return json({ error: 'locked', message: LOCKED_MSG }, 429);
+  const ok = !!current && sameString(await hashPassword(current, fromB64(g.user.pw_salt)), g.user.pw_hash);
+  if (!ok) {
+    await env.DB.prepare('INSERT INTO login_attempts (email, attempted_at) VALUES (?, ?)').bind(g.user.email, nowIso()).run();
+    return json({ error: 'wrong', message: 'Current password is wrong.' }, 400);
+  }
+  const recoveryCode = await setRecoveryCode(env.DB, g.user.id);
+  await log(env.DB, g.user.id, 'recovery_code', null);
+  return json({ recoveryCode: recoveryCode });
 }
 
 // Router for /api/auth/*, /api/profile*, /api/coordinators*, /api/activity. Returns null if not matched.
@@ -518,17 +521,15 @@ export async function handleAuthRoutes(request, env, path) {
   if (path === '/api/auth/login' && method === 'POST') return login(request, env);
   if (path === '/api/auth/logout' && method === 'POST') return logout(request, env);
   if (path === '/api/auth/me' && method === 'GET') return me(request, env);
-  if (path === '/api/auth/forgot' && method === 'POST') return forgotPassword(request, env);
-  if (path === '/api/auth/reset' && method === 'POST') return resetPassword(request, env);
-  if (path === '/api/auth/email-reset' && method === 'GET') return json({ on: mailReady(env) });
-  if (path === '/api/dev/outbox' && method === 'GET') return devOutbox(env);
+  if (path === '/api/auth/recover' && method === 'POST') return recoverPassword(request, env);
   if (path === '/api/profile' && method === 'PUT') return updateProfile(request, env);
   if (path === '/api/profile/password' && method === 'PUT') return changePassword(request, env);
   if (path === '/api/profile/check-password' && method === 'POST') return checkCurrentPassword(request, env);
+  if (path === '/api/profile/recovery-code' && method === 'POST') return newRecoveryCode(request, env);
   if (path === '/api/coordinators' && method === 'GET') return listCoordinators(request, env);
   if (path === '/api/activity' && method === 'GET') return activity(request, env);
 
-  const m = path.match(/^\/api\/coordinators\/(\d+)\/(approve|disable|enable|admin|reset-password)$/);
+  const m = path.match(/^\/api\/coordinators\/(\d+)\/(approve|disable|enable|admin)$/);
   if (m && method === 'POST') return adminAction(request, env, parseInt(m[1], 10), m[2]);
   return null;
 }

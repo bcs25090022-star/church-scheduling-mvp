@@ -21,7 +21,7 @@ async function leftoverEnglish(page) {
   const found = await page.evaluate((allowed) => {
     const out = new Set();
     const keep = (t) => {
-      let s = t.replace(/https?:\/\/\S+/g, ' ');
+      let s = t.replace(/https?:\/\/\S+/g, ' ').replace(/\b[A-Z0-9]{4}-[A-Z0-9]{4}\b/g, ' '); // links, recovery codes
       allowed.forEach((a) => { s = s.split(a).join(' '); });
       if (/[A-Za-z]{2,}/.test(s)) out.add(t.trim());
     };
@@ -57,11 +57,31 @@ test.describe('signed out', () => {
     await page.locator('#login-email').locator('xpath=ancestor::main').getByRole('button').filter({ hasText: /创建|注册/ }).first().click();
     await expect(page.locator('#su-name')).toBeVisible();
     found.signup = await leftoverEnglish(page);
+    // Forgot password (recovery code)
+    await page.goto('/');
+    await page.locator('button').filter({ hasText: '管理员' }).first().click();
+    await page.locator('#login-email').locator('xpath=ancestor::main').getByRole('button').filter({ hasText: '忘记密码' }).first().click();
+    await expect(page.locator('#fg-code')).toBeVisible();
+    found.forgot = await leftoverEnglish(page);
+    // Sign up, then the recovery code page
+    await page.goto('/');
+    await page.locator('button').filter({ hasText: '管理员' }).first().click();
+    await page.locator('#login-email').locator('xpath=ancestor::main').getByRole('button').filter({ hasText: /创建|注册/ }).first().click();
+    await page.fill('#su-name', 'Chen Zh');
+    await page.fill('#su-email', 'zh@test.local');
+    await page.fill('#su-phone', '1');
+    await page.fill('#su-role', 'x');
+    await page.fill('#su-password', 'password123');
+    await page.fill('#su-password2', 'password123');
+    await page.locator('#signup-form button[type=submit]').click();
+    await expect(page.locator('#recovery-code')).toBeVisible();
+    found.recoveryCode = (await leftoverEnglish(page)).filter((t) => t !== 'Chen Zh');
+    await page.context().clearCookies();
     await page.goto('/');
     await page.locator('button').filter({ hasText: '排班表' }).last().click();
     await expect(page.getByRole('button', { name: /下个月|Next month/ })).toBeVisible();
     found.publicRoster = await leftoverEnglish(page);
-    expect(found).toEqual({ start: [], login: [], signup: [], publicRoster: [] });
+    expect(found).toEqual({ start: [], login: [], signup: [], forgot: [], recoveryCode: [], publicRoster: [] });
   });
 });
 

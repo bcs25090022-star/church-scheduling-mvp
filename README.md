@@ -23,8 +23,7 @@ only approved coordinators can sign in.
 - The **first person to sign up becomes Admin** (this should be Miss Tian).
 - Everyone after that signs up, then waits until an admin taps **Approve** on
   the Coordinators page.
-- Forgot password: an admin taps **Reset password** and sends the temporary
-  password on WhatsApp; the coordinator chooses a new one at next login.
+- Forgot password: each coordinator has a **recovery code** (see below).
 - Volunteers do not have accounts. They get the roster PDF.
 - Passwords are hashed (PBKDF2-SHA256, 100,000 rounds); sessions last 14 days.
 
@@ -123,15 +122,12 @@ Problem it solves: the coordinator used to collect unavailable dates by WhatsApp
 - Each month keeps its own roster. Moving to another month never erases the one before. Any month shows its duty boxes, so names can be added by hand before or without Generate.
 - Generate fills Sundays and special events first, then other days, so the monthly limit is used where it matters most. Days that have already passed keep who was on them.
 
-## Forgot password by email
+## Forgot password: recovery codes
 
-Coordinators can tap **Forgot password?** on the log in page (or **Email me a reset link** in My profile). They get an email with a link that works once, for 30 minutes.
+No email is needed, so it costs nothing to run.
 
-To turn it on (once):
-1. Use a Gmail account for sending, e.g. a team Gmail. Turn on 2-Step Verification, then create an **App password** (Google Account > Security > App passwords).
-2. Cloudflare dashboard > Workers & Pages > church-scheduling-mvp > Settings > Variables and Secrets. Add two **Secrets**:
-   - `SMTP_USER` = the Gmail address
-   - `SMTP_PASS` = the 16-letter App password (no spaces)
-3. Save and deploy. Until these are set, the app says "Ask an admin to reset your password".
-
-Local testing: put `DEV_MAIL=1` in `.dev.vars`. Emails are kept in a table and can be read at `/api/dev/outbox` (only when DEV_MAIL=1).
+- When a coordinator creates an account, the app shows a **recovery code** once (like `K7QM-2XPA`). They save it or take a screenshot.
+- **Forgot password?** on the log in page: type the email, the recovery code and a new password. The code is then used up, a new one is shown to save, and they are logged in.
+- **My profile > Recovery code**: make a new code at any time (needs the current password). The old code stops working.
+- Accounts made before recovery codes existed are asked to save one right after they log in.
+- Only a hash of each code is stored. After 5 wrong tries for one email (or 10 from one device in an hour) the app waits 15 minutes.

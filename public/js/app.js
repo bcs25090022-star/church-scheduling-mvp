@@ -1725,7 +1725,7 @@
     activity: null,
     loadingAdmin: false,
     adminMsg: null,
-    tempPw: null,         // { name, pw }
+    newCode: null,        // recovery code to show once, then forget
     confirmKey: null
   };
 
@@ -1820,7 +1820,7 @@
     state = createEmptyState();
     auth.coordinators = null;
     auth.activity = null;
-    auth.tempPw = null;
+    auth.newCode = null;
     auth.profileMsg = null;
     auth.passwordMsg = null;
     auth.adminMsg = null;
@@ -1917,44 +1917,28 @@
       html =
         '<section class="panel" aria-labelledby="auth-title">' +
           '<h2 id="auth-title" class="panel-title">Forgot password</h2>' +
-          '<p class="panel-sub">Type the email you log in with. We will send you a link to choose a new password.</p>' +
+          '<p class="panel-sub">Type your email, the recovery code you saved when you made your account, and a new password.</p>' +
           '<form id="forgot-form" class="auth-form" novalidate>' +
             msgHtml(auth.message, auth.messageOk) +
-            '<div class="field"><label for="fg-email">Email</label><input id="fg-email" name="email" type="email" class="input" autocomplete="email" required value="' + escapeHtml(auth.forgotEmail || '') + '"></div>' +
-            '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Sending…' : 'Send reset link') + '</button>' +
-          '</form>' +
-        '</section>' +
-        '<button type="button" class="btn btn-secondary back-box" data-auth-mode="login">Back</button>';
-    } else if (m === 'forgot-sent') {
-      // Step 2 of the reset: same answer whether or not the email has an account
-      html =
-        '<section class="panel" aria-labelledby="auth-title">' +
-          '<h2 id="auth-title" class="panel-title">Check your email</h2>' +
-          '<p>If <strong>' + escapeHtml(auth.forgotEmail || '') + '</strong> has an account, we have sent it a link to choose a new password.</p>' +
-          '<p class="panel-sub">The link works for 30 minutes and only once. If you can\'t find it, check your spam folder.</p>' +
-          '<p class="auth-switch" style="text-align:left;"><button type="button" class="link-btn" data-auth-mode="forgot">Didn\'t get it? Send again</button></p>' +
-        '</section>' +
-        '<button type="button" class="btn btn-secondary back-box" data-auth-mode="login">Back to log in</button>';
-    } else if (m === 'reset-done') {
-      html =
-        '<section class="panel" aria-labelledby="auth-title">' +
-          '<h2 id="auth-title" class="panel-title">Password changed</h2>' +
-          '<p>Your new password is saved and you are now logged in. Any other devices were logged out.</p>' +
-          '<button type="button" class="btn btn-primary" id="reset-continue-btn" style="margin-top:10px;">Continue</button>' +
-        '</section>';
-    } else if (m === 'reset') {
-      html =
-        '<section class="panel" aria-labelledby="auth-title">' +
-          '<h2 id="auth-title" class="panel-title">Choose a new password</h2>' +
-          '<p class="panel-sub">Type your new password twice. After saving, you will be logged in.</p>' +
-          '<form id="reset-form" class="auth-form" novalidate>' +
-            msgHtml(auth.message, auth.messageOk) +
-            '<div class="field"><label for="rs-new">New password</label><input id="rs-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8" required><span class="form-note">At least 8 characters.</span></div>' +
-            '<div class="field"><label for="rs-new2">Confirm new password</label><input id="rs-new2" name="newPassword2" type="password" class="input" autocomplete="new-password" required></div>' +
+            '<div class="field"><label for="fg-email">Email</label><input id="fg-email" name="email" type="email" class="input" autocomplete="email" required></div>' +
+            '<div class="field"><label for="fg-code">Recovery code</label><input id="fg-code" name="code" class="input" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="e.g. K7QM-2XPA" required></div>' +
+            '<div class="field"><label for="fg-new">New password</label><input id="fg-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8" required><span class="form-note">At least 8 characters.</span></div>' +
+            '<div class="field"><label for="fg-new2">Confirm new password</label><input id="fg-new2" name="newPassword2" type="password" class="input" autocomplete="new-password" required></div>' +
             '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Saving…' : 'Save new password') + '</button>' +
           '</form>' +
         '</section>' +
-        '<p class="auth-switch"><button type="button" class="link-btn" data-auth-mode="forgot">Ask for a new link</button></p>';
+        '<button type="button" class="btn btn-secondary back-box" data-auth-mode="login">Back</button>';
+    } else if (m === 'recovery-code') {
+      // Shown once: after making an account, after a reset, or the first log in without a code
+      html =
+        '<section class="panel" aria-labelledby="auth-title">' +
+          '<h2 id="auth-title" class="panel-title">Save your recovery code</h2>' +
+          msgHtml(auth.message, auth.messageOk) +
+          '<p>If you forget your password, you can choose a new one with this code. Save it now, for example take a screenshot. It is shown only once.</p>' +
+          '<div class="temp-pw recovery-code" id="recovery-code">' + escapeHtml(auth.newCode || '') + '</div>' +
+          '<p class="panel-sub">Keep it private. You can make a new code any time in My profile.</p>' +
+          '<button type="button" class="btn btn-primary" id="code-saved-btn" style="margin-top:10px;">I have saved it</button>' +
+        '</section>';
     } else if (m === 'change') {
       html =
         '<section class="panel" aria-labelledby="auth-title">' +
@@ -1981,39 +1965,42 @@
   }
 
   function submitForgot(form) {
-    var email = form.email.value.trim();
-    auth.forgotEmail = email;
-    if (!email || email.indexOf('@') < 1) { showAuth('forgot', 'Please type your email.'); return; }
+    var data = { email: form.email.value.trim(), code: form.code.value.trim(), password: form.newPassword.value };
+    var p2 = form.newPassword2.value;
+    // Keep what was typed (except the passwords when they were the problem)
+    var keep = function (msg, keepPw) {
+      showAuth('forgot', msg);
+      var f = document.getElementById('forgot-form');
+      if (!f) return;
+      f.email.value = data.email; f.code.value = data.code;
+      if (keepPw) { f.newPassword.value = data.password; f.newPassword2.value = p2; }
+    };
+    if (!data.email || data.email.indexOf('@') < 1) { keep('Please type your email.', true); return; }
+    if (!data.code) { keep('Please type your recovery code.', true); return; }
+    if (data.password.length < 8) { keep('Password must be at least 8 characters.', false); return; }
+    if (data.password !== p2) { keep('The two passwords do not match.', false); return; }
     auth.busy = true; renderAuth();
-    api('POST', '/api/auth/forgot', { email: email }).then(function (r) {
-      if (r.ok) { showAuth('forgot-sent', ''); return; }
-      showAuth('forgot', (r.body && r.body.message) || 'Could not send. Please try again.', false);
-    }).catch(function () { showAuth('forgot', 'Could not reach the app. Check your internet connection.'); });
+    api('POST', '/api/auth/recover', data).then(function (r) {
+      if (!r.ok) { keep((r.body && r.body.message) || 'Could not save. Please try again.', true); return; }
+      auth.user = r.body.user;
+      resetAppData();
+      showCode(r.body.recoveryCode, 'Your new password is saved and you are logged in. Your old recovery code no longer works, so save this new one.');
+    }).catch(function () { keep('Could not reach the app. Check your internet connection.', true); });
   }
 
-  function submitReset(form) {
-    var p1 = form.newPassword.value, p2 = form.newPassword2.value;
-    // Keep what was typed when the problem is not the password itself
-    var keep = function (msg) {
-      showAuth('reset', msg);
-      var f = document.getElementById('reset-form');
-      if (f) { f.newPassword.value = p1; f.newPassword2.value = p2; }
-    };
-    if (p1.length < 8) { showAuth('reset', 'Password must be at least 8 characters.'); return; }
-    if (p1 !== p2) { showAuth('reset', 'The two passwords do not match.'); return; }
-    auth.busy = true; renderAuth();
-    api('POST', '/api/auth/reset', { token: auth.resetToken, password: p1 }).then(function (r) {
-      if (!r.ok) { showAuth('reset', (r.body && r.body.message) || 'Could not save. Please try again.'); return; }
-      auth.resetToken = null;
-      auth.busy = false;
-      history.replaceState(null, '', window.location.pathname + '#roster');
-      showAuth('reset-done', '');
-    }).catch(function () { keep('Could not reach the app. Check your internet connection.'); });
+  // Show a recovery code once; "I have saved it" goes on into the app
+  function showCode(code, message) {
+    auth.newCode = code;
+    showAuth('recovery-code', message || '', true);
   }
 
   document.addEventListener('click', function (e) {
-    if (e.target.closest && e.target.closest('#reset-continue-btn')) checkAuth();
+    if (!(e.target.closest && e.target.closest('#code-saved-btn'))) return;
+    auth.newCode = null;
+    if (auth.user) auth.user.hasRecoveryCode = true;
+    routeForUser();
   });
+
 
   function setAuthBusy(on) {
     auth.busy = on;
@@ -2032,6 +2019,14 @@
       if (r.ok) {
         auth.user = r.body.user;
         resetAppData();
+        if (!auth.user.hasRecoveryCode && !auth.user.mustChangePassword && auth.user.status === 'active') {
+          // Accounts made before recovery codes: make one now and ask them to save it
+          api('POST', '/api/profile/recovery-code', { currentPassword: password }).then(function (c) {
+            if (c.ok) showCode(c.body.recoveryCode, 'Your account has no recovery code yet, so we made one for you.');
+            else routeForUser();
+          }).catch(function () { routeForUser(); });
+          return;
+        }
         routeForUser();
         return;
       }
@@ -2086,6 +2081,7 @@
       if (r.ok) {
         auth.user = r.body.user;
         resetAppData();
+        if (r.body.recoveryCode) { showCode(r.body.recoveryCode, 'Your account is made.'); return; }
         routeForUser();
         return;
       }
@@ -2201,12 +2197,50 @@
             '<div class="field"><label for="pw-new">New password</label><input id="pw-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8" disabled><span class="form-note">At least 8 characters, different from your current one.</span></div>' +
             '<div class="field"><label for="pw-new2">Confirm new password</label><input id="pw-new2" name="newPassword2" type="password" class="input" autocomplete="new-password" disabled></div>' +
             '<div><button type="submit" class="btn btn-secondary" disabled>Change password</button></div>' +
-            '<p class="form-note" style="margin:0;">Forgot your current password? <button type="button" class="link-btn" id="pw-email-reset">Email me a reset link</button></p>' +
-            (ui.pwResetMsg ? '<p class="form-note" role="status" style="margin:0;font-weight:700;">' + escapeHtml(ui.pwResetMsg) + '</p>' : '') +
           '</div>' +
         '</form>' +
+      '</section>' + recoveryPanelHtml();
+  }
+
+  function recoveryPanelHtml() {
+    var code = ui.profileCode;
+    var msg = auth.codeMsg;
+    return '<section class="panel" aria-labelledby="code-heading">' +
+        '<h2 id="code-heading" class="panel-title">Recovery code</h2>' +
+        '<p class="panel-sub">If you forget your password, you can choose a new one with your recovery code. Making a new code stops the old one from working.</p>' +
+        (code
+          ? '<p style="margin:8px 0 4px;font-weight:700;">Your new recovery code. Save it now, for example take a screenshot. It is shown only once.</p>' +
+            '<div class="temp-pw recovery-code" id="profile-recovery-code">' + escapeHtml(code) + '</div>' +
+            '<div style="margin-top:10px;"><button type="button" class="btn btn-secondary btn-sm" id="profile-code-done">I have saved it</button></div>'
+          : '<form id="code-form" class="auth-form" novalidate>' +
+              msgHtml(msg && msg.text, msg && msg.ok) +
+              '<div class="pw-col">' +
+                '<div class="field"><label for="code-current">Current password</label><input id="code-current" name="currentPassword" type="password" class="input" autocomplete="current-password"></div>' +
+                '<div><button type="submit" class="btn btn-secondary">Make a new recovery code</button></div>' +
+              '</div>' +
+            '</form>') +
       '</section>';
   }
+
+  function submitNewCode(form) {
+    var cur = form.currentPassword.value;
+    if (!cur) { auth.codeMsg = { text: 'Please type your current password.', ok: false }; render(); return; }
+    api('POST', '/api/profile/recovery-code', { currentPassword: cur }).then(function (r) {
+      if (r.status === 401) { authLost(); return; }
+      if (r.ok) { ui.profileCode = r.body.recoveryCode; auth.codeMsg = null; if (auth.user) auth.user.hasRecoveryCode = true; }
+      else auth.codeMsg = { text: (r.body && r.body.message) || 'Could not make a new code.', ok: false };
+      render();
+    }).catch(function () {
+      auth.codeMsg = { text: 'Could not reach the app. Check your internet connection.', ok: false };
+      render();
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    if (!(e.target.closest && e.target.closest('#profile-code-done'))) return;
+    ui.profileCode = null;
+    render();
+  });
 
   function submitProfile(form) {
     var data = {
@@ -2311,7 +2345,6 @@
         buttons += '<button type="button" class="btn btn-primary btn-sm" data-coord-action="approve" data-coord-id="' + c.id + '">Approve</button>';
         buttons += '<button type="button" class="btn btn-secondary btn-sm" data-coord-action="disable" data-coord-id="' + c.id + '">' + confirmLabel('disable', 'Reject', 'Tap again to reject') + '</button>';
       } else if (c.status === 'active') {
-        buttons += '<button type="button" class="btn btn-secondary btn-sm" data-coord-action="reset-password" data-coord-id="' + c.id + '">' + confirmLabel('reset-password', 'Reset password', 'Tap again to reset') + '</button>';
         buttons += '<button type="button" class="btn btn-warn btn-sm" data-coord-action="disable" data-coord-id="' + c.id + '">' + confirmLabel('disable', 'Turn off account', 'Tap again to turn off') + '</button>';
       } else {
         buttons += '<button type="button" class="btn btn-secondary btn-sm" data-coord-action="enable" data-coord-id="' + c.id + '">Turn on account</button>';
@@ -2334,14 +2367,6 @@
     var pending = auth.coordinators.filter(function (c) { return c.status === 'pending'; });
     var others = auth.coordinators.filter(function (c) { return c.status !== 'pending'; });
     var html = '';
-    if (auth.tempPw) {
-      html += '<section class="panel" aria-labelledby="temp-heading">' +
-        '<h2 id="temp-heading" class="panel-title">Temporary password for ' + escapeHtml(auth.tempPw.name) + '</h2>' +
-        '<div class="temp-pw">' + escapeHtml(auth.tempPw.pw) + '</div>' +
-        '<p class="panel-sub" style="margin-top:8px;">Send it to them on WhatsApp. They will choose their own password when they log in. This is shown only once.</p>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="temp-done-btn">Done</button>' +
-      '</section>';
-    }
     if (auth.adminMsg) html += msgHtml(auth.adminMsg.text, auth.adminMsg.ok);
     // Shown only when someone is waiting, so the page stays short
     if (pending.length) html += '<section class="panel" aria-labelledby="pending-heading">' +
@@ -2371,21 +2396,17 @@
     var id = btn.getAttribute('data-coord-id');
     var action = btn.getAttribute('data-coord-action');
     var key = id + ':' + action;
-    if ((action === 'disable' || action === 'reset-password') && auth.confirmKey !== key) {
+    if (action === 'disable' && auth.confirmKey !== key) {
       auth.confirmKey = key;
       render();
       return;
     }
     auth.confirmKey = null;
     var body = action === 'admin' ? { isAdmin: btn.getAttribute('data-make-admin') === '1' } : {};
-    var target = (auth.coordinators || []).filter(function (c) { return String(c.id) === id; })[0];
     btn.disabled = true;
     api('POST', '/api/coordinators/' + id + '/' + action, body).then(function (r) {
       if (r.status === 401) { authLost(); return; }
       auth.adminMsg = r.ok ? null : { text: r.body.message || 'That did not work. Please try again.', ok: false };
-      if (r.ok && action === 'reset-password') {
-        auth.tempPw = { name: target ? target.fullName : 'this coordinator', pw: r.body.temporaryPassword };
-      }
       if (r.ok && action === 'admin' && auth.user && String(auth.user.id) === id) {
         auth.user.isAdmin = body.isAdmin;
       }
@@ -2418,7 +2439,6 @@
       });
       return true;
     }
-    if (target.closest('#temp-done-btn')) { auth.tempPw = null; render(); return true; }
     var coordBtn = target.closest('[data-coord-action]');
     if (coordBtn) { runCoordAction(coordBtn); return true; }
     if (auth.confirmKey) { auth.confirmKey = null; if (ui.route === 'coordinators') render(); }
@@ -2432,9 +2452,9 @@
       'signup-form': submitSignup,
       'change-form': submitForcedChange,
       'forgot-form': submitForgot,
-      'reset-form': submitReset,
       'profile-form': submitProfile,
-      'password-form': submitPassword
+      'password-form': submitPassword,
+      'code-form': submitNewCode
     };
     var fn = handlers[form.id];
     if (!fn) return;
@@ -4028,13 +4048,6 @@
 
   // ---------- start ----------
   function startApp() {
-    var rs = window.location.hash.match(/^#reset=([0-9a-f]{64})$/);
-    if (rs) {
-      auth.resetToken = rs[1];
-      history.replaceState(null, '', window.location.pathname);
-      showAuth('reset', '');
-      return;
-    }
     var m = window.location.hash.match(/^#v=([0-9a-f]{64})$/);
     if (m) {
       history.replaceState(null, '', window.location.pathname);
@@ -4744,15 +4757,8 @@
     if (e.target.closest && e.target.closest('#profile-edit-btn')) { ui.profileEdit = true; auth.profileMsg = null; render(); var n = document.getElementById('pf-name'); if (n) n.focus(); return; }
     if (e.target.closest && e.target.closest('#profile-cancel-btn')) { ui.profileEdit = false; auth.profileMsg = null; render(); return; }
   });
-  window.addEventListener('hashchange', function () { if (window.location.hash !== '#profile') { ui.profileEdit = false; ui.pwResetMsg = ''; } });
-  document.addEventListener('click', function (e) {
-    if (!(e.target.closest && e.target.closest('#pw-email-reset')) || !auth.user) return;
-    ui.pwResetMsg = 'Sending…'; render();
-    api('POST', '/api/auth/forgot', { email: auth.user.email }).then(function (r) {
-      ui.pwResetMsg = r.ok ? 'We sent a reset link to ' + auth.user.email + '. Check your inbox and spam folder.' : ((r.body && r.body.message) || 'Could not send. Please try again.');
-      render();
-    }).catch(function () { ui.pwResetMsg = 'Could not reach the app. Check your internet connection.'; render(); });
-  });
+  window.addEventListener('hashchange', function () { if (window.location.hash !== '#profile') { ui.profileEdit = false; ui.profileCode = null; auth.codeMsg = null; } });
+
 
   // ---------- Language: English / 中文 (all screen text; typed-in names and details stay as typed) ----------
   var LANG_KEY = 'wmc-lang';
@@ -4816,6 +4822,21 @@
     '1st Sunday of Advent': '将临期第一主日', '2nd Sunday of Advent': '将临期第二主日', '3rd Sunday of Advent': '将临期第三主日', '4th Sunday of Advent': '将临期第四主日',
     // login, sign-up, password
     'For church coordinators who plan the roster.': '供安排排班的教会协调员使用。',
+    // Recovery codes
+    'Recovery code': '恢复码', 'Save your recovery code': '请保存您的恢复码', 'I have saved it': '我已保存',
+    'Type your email, the recovery code you saved when you made your account, and a new password.': '请输入您的电邮、创建账户时保存的恢复码，以及新密码。',
+    'If you forget your password, you can choose a new one with this code. Save it now, for example take a screenshot. It is shown only once.': '如果忘记密码，您可以用这个恢复码设定新密码。请现在保存，例如截图。它只会显示一次。',
+    'Keep it private. You can make a new code any time in My profile.': '请不要给别人看。您可以随时在“我的资料”中制作新的恢复码。',
+    'If you forget your password, you can choose a new one with your recovery code. Making a new code stops the old one from working.': '如果忘记密码，您可以用恢复码设定新密码。制作新的恢复码后，旧的就不能再用。',
+    'Your new recovery code. Save it now, for example take a screenshot. It is shown only once.': '这是您的新恢复码。请现在保存，例如截图。它只会显示一次。',
+    'Make a new recovery code': '制作新的恢复码', 'Could not make a new code.': '无法制作新的恢复码。',
+    'Please type your recovery code.': '请输入您的恢复码。', 'e.g. K7QM-2XPA': '例如 K7QM-2XPA',
+    'Your account is made.': '您的账户已创建。',
+    'Your new password is saved and you are logged in. Your old recovery code no longer works, so save this new one.': '新密码已保存，您已登录。旧的恢复码不能再用，请保存这个新的恢复码。',
+    'Your account has no recovery code yet, so we made one for you.': '您的账户还没有恢复码，所以我们为您制作了一个。',
+    'That email and recovery code do not match. Check the code and try again.': '电邮和恢复码不相符。请检查恢复码后再试。',
+    'Too many wrong tries. Wait 15 minutes, then try again.': '错误次数太多。请等 15 分钟再试。',
+    'Password is too long.': '密码太长。',
     'Forgot password?': '忘记密码？', 'Forgot password': '忘记密码', 'New coordinator?': '新协调员？', 'New coordinator? Create an account': '新协调员？创建账户',
     'Already have an account?': '已经有账户？', 'Back to log in': '返回登录', 'Log in with this email': '用这个电邮登录',
     'Create a coordinator account': '创建协调员账户', 'At least 8 characters.': '至少 8 个字符。',
