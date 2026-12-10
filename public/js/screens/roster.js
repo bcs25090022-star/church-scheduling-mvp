@@ -1,11 +1,15 @@
+import { onClick } from '../app/clicks.js';
+import { render } from '../app/render.js';
 import { ROLES, SERVICES } from '../core/config.js';
-import { buildWhatsAppText } from '../core/export.js';
+import { buildRosterPdf, buildWhatsAppText, getDownloads } from '../core/export.js';
 import { escapeHtml, formatMonthTitle, formatShortSun, getSundaysOfMonth } from '../core/format.js';
+import { generateRosterForMonth } from '../core/generate.js';
 import { computeDutyCounts, computeSundayCounts, getMemberById, getRosterDates, getRosterSlotKeys, getServicesForDate, getSlotWarnings, isSundayIso, makeSlotKey } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
-import { coordCalendarHtml, dayPanelHtml } from './roster-calendar.js';
+import { saveState } from '../core/sync.js';
 import { pickCalDate } from '../ui/calendar.js';
 import { getLiturgicalInfo, renderAdventWreathSvg, renderDoveSvg, renderRoleIcon, renderTowerWatermarkSvg } from '../ui/church-year.js';
+import { coordCalendarHtml, dayPanelHtml } from './roster-calendar.js';
 
 export function renderRosterScreen() {
   var hasMatchingRoster = Boolean(state.roster && state.roster.month === state.month);
@@ -268,4 +272,72 @@ export function renderRosterScreen() {
     dayPanelHtml(calDate, cardsHtml, true) +
     '<div class="lower-panels">' + workloadPanel + whatsappPanel + '</div>'
   );
+}
+
+function showCopyFallback(text) {
+  ui.copyStatus = 'Press Ctrl+C or long-press to copy';
+  ui.copyFallbackText = text;
+  render();
+  var ta = document.getElementById('wa-fallback-textarea');
+  if (ta) {
+    ta.focus();
+    ta.select();
+  }
+}
+
+// Roster buttons: generate, download PDF, copy WhatsApp text
+export function rosterClicks() {
+  // Generate roster
+  onClick('#generate-btn, #empty-generate-btn', function () {
+    state.roster = generateRosterForMonth(state.month);
+    state.rosters[state.month] = state.roster;
+    ui.justGenerated = true;
+    ui.copyStatus = '';
+    ui.copyFallbackText = '';
+    saveState();
+    render();
+    ui.justGenerated = false;
+  });
+  // Download PDF
+  onClick('#download-pdf-btn', function () {
+    if (!state.roster) return;
+    ui.copyStatus = '';
+    var doc = buildRosterPdf(state.roster);
+    if (!doc) {
+      ui.pdfStatus = 'The PDF maker is still loading. Check your internet connection and try again.';
+      render();
+      return;
+    }
+    var fname = 'Church-Roster-' + state.roster.month + '.pdf';
+    getDownloads().then(function (dl) {
+      if (dl) {
+        return dl.save({ filename: fname, data: doc.output('blob') }).then(function () {
+          ui.pdfStatus = 'Downloaded ' + fname + '.';
+        }, function (err) {
+          ui.pdfStatus = err && err.code === 'declined'
+            ? 'Download cancelled.'
+            : 'This view cannot save files. Open the page in a web browser to download the PDF.';
+        });
+      }
+      doc.save(fname);
+      ui.pdfStatus = 'Downloaded ' + fname + '.';
+    }).then(render);
+  });
+  // Copy WhatsApp text
+  onClick('#copy-wa-btn', function () {
+    if (!state.roster) return;
+    var text = buildWhatsAppText(state.roster);
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).then(function () {
+        ui.pdfStatus = '';
+        ui.copyStatus = 'Copied as text. Paste it into WhatsApp.';
+        ui.copyFallbackText = '';
+        render();
+      }).catch(function () {
+        showCopyFallback(text);
+      });
+    } else {
+      showCopyFallback(text);
+    }
+  });
 }

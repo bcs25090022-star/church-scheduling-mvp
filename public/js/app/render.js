@@ -1,15 +1,11 @@
 import { getRouteFromHash, state, syncNavTabs, ui } from '../core/state.js';
 import { renderSyncBar, sync } from '../core/sync.js';
 import { vol, volData } from '../core/volunteer-data.js';
-import { renderAvailabilityScreen } from '../screens/absences.js';
 import { decorateMembers, decorateRoster, renderAvailabilityPage } from '../screens/availability.js';
-import { renderCoordinatorsScreen } from '../screens/coordinators.js';
-import { renderMembersScreen } from '../screens/members.js';
-import { renderProfileScreen } from '../screens/profile.js';
-import { renderRosterScreen } from '../screens/roster.js';
 import { renderVolunteer } from '../screens/volunteer.js';
 import { updateMenu } from '../ui/menu.js';
 import { renderSlotModal } from '../ui/slot-editor.js';
+import { screenFor } from './router.js';
 
 // Draws the coordinator screen for the current route (renderSignedIn and render wrap it)
 function renderScreens() {
@@ -19,17 +15,7 @@ function renderScreens() {
   var container = document.getElementById('app-view');
   if (!container) return;
 
-  if (ui.route === 'members') {
-    container.innerHTML = renderMembersScreen();
-  } else if (ui.route === 'availability') {
-    container.innerHTML = renderAvailabilityScreen();
-  } else if (ui.route === 'profile') {
-    container.innerHTML = renderProfileScreen();
-  } else if (ui.route === 'coordinators') {
-    container.innerHTML = renderCoordinatorsScreen();
-  } else {
-    container.innerHTML = renderRosterScreen();
-  }
+  container.innerHTML = screenFor(ui.route)();
 
   if (ui.editingSlotKey) {
     renderSlotModal();

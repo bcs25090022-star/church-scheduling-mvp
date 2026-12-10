@@ -100,8 +100,6 @@ function updateNavForUser() {
   var isAdmin = !!(auth.user && auth.user.isAdmin);
   var navCoord = document.getElementById('nav-coordinators');
   if (navCoord) navCoord.hidden = !isAdmin;
-  var resetBtn = document.getElementById('reset-sample-btn');
-  if (resetBtn) resetBtn.style.display = isAdmin ? '' : 'none';
 }
 
 function enterApp() {

@@ -44,7 +44,6 @@ export function init2() {
     pairB: '',
     pairType: 'together',
     pairError: '',
-    confirmReset: false,
     copyStatus: '',
     copyFallbackText: '',
     pdfStatus: '',
