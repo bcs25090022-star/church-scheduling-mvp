@@ -4100,7 +4100,13 @@
           f.phone.value = data.phone;
           f.churchRole.value = data.churchRole;
           f.querySelectorAll('input[name="su-svc"]').forEach(function (el) { el.checked = data.services.indexOf(parseInt(el.value, 10)) > -1; });
+          // Keep the passwords unless they were the problem
+          if (!/password/i.test(auth.message)) { f.password.value = data.password; f.password2.value = password2; }
+          // Show the message where the person can see it
+          var msg = f.querySelector('.form-msg');
+          if (msg) msg.scrollIntoView({ behavior: 'smooth', block: 'center' });
         };
+        var password2 = form.password2.value;
         if (problem) { auth.message = problem; auth.messageOk = false; renderAuth(); keep(); return; }
         setAuthBusy(true);
         api('POST', '/api/auth/signup', data).then(function (r) {
