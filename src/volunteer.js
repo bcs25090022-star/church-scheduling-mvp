@@ -20,6 +20,11 @@ import {
   json, sameOrigin, requireActive, ensureSchema,
   getCookie, sha256Hex, randomBytes, toHex, readJson
 } from './auth.js';
+import {
+  ROLES, OLD_ROLE, datesOf, allDaysOf, isSunday, slotKeysOf, servicesOf as sharedServicesOf
+} from '../public/js/shared/roster-rules.js';
+
+export { datesOf };
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS volunteer_links (
@@ -83,17 +88,6 @@ const NAME_TRIES_PER_15_MIN = 10;
 const VOL_SESSION_DAYS = 60;
 const WRITES_PER_HOUR = 120;
 
-// Same roles and services as the page (public/index.html)
-const ROLES = [
-  // The 5 duty areas from our Gate 1 interview
-  { id: 'lit', name: 'Liturgist', slots: 1 },
-  { id: 'pt', name: 'Praise team', slots: 1 },
-  { id: 'sr', name: 'Scripture reader', slots: 1 },
-  { id: 'us', name: 'Usher', slots: 1 },
-  { id: 'av', name: 'AV booth', slots: 1 }
-];
-// Older data used 7 roles
-const OLD_ROLE = { wl: 'pt', pia: 'pt', pa: 'av', pc: 'av' };
 function fixMemberRoles(state) {
   if (!state) return state;
   (state.members || []).forEach(function (m) {
@@ -106,8 +100,6 @@ function fixMemberRoles(state) {
   });
   return state;
 }
-const SERVICES = ['7:30 am', '5:00 pm'];
-
 let ready = false;
 async function ensureVolSchema(db) {
   await ensureSchema(db);
@@ -118,74 +110,24 @@ async function ensureVolSchema(db) {
 
 function nowIso() { return new Date().toISOString(); }
 
-// ---------- roster helpers (kept in step with the page) ----------
-function sundaysOf(month) {
-  const [y, m] = month.split('-').map(Number);
-  const out = [];
-  const d = new Date(Date.UTC(y, m - 1, 1));
-  while (d.getUTCMonth() === m - 1) {
-    if (d.getUTCDay() === 0) out.push(d.toISOString().slice(0, 10));
-    d.setUTCDate(d.getUTCDate() + 1);
-  }
-  return out;
-}
-
+// ---------- roster helpers (the rules themselves are in public/js/shared/roster-rules.js) ----------
 function parseKey(key) {
   const p = String(key).split('|');
   return { date: p[0], service: p[1], roleId: p[2], slot: Number(p[3]) };
 }
 
-function eventsOf(month, state) {
-  return ((state && state.events) || []).filter(function (e) { return e && typeof e.date === 'string' && e.date.slice(0, 7) === month; });
-}
-
-// The two regular services are on Sundays only (Esther, 10 Dec 2026). Other days have only the services and events an admin adds.
-function everyDay() { return false; }
-
-// Service days (every day, or Sundays only) plus any event days, in date order
-export function datesOf(month, state) {
-  const out = everyDay(state) ? allDaysOf(month) : sundaysOf(month);
-  eventsOf(month, state).forEach(function (e) { if (out.indexOf(e.date) === -1) out.push(e.date); });
-  return out.sort();
-}
-
-function isSunday(iso) { return new Date(iso + 'T00:00:00Z').getUTCDay() === 0; }
-
-// The services held on a date: the two Sunday services, plus any events that day
+// The services held on a date, with the labels volunteers see
 export function servicesOf(date, state) {
-  const out = [];
-  if (isSunday(date) || everyDay(state)) {
-    SERVICES.forEach(function (label, i) {
-      out.push({ sid: String(i), label: label + ' service', roles: ROLES.map(function (r) { return { id: r.id, count: r.slots }; }) });
-    });
-  }
-  ((state && state.events) || []).filter(function (e) { return e.date === date; }).forEach(function (e) {
-    out.push({
-      sid: 'e:' + e.id,
-      label: e.name + (e.time ? ' (' + e.time + ')' : ''),
-      roles: (e.roles || []).filter(function (x) { return ROLES.some(function (r) { return r.id === x.roleId; }) && x.count > 0; })
-        .map(function (x) { return { id: x.roleId, count: Math.min(10, x.count) }; })
-    });
+  return sharedServicesOf(date, state).map(function (svc) {
+    const label = svc.event ? svc.event.name + (svc.time ? ' (' + svc.time + ')' : '') : svc.time + ' service';
+    return { sid: svc.sid, label: label, roles: svc.roles };
   });
-  return out;
-}
-
-function slotKeysOf(month, state) {
-  const keys = [];
-  datesOf(month, state).forEach(function (date) {
-    servicesOf(date, state).forEach(function (svc) {
-      svc.roles.forEach(function (r) {
-        for (let i = 0; i < r.count; i++) keys.push(date + '|' + svc.sid + '|' + r.id + '|' + i);
-      });
-    });
-  });
-  return keys;
 }
 
 function roleName(roleId, slot, count) {
   const r = ROLES.find(function (x) { return x.id === roleId; });
   if (!r) return roleId;
-  return (count || r.slots) > 1 ? r.name + ' ' + (slot + 1) : r.name;
+  return (count || r.slotsPerService) > 1 ? r.name + ' ' + (slot + 1) : r.name;
 }
 
 function serviceLabel(date, service, state) {
@@ -384,14 +326,6 @@ function monthNowMY() { return todayMY().slice(0, 7); }
 function aheadMonths() {
   const out = [monthNowMY()];
   while (out.length < AHEAD_MONTHS) out.push(nextMonth(out[out.length - 1]));
-  return out;
-}
-
-function allDaysOf(month) {
-  const [y, m] = month.split('-').map(Number);
-  const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const out = [];
-  for (let d = 1; d <= n; d++) out.push(month + '-' + String(d).padStart(2, '0'));
   return out;
 }
 

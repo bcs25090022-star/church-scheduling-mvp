@@ -2,17 +2,9 @@ var STORAGE_KEY = 'church-scheduling-v3';
 
 export var THEME_KEY = 'wmc-roster-theme';
 
-export var ROLES = [
-  // The 5 duty areas from our Gate 1 interview (E06, E07)
-  { id: 'lit', name: 'Liturgist', slotsPerService: 1, icon: 'lit' },
-  { id: 'pt', name: 'Praise team', slotsPerService: 1, icon: 'wl' },
-  { id: 'sr', name: 'Scripture reader', slotsPerService: 1, icon: 'sr' },
-  { id: 'us', name: 'Usher', slotsPerService: 1, icon: 'us' },
-  { id: 'av', name: 'AV booth', slotsPerService: 1, icon: 'pa' }
-];
-
-// Older data used 7 roles. Map them to the 5 duty areas.
-var OLD_ROLE = { wl: 'pt', pia: 'pt', pa: 'av', pc: 'av' };
+// Roles, old role ids and service times are shared with the server
+import { ROLES, OLD_ROLE, SERVICES } from '../shared/roster-rules.js';
+export { ROLES, SERVICES };
 
 function newRoleId(id) { return OLD_ROLE[id] || id; }
 
@@ -76,8 +68,6 @@ export function migrateRoles(st) {
   }
   return st;
 }
-
-export var SERVICES = ['7:30 am', '5:00 pm'];
 
 // WMC's own groups, from our Gate 1 interview (E06, 16:13–18:20)
 export var STAGES = ['Sunday School', 'Youth', 'Young adults', 'Young parents', 'Adults', 'Senior adults'];
