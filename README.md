@@ -60,6 +60,17 @@ npm test
 
 GitHub runs both on every pull request (the **Tests** check). Do not merge while it is red.
 
+## Staging (try a change before it goes live)
+
+Every branch pushed to GitHub gets its own preview site from Cloudflare (the **Workers Builds** check on the pull
+request links to it in the Cloudflare dashboard). Its address is
+`https://<branch-name>-church-scheduling-mvp.bcs25090022.workers.dev`.
+
+Previews use the separate test database `church-scheduling` (see `previews` in `wrangler.jsonc`), so trying a change
+never touches the real church data. The preview starts with that database's own test accounts and data.
+
+Only merging into `main` changes the live site.
+
 ## Volunteers (Sprint 1)
 
 Volunteers do not create accounts. On the **Members** page a coordinator taps **Get link** and sends the
