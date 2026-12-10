@@ -12,10 +12,7 @@ const ALLOWED = [
 
 // Known gaps on the live site (10 Dec 2026), to be fixed in their own pull request.
 // Remove a line here once it is fixed; the test then makes sure it stays fixed.
-const KNOWN_GAPS = [
-  /^\d+月\d+日 星期.(, )?\d+ not available(, roster clash)?$/, // Availability calendar day, read-aloud label
-  /^Updated by them /                                       // Availability: who changed it, with time
-];
+const KNOWN_GAPS = [];
 
 async function leftoverEnglish(page) {
   const found = await page.evaluate((allowed) => {
