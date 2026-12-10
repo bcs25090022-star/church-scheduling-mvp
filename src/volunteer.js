@@ -139,7 +139,8 @@ function eventsOf(month, state) {
   return ((state && state.events) || []).filter(function (e) { return e && typeof e.date === 'string' && e.date.slice(0, 7) === month; });
 }
 
-function everyDay(state) { return !state || state.serviceDays !== 'sun'; }
+// The two regular services are on Sundays only (Esther, 10 Dec 2026). Other days have only the services and events an admin adds.
+function everyDay() { return false; }
 
 // Service days (every day, or Sundays only) plus any event days, in date order
 export function datesOf(month, state) {
