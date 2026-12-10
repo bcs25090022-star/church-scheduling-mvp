@@ -5178,8 +5178,8 @@
       (missing.length ? '\n\n（尚未回复：' + missing.map(function (m) { return m.name; }).join('、') + '）' : '') +
       '\n\n' + window.location.origin + '/';
   }
+  var ZH_ACTIONS = { signup: '创建了账户', login: '登录了', roster_save: '更改了排班表', approve: '批准了', disable: '停用了', enable: '启用了', make_admin: '设为管理员：', remove_admin: '取消管理员：', reset_pw: '重设了密码：', password_change: '更改了自己的密码', profile_edit: '更新了资料', clear_data: '删除了所有教会资料' };
   if (curLang === 'zh') {
-    var ZH_ACTIONS = { signup: '创建了账户', login: '登录了', roster_save: '更改了排班表', approve: '批准了', disable: '停用了', enable: '启用了', make_admin: '设为管理员：', remove_admin: '取消管理员：', reset_pw: '重设了密码：', password_change: '更改了自己的密码', profile_edit: '更新了资料', clear_data: '删除了所有教会资料' };
     Object.keys(ZH_ACTIONS).forEach(function (k) { ACTION_WORDS[k] = ZH_ACTIONS[k]; });
   }
   var ZH_ATTRS = ['placeholder', 'aria-label', 'title'];
