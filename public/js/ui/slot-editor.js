@@ -1,6 +1,9 @@
+import { onClick, onClickWhen } from '../app/clicks.js';
+import { render } from '../app/render.js';
 import { escapeHtml, formatShortSun } from '../core/format.js';
 import { computeDutyCounts, computeSundayCounts, getMemberById, getPartners, getRoleById, getSlotWarnings, isMemberAwayOnDate, parseSlotKey, servesAt, serviceLabelFor } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
+import { saveState } from '../core/sync.js';
 
 // Slot Editor Modal
 export function openSlotModal(slotKey, triggerEl) {
@@ -164,4 +167,67 @@ export function renderSlotModal() {
       (allClash ? '<p class="no-free">No free ' + escapeHtml(role.name.toLowerCase()) + ' this day. Everyone below has a clash, so pick carefully or ask someone new.</p>' : '') +
       '<div class="swap-list">' + swapHtml + '</div>' +
     '</div>';
+}
+
+// Slot editor buttons: open, close, mark away, clear, pick a replacement
+export function slotEditorClicks() {
+  // Open slot editor
+  onClick('[data-slot-key]', function (slotBtn) {
+    openSlotModal(slotBtn.getAttribute('data-slot-key'), slotBtn);
+  });
+  // Modal close
+  onClickWhen(function (target) {
+    if (!target.closest('#modal-close-btn') && target.id !== 'slot-modal') return false;
+    closeSlotModal();
+    return true;
+  });
+  // Modal: Mark away this Sunday (keeps editor open)
+  onClick('#modal-mark-away-btn', function () {
+    if (!ui.editingSlotKey || !state.roster) return;
+    var info = parseSlotKey(ui.editingSlotKey);
+    var personId = state.roster.cells[ui.editingSlotKey];
+    if (!personId) return;
+
+    if (!isMemberAwayOnDate(personId, info.date)) {
+      state.away.push({
+        id: 'a' + Date.now() + Math.random().toString(36).slice(2, 6),
+        memberId: personId,
+        from: info.date,
+        to: info.date,
+        note: 'Marked absent on roster'
+      });
+    }
+
+    // Clear all of that person's slots on that Sunday
+    Object.keys(state.roster.cells).forEach(function (k) {
+      if (k.indexOf(info.date + '|') === 0 && state.roster.cells[k] === personId) {
+        state.roster.cells[k] = null;
+      }
+    });
+
+    ui.copyStatus = '';
+    ui.copyFallbackText = '';
+    saveState();
+    render();
+  });
+  // Modal: Clear this slot
+  onClick('#modal-clear-slot-btn', function () {
+    if (!ui.editingSlotKey || !state.roster) return;
+    state.roster.cells[ui.editingSlotKey] = null;
+    ui.copyStatus = '';
+    ui.copyFallbackText = '';
+    saveState();
+    closeSlotModal();
+    render();
+  });
+  // Modal: Pick replacement
+  onClick('[data-pick-member]', function (pickBtn) {
+    if (!ui.editingSlotKey || !state.roster) return;
+    state.roster.cells[ui.editingSlotKey] = pickBtn.getAttribute('data-pick-member');
+    ui.copyStatus = '';
+    ui.copyFallbackText = '';
+    saveState();
+    closeSlotModal();
+    render();
+  });
 }

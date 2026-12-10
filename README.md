@@ -16,6 +16,8 @@ only approved coordinators can sign in.
 | `public/js/main.js` | Starts the app: loads the modules and runs their start-up steps in order |
 | `public/js/shared/roster-rules.js` | Roles, service times, roster days and slot keys. Used by both the website and the server, so a rule is changed in one place |
 | `public/js/core/` | Data, saving, dates, roster rules, roster generation, PDF and WhatsApp export |
+| `public/js/app/router.js` | Which screen draws each page. A new screen is one line here |
+| `public/js/app/clicks.js` | The one click listener for coordinator screens; each screen adds its buttons with `onClick` |
 | `public/js/screens/` | One file per screen (roster, members, availability, events, profile…) |
 | `public/js/ui/` | Pieces used by many screens (calendar, clock picker, sign in pop-up, menu, theme) |
 | `public/js/auth/`, `public/js/events/`, `public/js/app/` | Sign in forms, click and form handlers, page start-up |

@@ -1,33 +1,20 @@
+import { handleClick, onClick, onClickWhen } from '../app/clicks.js';
 import { render } from '../app/render.js';
 import { submitForcedChange, submitForgot, submitLogin, submitSignup } from '../auth/forms.js';
 import { auth } from '../auth/session.js';
-import { createEmptyState, linkRosters } from '../core/config.js';
-import { buildRosterPdf, buildWhatsAppText, getDownloads } from '../core/export.js';
+import { linkRosters } from '../core/config.js';
 import { clampCap } from '../core/format.js';
-import { generateRosterForMonth } from '../core/generate.js';
-import { getMemberById, isMemberAwayOnDate, parseSlotKey } from '../core/rules.js';
-import { getRouteFromHash, setState, state, ui } from '../core/state.js';
+import { getMemberById } from '../core/rules.js';
+import { getRouteFromHash, state, ui } from '../core/state.js';
 import { pushToServer, saveState } from '../core/sync.js';
 import { vol } from '../core/volunteer-data.js';
+import { absencesClicks } from '../screens/absences.js';
 import { handleAuthClick } from '../screens/coordinators.js';
+import { membersClicks } from '../screens/members.js';
 import { submitNewCode, submitPassword, submitProfile } from '../screens/profile.js';
-import { closeSlotModal, openSlotModal } from '../ui/slot-editor.js';
+import { rosterClicks } from '../screens/roster.js';
+import { closeSlotModal, slotEditorClicks } from '../ui/slot-editor.js';
 import { toggleTheme } from '../ui/theme.js';
-
-var resetTimer = null;
-
-var deleteTimer = null;
-
-function showCopyFallback(text) {
-  ui.copyStatus = 'Press Ctrl+C or long-press to copy';
-  ui.copyFallbackText = text;
-  render();
-  var ta = document.getElementById('wa-fallback-textarea');
-  if (ta) {
-    ta.focus();
-    ta.select();
-  }
-}
 
 function setPlanMonth(value) {
   state.month = value;
@@ -63,349 +50,22 @@ export function init5() {
     auth.passwordMsg = null;
     if (getRouteFromHash() === 'coordinators') auth.coordinators = null;
   });
-  // Event Delegation
-  document.addEventListener('click', function (e) {
-    var target = e.target;
-
-    // Theme toggle
-    if (target.closest('#theme-toggle')) {
-      toggleTheme();
-      return;
-    }
-
-    // Save again after a failed save
-    if (target.closest('#sync-retry-btn')) {
-      pushToServer();
-      return;
-    }
-
-    if (handleAuthClick(target)) {
-      return;
-    }
-
-    // Clear all data (two-tap confirm)
-    if (target.closest('#reset-sample-btn')) {
-      var btn = document.getElementById('reset-sample-btn');
-      if (!ui.confirmReset) {
-        ui.confirmReset = true;
-        btn.textContent = 'Tap again: this deletes it for everyone';
-        btn.className = 'btn btn-warn-solid btn-sm';
-        clearTimeout(resetTimer);
-        resetTimer = setTimeout(function () {
-          ui.confirmReset = false;
-          btn.textContent = 'Delete all church data';
-          btn.className = 'btn btn-secondary btn-sm';
-        }, 4000);
-      } else {
-        clearTimeout(resetTimer);
-        ui.confirmReset = false;
-        btn.textContent = 'Delete all church data';
-        btn.className = 'btn btn-secondary btn-sm';
-        setState(createEmptyState());
-        ui.justGenerated = false;
-        ui.copyStatus = '';
-        ui.copyFallbackText = '';
-        ui.awayFormFrom = state.month + '-01';
-        ui.awayFormTo = state.month + '-01';
-        saveState();
-        if (ui.editingSlotKey) closeSlotModal();
-        render();
-      }
-      return;
-    }
-
-    // Generate roster
-    if (target.closest('#generate-btn') || target.closest('#empty-generate-btn')) {
-      state.roster = generateRosterForMonth(state.month);
-      state.rosters[state.month] = state.roster;
-      ui.justGenerated = true;
-      ui.copyStatus = '';
-      ui.copyFallbackText = '';
-      saveState();
-      render();
-      ui.justGenerated = false;
-      return;
-    }
-
-    // Download PDF
-    if (target.closest('#download-pdf-btn')) {
-      if (!state.roster) return;
-      ui.copyStatus = '';
-      var doc = buildRosterPdf(state.roster);
-      if (!doc) {
-        ui.pdfStatus = 'The PDF maker is still loading. Check your internet connection and try again.';
-        render();
-        return;
-      }
-      var fname = 'Church-Roster-' + state.roster.month + '.pdf';
-      getDownloads().then(function (dl) {
-        if (dl) {
-          return dl.save({ filename: fname, data: doc.output('blob') }).then(function () {
-            ui.pdfStatus = 'Downloaded ' + fname + '.';
-          }, function (err) {
-            ui.pdfStatus = err && err.code === 'declined'
-              ? 'Download cancelled.'
-              : 'This view cannot save files. Open the page in a web browser to download the PDF.';
-          });
-        }
-        doc.save(fname);
-        ui.pdfStatus = 'Downloaded ' + fname + '.';
-      }).then(render);
-      return;
-    }
-
-    // Copy WhatsApp text
-    if (target.closest('#copy-wa-btn')) {
-      if (!state.roster) return;
-      var text = buildWhatsAppText(state.roster);
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        navigator.clipboard.writeText(text).then(function () {
-          ui.pdfStatus = '';
-          ui.copyStatus = 'Copied as text. Paste it into WhatsApp.';
-          ui.copyFallbackText = '';
-          render();
-        }).catch(function () {
-          showCopyFallback(text);
-        });
-      } else {
-        showCopyFallback(text);
-      }
-      return;
-    }
-
-    // Open slot editor
-    var slotBtn = target.closest('[data-slot-key]');
-    if (slotBtn) {
-      openSlotModal(slotBtn.getAttribute('data-slot-key'), slotBtn);
-      return;
-    }
-
-    // Modal close
-    if (target.closest('#modal-close-btn') || target.id === 'slot-modal') {
-      closeSlotModal();
-      return;
-    }
-
-    // Modal: Mark away this Sunday (keeps editor open)
-    if (target.closest('#modal-mark-away-btn')) {
-      if (!ui.editingSlotKey || !state.roster) return;
-      var info = parseSlotKey(ui.editingSlotKey);
-      var personId = state.roster.cells[ui.editingSlotKey];
-      if (!personId) return;
-
-      if (!isMemberAwayOnDate(personId, info.date)) {
-        state.away.push({
-          id: 'a' + Date.now() + Math.random().toString(36).slice(2, 6),
-          memberId: personId,
-          from: info.date,
-          to: info.date,
-          note: 'Marked absent on roster'
-        });
-      }
-
-      // Clear all of that person's slots on that Sunday
-      Object.keys(state.roster.cells).forEach(function (k) {
-        if (k.indexOf(info.date + '|') === 0 && state.roster.cells[k] === personId) {
-          state.roster.cells[k] = null;
-        }
-      });
-
-      ui.copyStatus = '';
-      ui.copyFallbackText = '';
-      saveState();
-      render();
-      return;
-    }
-
-    // Modal: Clear this slot
-    if (target.closest('#modal-clear-slot-btn')) {
-      if (!ui.editingSlotKey || !state.roster) return;
-      state.roster.cells[ui.editingSlotKey] = null;
-      ui.copyStatus = '';
-      ui.copyFallbackText = '';
-      saveState();
-      closeSlotModal();
-      render();
-      return;
-    }
-
-    // Modal: Pick replacement
-    var pickBtn = target.closest('[data-pick-member]');
-    if (pickBtn) {
-      if (!ui.editingSlotKey || !state.roster) return;
-      state.roster.cells[ui.editingSlotKey] = pickBtn.getAttribute('data-pick-member');
-      ui.copyStatus = '';
-      ui.copyFallbackText = '';
-      saveState();
-      closeSlotModal();
-      render();
-      return;
-    }
-
-    // Members: Add form role chip toggle
-    var addRoleBtn = target.closest('[data-add-role]');
-    if (addRoleBtn) {
-      var rId = addRoleBtn.getAttribute('data-add-role');
-      var idx = ui.memberFormRoles.indexOf(rId);
-      if (idx === -1) ui.memberFormRoles.push(rId);
-      else ui.memberFormRoles.splice(idx, 1);
-      if (ui.memberFormErrors && ui.memberFormRoles.length) delete ui.memberFormErrors.roles;
-      render();
-      return;
-    }
-
-    // Members: Add form service availability chips
-    var addSvcBtn = target.closest('[data-add-service]');
-    if (addSvcBtn) {
-      var sv = Number(addSvcBtn.getAttribute('data-add-service'));
-      var list = ui.memberFormServices.slice();
-      var at = list.indexOf(sv);
-      if (at === -1) list.push(sv);
-      else list.splice(at, 1);
-      ui.memberFormServices = list.sort();
-      if (ui.memberFormErrors && list.length) delete ui.memberFormErrors.services;
-      render();
-      return;
-    }
-
-    // Members: Existing member service availability chips
-    var editSvcBtn = target.closest('[data-toggle-service]');
-    if (editSvcBtn) {
-      var em = getMemberById(editSvcBtn.getAttribute('data-member-id'));
-      if (em) {
-        var sv2 = Number(editSvcBtn.getAttribute('data-toggle-service'));
-        var cur = (em.services || []).slice();
-        var at2 = cur.indexOf(sv2);
-        ui.memberEditError = null;
-        if (at2 !== -1 && cur.length === 1) {
-          ui.memberEditError = { id: em.id, field: 'services', msg: 'Keep at least one service. Choose the other one first.' };
-          render();
-          return;
-        }
-        if (at2 === -1) cur.push(sv2);
-        else cur.splice(at2, 1);
-        em.services = cur.sort();
-        saveState();
-        render();
-      }
-      return;
-    }
-
-    // Members: Existing member role chip toggle
-    var memberRoleBtn = target.closest('[data-toggle-role]');
-    if (memberRoleBtn) {
-      var mId = memberRoleBtn.getAttribute('data-member-id');
-      var roleId = memberRoleBtn.getAttribute('data-toggle-role');
-      var member = getMemberById(mId);
-      if (member) {
-        var pos = member.roles.indexOf(roleId);
-        ui.memberEditError = null;
-        if (pos !== -1 && member.roles.length === 1) {
-          ui.memberEditError = { id: member.id, field: 'roles', msg: 'Keep at least one serving role. Choose another role first.' };
-          render();
-          return;
-        }
-        if (pos === -1) member.roles.push(roleId);
-        else member.roles.splice(pos, 1);
-        saveState();
-        render();
-      }
-      return;
-    }
-
-    // Members: Pause serving on / off (US9)
-    var breakBtn = target.closest('[data-toggle-break]');
-    if (breakBtn) {
-      var bm = getMemberById(breakBtn.getAttribute('data-toggle-break'));
-      if (bm) {
-        bm.onBreak = breakBtn.getAttribute('data-set') === 'paused';
-        saveState();
-        render();
-        var bAgain = document.querySelector('[data-toggle-break="' + bm.id + '"][data-set="' + breakBtn.getAttribute('data-set') + '"]');
-        if (bAgain) bAgain.focus();
-      }
-      return;
-    }
-
-    // Members: Remove a special arrangement (US8)
-    var rmPair = target.closest('[data-remove-pair]');
-    if (rmPair) {
-      var pid = rmPair.getAttribute('data-remove-pair');
-      state.pairs = (state.pairs || []).filter(function (p) { return p.id !== pid; });
-      saveState();
-      render();
-      return;
-    }
-
-    // Members: Expand / collapse role editing
-    var editRolesBtn = target.closest('[data-edit-roles]');
-    if (editRolesBtn) {
-      var erId = editRolesBtn.getAttribute('data-edit-roles');
-      ui.memberEditError = null;
-      if (ui.editRolesMemberId === erId) {
-        // Done: every section must be filled (older members may have gaps)
-        var dm = getMemberById(erId);
-        var nameBox = document.getElementById('edit-name-' + erId);
-        var miss = !dm ? null
-          : (nameBox && !nameBox.value.trim()) ? ['name', 'Enter a name.']
-          : !dm.stage ? ['stage', 'Choose a church group.']
-          : !(dm.roles || []).length ? ['roles', 'Choose at least one serving role.']
-          : !(dm.services || []).length ? ['services', 'Choose at least one service.'] : null;
-        if (miss) { ui.memberEditError = { id: erId, field: miss[0], msg: miss[1] }; render(); return; }
-      }
-      ui.editRolesMemberId = ui.editRolesMemberId === erId ? null : erId;
-      render();
-      var again = document.querySelector('[data-edit-roles="' + erId + '"]');
-      if (again) again.focus();
-      return;
-    }
-
-    // Members: Delete member (two-tap confirm)
-    var delBtn = target.closest('[data-delete-member]');
-    if (delBtn) {
-      var delId = delBtn.getAttribute('data-delete-member');
-      if (ui.confirmDeleteMemberId !== delId) {
-        ui.confirmDeleteMemberId = delId;
-        clearTimeout(deleteTimer);
-        deleteTimer = setTimeout(function () {
-          ui.confirmDeleteMemberId = null;
-          render();
-        }, 4000);
-        render();
-      } else {
-        clearTimeout(deleteTimer);
-        ui.confirmDeleteMemberId = null;
-        state.members = state.members.filter(function (m) { return m.id !== delId; });
-        state.away = state.away.filter(function (a) { return a.memberId !== delId; });
-        state.pairs = (state.pairs || []).filter(function (p) { return p.a !== delId && p.b !== delId; });
-        Object.keys(state.rosters || {}).forEach(function (rm) {
-          var rr = state.rosters[rm];
-          if (rr && rr.cells) Object.keys(rr.cells).forEach(function (k) { if (rr.cells[k] === delId) rr.cells[k] = null; });
-        });
-        if (state.roster && state.roster.cells) {
-          Object.keys(state.roster.cells).forEach(function (k) {
-            if (state.roster.cells[k] === delId) {
-              state.roster.cells[k] = null;
-            }
-          });
-        }
-        if (ui.awayFormMemberId === delId) ui.awayFormMemberId = '';
-        saveState();
-        render();
-      }
-      return;
-    }
-
-    // Away: Remove entry
-    var removeAwayBtn = target.closest('[data-remove-away]');
-    if (removeAwayBtn) {
-      var awayId = removeAwayBtn.getAttribute('data-remove-away');
-      state.away = state.away.filter(function (a) { return a.id !== awayId; });
-      saveState();
-      render();
-      return;
-    }
+  // Clicks: each part of the app adds its own buttons (see app/clicks.js), in this order.
+  // The first match handles the click.
+  // Theme toggle
+  onClick('#theme-toggle', function () {
+    toggleTheme();
   });
+  // Save again after a failed save
+  onClick('#sync-retry-btn', function () {
+    pushToServer();
+  });
+  onClickWhen(handleAuthClick);
+  rosterClicks();
+  slotEditorClicks();
+  membersClicks();
+  absencesClicks();
+  document.addEventListener('click', handleClick);
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-month-step]');
     if (!b || !auth.user || vol.active) return;

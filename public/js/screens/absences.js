@@ -1,6 +1,9 @@
+import { onClick } from '../app/clicks.js';
+import { render } from '../app/render.js';
 import { escapeHtml, formatLongDate } from '../core/format.js';
 import { getMemberById } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
+import { saveState } from '../core/sync.js';
 
 export function renderAvailabilityScreen() {
   var sortedMembers = state.members.slice().sort(function (a, b) {
@@ -89,4 +92,15 @@ export function renderAvailabilityScreen() {
       '<div class="away-list">' + awayItemsHtml + '</div>' +
     '</section>'
   );
+}
+
+// Away list buttons
+export function absencesClicks() {
+  // Away: Remove entry
+  onClick('[data-remove-away]', function (removeAwayBtn) {
+    var awayId = removeAwayBtn.getAttribute('data-remove-away');
+    state.away = state.away.filter(function (a) { return a.id !== awayId; });
+    saveState();
+    render();
+  });
 }

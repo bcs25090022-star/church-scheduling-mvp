@@ -3,8 +3,6 @@ import { vol } from '../core/volunteer-data.js';
 
 // ---------- top-right menu ----------
 export function updateMenu() {
-  var resetBtn = document.getElementById('reset-sample-btn');
-  if (resetBtn) resetBtn.hidden = !(auth.user && auth.user.isAdmin && !vol.active);
   var who = document.getElementById('menu-name');
   var isCoord = !!auth.user && !vol.active && !document.body.classList.contains('auth-mode');
   var isVol = vol.active;

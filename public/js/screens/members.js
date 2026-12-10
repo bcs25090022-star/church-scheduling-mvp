@@ -1,7 +1,10 @@
+import { onClick } from '../app/clicks.js';
+import { render } from '../app/render.js';
 import { ROLES, SERVICES, STAGES } from '../core/config.js';
 import { escapeHtml } from '../core/format.js';
 import { getMemberById, serviceLabel } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
+import { saveState } from '../core/sync.js';
 import { renderRoleIcon } from '../ui/church-year.js';
 
 export function renderMembersScreen() {
@@ -178,4 +181,140 @@ export function renderMembersScreen() {
     '</section>' +
     pairsHtml
   );
+}
+
+var deleteTimer = null;
+
+// Members screen buttons
+export function membersClicks() {
+  // Members: Add form role chip toggle
+  onClick('[data-add-role]', function (addRoleBtn) {
+    var rId = addRoleBtn.getAttribute('data-add-role');
+    var idx = ui.memberFormRoles.indexOf(rId);
+    if (idx === -1) ui.memberFormRoles.push(rId);
+    else ui.memberFormRoles.splice(idx, 1);
+    if (ui.memberFormErrors && ui.memberFormRoles.length) delete ui.memberFormErrors.roles;
+    render();
+  });
+  // Members: Add form service availability chips
+  onClick('[data-add-service]', function (addSvcBtn) {
+    var sv = Number(addSvcBtn.getAttribute('data-add-service'));
+    var list = ui.memberFormServices.slice();
+    var at = list.indexOf(sv);
+    if (at === -1) list.push(sv);
+    else list.splice(at, 1);
+    ui.memberFormServices = list.sort();
+    if (ui.memberFormErrors && list.length) delete ui.memberFormErrors.services;
+    render();
+  });
+  // Members: Existing member service availability chips
+  onClick('[data-toggle-service]', function (editSvcBtn) {
+    var em = getMemberById(editSvcBtn.getAttribute('data-member-id'));
+    if (em) {
+      var sv2 = Number(editSvcBtn.getAttribute('data-toggle-service'));
+      var cur = (em.services || []).slice();
+      var at2 = cur.indexOf(sv2);
+      ui.memberEditError = null;
+      if (at2 !== -1 && cur.length === 1) {
+        ui.memberEditError = { id: em.id, field: 'services', msg: 'Keep at least one service. Choose the other one first.' };
+        render();
+        return;
+      }
+      if (at2 === -1) cur.push(sv2);
+      else cur.splice(at2, 1);
+      em.services = cur.sort();
+      saveState();
+      render();
+    }
+  });
+  // Members: Existing member role chip toggle
+  onClick('[data-toggle-role]', function (memberRoleBtn) {
+    var mId = memberRoleBtn.getAttribute('data-member-id');
+    var roleId = memberRoleBtn.getAttribute('data-toggle-role');
+    var member = getMemberById(mId);
+    if (member) {
+      var pos = member.roles.indexOf(roleId);
+      ui.memberEditError = null;
+      if (pos !== -1 && member.roles.length === 1) {
+        ui.memberEditError = { id: member.id, field: 'roles', msg: 'Keep at least one serving role. Choose another role first.' };
+        render();
+        return;
+      }
+      if (pos === -1) member.roles.push(roleId);
+      else member.roles.splice(pos, 1);
+      saveState();
+      render();
+    }
+  });
+  // Members: Pause serving on / off (US9)
+  onClick('[data-toggle-break]', function (breakBtn) {
+    var bm = getMemberById(breakBtn.getAttribute('data-toggle-break'));
+    if (bm) {
+      bm.onBreak = breakBtn.getAttribute('data-set') === 'paused';
+      saveState();
+      render();
+      var bAgain = document.querySelector('[data-toggle-break="' + bm.id + '"][data-set="' + breakBtn.getAttribute('data-set') + '"]');
+      if (bAgain) bAgain.focus();
+    }
+  });
+  // Members: Remove a special arrangement (US8)
+  onClick('[data-remove-pair]', function (rmPair) {
+    var pid = rmPair.getAttribute('data-remove-pair');
+    state.pairs = (state.pairs || []).filter(function (p) { return p.id !== pid; });
+    saveState();
+    render();
+  });
+  // Members: Expand / collapse role editing
+  onClick('[data-edit-roles]', function (editRolesBtn) {
+    var erId = editRolesBtn.getAttribute('data-edit-roles');
+    ui.memberEditError = null;
+    if (ui.editRolesMemberId === erId) {
+      // Done: every section must be filled (older members may have gaps)
+      var dm = getMemberById(erId);
+      var nameBox = document.getElementById('edit-name-' + erId);
+      var miss = !dm ? null
+        : (nameBox && !nameBox.value.trim()) ? ['name', 'Enter a name.']
+        : !dm.stage ? ['stage', 'Choose a church group.']
+        : !(dm.roles || []).length ? ['roles', 'Choose at least one serving role.']
+        : !(dm.services || []).length ? ['services', 'Choose at least one service.'] : null;
+      if (miss) { ui.memberEditError = { id: erId, field: miss[0], msg: miss[1] }; render(); return; }
+    }
+    ui.editRolesMemberId = ui.editRolesMemberId === erId ? null : erId;
+    render();
+    var again = document.querySelector('[data-edit-roles="' + erId + '"]');
+    if (again) again.focus();
+  });
+  // Members: Delete member (two-tap confirm)
+  onClick('[data-delete-member]', function (delBtn) {
+    var delId = delBtn.getAttribute('data-delete-member');
+    if (ui.confirmDeleteMemberId !== delId) {
+      ui.confirmDeleteMemberId = delId;
+      clearTimeout(deleteTimer);
+      deleteTimer = setTimeout(function () {
+        ui.confirmDeleteMemberId = null;
+        render();
+      }, 4000);
+      render();
+    } else {
+      clearTimeout(deleteTimer);
+      ui.confirmDeleteMemberId = null;
+      state.members = state.members.filter(function (m) { return m.id !== delId; });
+      state.away = state.away.filter(function (a) { return a.memberId !== delId; });
+      state.pairs = (state.pairs || []).filter(function (p) { return p.a !== delId && p.b !== delId; });
+      Object.keys(state.rosters || {}).forEach(function (rm) {
+        var rr = state.rosters[rm];
+        if (rr && rr.cells) Object.keys(rr.cells).forEach(function (k) { if (rr.cells[k] === delId) rr.cells[k] = null; });
+      });
+      if (state.roster && state.roster.cells) {
+        Object.keys(state.roster.cells).forEach(function (k) {
+          if (state.roster.cells[k] === delId) {
+            state.roster.cells[k] = null;
+          }
+        });
+      }
+      if (ui.awayFormMemberId === delId) ui.awayFormMemberId = '';
+      saveState();
+      render();
+    }
+  });
 }
