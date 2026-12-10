@@ -69,3 +69,15 @@ test('generate never books someone on a day they are away', async ({ page }) => 
   // ...but he is booked on another Sunday
   await expect(page.locator('#app-view')).toContainText(joseph.name);
 });
+
+test('download the month as a PDF', async ({ page }) => {
+  await seedState(page, { members: MEMBERS, month });
+  await openAsAdmin(page, '#roster');
+  await page.click('#generate-btn');
+  await saved(page);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download-pdf-btn')]);
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/);
+  const file = await download.path();
+  const { readFileSync } = await import('node:fs');
+  expect(readFileSync(file).subarray(0, 5).toString()).toBe('%PDF-');
+});
