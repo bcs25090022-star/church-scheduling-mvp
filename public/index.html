@@ -330,7 +330,7 @@
 
     @media (min-width: 720px) {
       .controls-grid {
-        grid-template-columns: 1fr 1fr auto;
+        grid-template-columns: 1fr auto;
       }
     }
 
@@ -3082,14 +3082,6 @@
         var controlsHtml =
           '<section class="panel" aria-label="Roster settings">' +
             '<div class="controls-grid">' +
-              '<div class="field">' +
-                '<label for="month-picker">Month</label>' +
-                '<div class="month-step">' +
-                  '<button type="button" class="btn btn-secondary" data-month-step="-1" aria-label="Previous month">&lsaquo;</button>' +
-                  '<input id="month-picker" class="input" type="month" value="' + escapeHtml(state.month) + '" />' +
-                  '<button type="button" class="btn btn-secondary" data-month-step="1" aria-label="Next month">&rsaquo;</button>' +
-                '</div>' +
-              '</div>' +
               '<div class="field">' +
                 '<label for="cap-input">Max duties per person each month</label>' +
                 '<input id="cap-input" class="input" type="number" min="1" max="8" value="' + escapeHtml(state.cap) + '" />' +
@@ -6104,7 +6096,10 @@
           return { cls: filled ? 'count' : '', pill: filled ? filled + '/' + dayKeys.length : '', sub: sub, aria: filled + ' of ' + dayKeys.length + ' roles filled' + (sub ? ', ' + sub : '') };
         }, sel, true);
         return '<section class="panel cal-panel" aria-label="Roster calendar">' +
-            '<div class="cal-top"><h2 class="panel-title" style="margin:0;">' + escapeHtml(formatMonthTitle(month)) + '</h2>' +
+            '<div class="cal-top">' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-month-step="-1" aria-label="Previous month">&lsaquo;</button>' +
+              '<h2 class="panel-title" style="margin:0;">' + escapeHtml(formatMonthTitle(month)) + '</h2>' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-month-step="1" aria-label="Next month">&rsaquo;</button>' +
             '</div>' +
             grid +
             '<p class="panel-sub" style="margin:10px 0 0;">Tap a day to see its duties. Tap any other day to add a service or a special event.</p>' +
