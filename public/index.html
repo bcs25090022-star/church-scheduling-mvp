@@ -1825,6 +1825,25 @@
     .ev-roles legend { font-weight: 700; margin-bottom: 6px; }
     .ev-role { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.92rem; }
     .ev-role .input { width: 64px; }
+    .time-field { position: relative; }
+    .time-input { cursor: pointer; caret-color: transparent; }
+    .field-msg { color: var(--danger-text); font-weight: 700; font-size: 0.9rem; }
+    .clock-pop { position: absolute; z-index: 30; top: 100%; left: 0; margin-top: 6px; width: 272px; max-width: calc(100vw - 32px); background: var(--surface); border: 2px solid var(--accent); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 12px; }
+    .clock-head { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 1.6rem; font-weight: 800; }
+    .clock-part { font: inherit; border: 0; background: transparent; color: var(--text-muted); border-radius: 8px; padding: 2px 8px; cursor: pointer; }
+    .clock-part.on { background: var(--accent); color: #fff; }
+    .clock-ap { display: inline-flex; flex-direction: column; gap: 3px; margin-left: 10px; }
+    .clock-ap button { font: inherit; font-size: 0.85rem; font-weight: 800; border: 2px solid var(--accent); background: transparent; color: var(--accent); border-radius: 8px; padding: 2px 10px; cursor: pointer; }
+    .clock-ap button.on { background: var(--accent); color: #fff; }
+    .clock-hint { text-align: center; margin: 6px 0; font-size: 0.9rem; color: var(--text-muted); }
+    .clock-dial { position: relative; width: 220px; height: 220px; max-width: 100%; margin: 0 auto; border-radius: 50%; background: var(--surface-tint); }
+    .clock-dial::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--accent); }
+    .clock-hand { position: absolute; left: 50%; bottom: 50%; width: 2px; height: 38%; margin-left: -1px; background: var(--accent); transform-origin: bottom center; }
+    .clock-num { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 0; background: transparent; font: inherit; font-weight: 700; color: var(--text); cursor: pointer; }
+    .clock-num:hover { background: rgba(0,0,0,.06); }
+    .clock-num.on { background: var(--accent); color: #fff; }
+    .clock-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+    .clock-foot button:disabled { opacity: 0.45; cursor: not-allowed; }
     .event-actions { display: flex; gap: 6px; flex-shrink: 0; }
     .no-free { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); border-radius: 10px; padding: 8px 10px; font-weight: 700; margin: 0 0 8px; }
     .welcome-choices--small .welcome-choice { padding: 10px 12px; }
@@ -6119,13 +6138,16 @@
         var editing = ui.editEventId ? evs.find(function (e) { return e.id === ui.editEventId; }) : null;
         var draft = ui.eventDraft || (editing ? { name: editing.name, time: editing.time || '', counts: (editing.roles || []).reduce(function (o, x) { o[x.roleId] = x.count; return o; }, {}) } : null);
         var roleVal = function (id) { return draft ? (draft.counts[id] || 0) : 1; };
+        var draftTime = draft ? toTimeInput(draft.time) : '';
+        var fieldMsg = function (f) { return ui.eventError && ui.eventErrorField === f ? '<span class="field-msg" role="alert">' + escapeHtml(ui.eventError) + '</span>' : ''; };
         var form = ui.eventFormOpen
           ? '<form id="add-event-form" class="event-form" novalidate>' +
               (editing ? '<h3 class="feed-title">Edit ' + escapeHtml(editing.name) + '</h3>' : '') +
-              (ui.eventError ? '<div class="form-msg" role="alert">' + escapeHtml(ui.eventError) + '</div>' : '') +
+              (!editing && ui.eventKind === 'service' ? '<h3 class="feed-title">Add a service</h3>' : '') +
+              (ui.eventError && !ui.eventErrorField ? '<div class="form-msg" role="alert">' + escapeHtml(ui.eventError) + '</div>' : '') +
               '<div class="form-row">' +
-                '<div class="field"><label for="ev-name">Event name</label><input id="ev-name" class="input" maxlength="50" placeholder="Christmas carol night" required value="' + escapeHtml(draft ? draft.name : '') + '"></div>' +
-                '<div class="field"><label for="ev-time">Time (optional)</label><input id="ev-time" class="input" type="time" value="' + escapeHtml(draft ? toTimeInput(draft.time) : '') + '">' +
+                '<div class="field"><label for="ev-name">Event name</label><input id="ev-name" class="input" maxlength="50" placeholder="Christmas carol night" required value="' + escapeHtml(draft ? draft.name : '') + '">' + fieldMsg('name') + '</div>' +
+                '<div class="field time-field"><label for="ev-time">Time</label><input id="ev-time" class="input time-input" readonly inputmode="none" autocomplete="off" aria-haspopup="dialog" aria-expanded="false" placeholder="Tap to choose" data-value="' + escapeHtml(draftTime) + '" value="' + escapeHtml(draftTime ? fromTimeInput(draftTime) : '') + '">' + fieldMsg('time') +
                   (draft && draft.time && !toTimeInput(draft.time) ? '<span class="form-note">Saved as "' + escapeHtml(draft.time) + '". Choose the time again, with am or pm.</span>' : '') + '</div>' +
               '</div>' +
               '<fieldset class="ev-roles"><legend>How many people for each role?</legend>' +
@@ -6133,7 +6155,7 @@
                   return '<label class="ev-role"><span>' + escapeHtml(r.name) + '</span><input type="number" class="input" min="0" max="10" value="' + roleVal(r.id) + '" data-ev-role="' + r.id + '"></label>';
                 }).join('') +
               '</fieldset>' +
-              '<div class="coord-actions"><button type="submit" class="btn btn-primary">' + (editing ? (ui.confirmTrim ? 'Save anyway' : 'Save') : 'Add event') + '</button>' +
+              '<div class="coord-actions"><button type="submit" class="btn btn-primary">' + (editing ? (ui.confirmTrim ? 'Save anyway' : 'Save') : (ui.eventKind === 'service' ? 'Add service' : 'Add event')) + '</button>' +
               '<button type="button" class="btn btn-secondary" id="cancel-event-btn">Cancel</button></div>' +
             '</form>'
           : '<div class="coord-actions">' +
@@ -6171,13 +6193,110 @@
         return String(h).padStart(2, '0') + ':' + min;
       }
 
+      // Clock-face time picker for the event form: tap the hour, then the minutes, then AM or PM.
+      var clock = { el: null, input: null, step: 'hour', h: 0, m: 0, ap: '', minPicked: false };
+      function pad2(n) { return String(n).padStart(2, '0'); }
+      function openClock(input) {
+        closeClock();
+        var mm = /^(\d{2}):(\d{2})$/.exec(input.getAttribute('data-value') || '');
+        clock.input = input; clock.step = 'hour';
+        if (mm) { var H = parseInt(mm[1], 10); clock.h = (H % 12) || 12; clock.m = parseInt(mm[2], 10); clock.ap = H < 12 ? 'am' : 'pm'; clock.minPicked = true; }
+        else { clock.h = 0; clock.m = 0; clock.ap = ''; clock.minPicked = false; }
+        var pop = document.createElement('div');
+        pop.className = 'clock-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Choose a time');
+        // Keep focus in the time box while tapping the clock.
+        pop.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        pop.addEventListener('click', clockClick);
+        input.parentNode.appendChild(pop);
+        clock.el = pop;
+        input.setAttribute('aria-expanded', 'true');
+        drawClock();
+        if (pop.scrollIntoView) pop.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+      function closeClock() {
+        if (clock.el && clock.el.parentNode) clock.el.parentNode.removeChild(clock.el);
+        if (clock.input) clock.input.setAttribute('aria-expanded', 'false');
+        clock.el = null; clock.input = null;
+      }
+      function drawClock() {
+        var c = clock, isHour = c.step === 'hour';
+        var nums = isHour ? [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] : [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+        var sel = isHour ? c.h : (c.minPicked ? c.m : -1);
+        var dial = nums.map(function (n, i) {
+          var a = i * Math.PI / 6, x = 50 + 39 * Math.sin(a), y = 50 - 39 * Math.cos(a);
+          var label = isHour ? String(n) : pad2(n);
+          return '<button type="button" class="clock-num' + (n === sel ? ' on' : '') + '" style="left:' + x.toFixed(2) + '%;top:' + y.toFixed(2) + '%" data-clock-pick="' + n + '" aria-label="' + (isHour ? label + ' o\'clock' : label + ' minutes') + '">' + label + '</button>';
+        }).join('');
+        var deg = isHour ? (c.h ? (c.h % 12) * 30 : -1) : (c.minPicked ? c.m * 6 : -1);
+        var hint = isHour ? 'Tap the hour' : (!c.minPicked ? 'Tap the minutes' : (!c.ap ? 'Tap AM or PM' : 'Tap Done'));
+        c.el.innerHTML =
+          '<div class="clock-head">' +
+            '<button type="button" class="clock-part' + (isHour ? ' on' : '') + '" data-clock-step="hour">' + (c.h || '--') + '</button>:' +
+            '<button type="button" class="clock-part' + (!isHour ? ' on' : '') + '" data-clock-step="min">' + (c.minPicked ? pad2(c.m) : '--') + '</button>' +
+            '<span class="clock-ap"><button type="button" class="' + (c.ap === 'am' ? 'on' : '') + '" data-clock-ap="am">AM</button><button type="button" class="' + (c.ap === 'pm' ? 'on' : '') + '" data-clock-ap="pm">PM</button></span>' +
+          '</div>' +
+          '<p class="clock-hint">' + hint + '</p>' +
+          '<div class="clock-dial">' + (deg >= 0 ? '<span class="clock-hand" style="transform:rotate(' + deg + 'deg)"></span>' : '') + dial + '</div>' +
+          '<div class="clock-foot"><button type="button" class="btn btn-secondary btn-sm" data-clock-cancel>Cancel</button>' +
+          '<button type="button" class="btn btn-primary btn-sm" data-clock-done' + (c.h && c.ap ? '' : ' disabled') + '>Done</button></div>';
+      }
+      function commitClock() {
+        var c = clock, input = c.input;
+        if (!input || !c.h || !c.ap) return;
+        var v = pad2((c.h % 12) + (c.ap === 'pm' ? 12 : 0)) + ':' + pad2(c.m);
+        input.setAttribute('data-value', v);
+        input.value = fromTimeInput(v);
+        var field = input.parentNode;
+        field.querySelectorAll('.field-msg, .form-note').forEach(function (n) { n.parentNode.removeChild(n); });
+        if (ui.eventErrorField === 'time') { ui.eventError = ''; ui.eventErrorField = ''; }
+        closeClock();
+        // Move on to the next box, like Enter does.
+        var boxes = Array.prototype.slice.call(input.form.querySelectorAll('input:not([type=hidden]):not([disabled]), select'));
+        var next = boxes[boxes.indexOf(input) + 1];
+        if (next) next.focus();
+      }
+      function clockClick(e) {
+        var c = clock, b = e.target.closest('button');
+        if (!b || !c.el) return;
+        if (b.hasAttribute('data-clock-cancel')) { closeClock(); return; }
+        if (b.hasAttribute('data-clock-done')) { commitClock(); return; }
+        if (b.hasAttribute('data-clock-step')) { c.step = b.getAttribute('data-clock-step'); drawClock(); return; }
+        if (b.hasAttribute('data-clock-ap')) {
+          c.ap = b.getAttribute('data-clock-ap');
+          if (c.h && c.minPicked) { commitClock(); return; }
+          drawClock(); return;
+        }
+        if (b.hasAttribute('data-clock-pick')) {
+          var n = parseInt(b.getAttribute('data-clock-pick'), 10);
+          if (c.step === 'hour') { c.h = n; c.step = 'min'; drawClock(); return; }
+          c.m = n; c.minPicked = true;
+          if (c.h && c.ap) { commitClock(); return; }
+          drawClock();
+        }
+      }
+      document.addEventListener('focusin', function (e) {
+        if (e.target && e.target.id === 'ev-time' && clock.input !== e.target) openClock(e.target);
+      });
+      document.addEventListener('focusout', function (e) {
+        if (e.target && e.target.id === 'ev-time' && clock.input === e.target) closeClock();
+      });
+      document.addEventListener('click', function (e) {
+        if (e.target && e.target.id === 'ev-time' && !clock.el) openClock(e.target);
+      });
+      document.addEventListener('keydown', function (e) {
+        if (!e.target || e.target.id !== 'ev-time') return;
+        if (e.key === 'Escape' && clock.el) { e.preventDefault(); closeClock(); }
+        else if ((e.key === ' ' || e.key === 'ArrowDown') && !clock.el) { e.preventDefault(); openClock(e.target); }
+      });
+
       function closeEventForm() {
-        ui.eventFormOpen = false; ui.eventError = ''; ui.editEventId = null; ui.eventDraft = null; ui.confirmTrim = false;
+        ui.eventFormOpen = false; ui.eventError = ''; ui.eventErrorField = ''; ui.editEventId = null; ui.eventDraft = null; ui.confirmTrim = false; ui.eventKind = '';
+        closeClock();
       }
 
       function addEventFromForm(form) {
         var name = form.querySelector('#ev-name').value.trim().slice(0, 50);
-        var time = fromTimeInput(form.querySelector('#ev-time').value);
+        var time = fromTimeInput(form.querySelector('#ev-time').getAttribute('data-value'));
         var roles = [];
         var counts = {};
         form.querySelectorAll('[data-ev-role]').forEach(function (inp) {
@@ -6186,8 +6305,14 @@
           if (n > 0) roles.push({ roleId: inp.getAttribute('data-ev-role'), count: n });
         });
         ui.eventDraft = { name: name, time: time, counts: counts };
-        if (!name) { ui.eventError = 'Enter a name for the event.'; render(); return; }
-        if (!roles.length) { ui.eventError = 'Choose at least one duty (for example 1 usher).'; render(); return; }
+        ui.eventErrorField = '';
+        var fail = function (field, msg) {
+          ui.eventError = msg; ui.eventErrorField = field; ui.confirmTrim = false; render();
+          var f = field && document.getElementById(field === 'name' ? 'ev-name' : 'ev-time'); if (f) f.focus();
+        };
+        if (!name) { fail('name', 'Enter a name for the event.'); return; }
+        if (!time) { fail('time', 'Choose a time.'); return; }
+        if (!roles.length) { fail('', 'Choose at least one duty (for example 1 usher).'); return; }
         if (ui.editEventId) { saveEditedEvent(name, time, roles, counts); return; }
         state.events = state.events || [];
         state.events.push({ id: 'ev' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), date: ui.calDate, name: name, time: time, roles: roles });
@@ -6326,13 +6451,13 @@
         }
         if ((el = t.closest('[data-quick-service]'))) {
           var qd = el.getAttribute('data-quick-service');
-          state.events = state.events || [];
-          var n0 = state.events.filter(function (e) { return e.date === qd; }).length;
-          state.events.push({ id: 'ev' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), date: qd, name: n0 ? 'Service ' + (n0 + 1) : 'Service', time: '',
-            roles: ROLES.map(function (r) { return { roleId: r.id, count: r.slotsPerService }; }) });
-          ui.calDate = qd; ui.eventFormOpen = false;
-          saveState();
+          var n0 = (state.events || []).filter(function (e) { return e.date === qd; }).length;
+          closeEventForm();
+          ui.calDate = qd; ui.eventFormOpen = true; ui.eventKind = 'service';
+          ui.eventDraft = { name: n0 ? 'Service ' + (n0 + 1) : 'Service', time: '',
+            counts: ROLES.reduce(function (o, r) { o[r.id] = r.slotsPerService; return o; }, {}) };
           render();
+          var qt = document.getElementById('ev-time'); if (qt) qt.focus();
           return;
         }
         if (t.closest('#open-event-btn')) { closeEventForm(); ui.eventFormOpen = true; render(); var n = document.getElementById('ev-name'); if (n) n.focus(); return; }
@@ -6639,7 +6764,7 @@
         'Sign in / Sign up': '登录 / 注册', 'Sign in': '登录', 'Log in': '登录', 'Create account': '创建账户', 'Create an account': '创建账户',
         'Coordinator': '协调员', 'Volunteer': '义工', 'Email': '电邮', 'Password': '密码', 'Confirm password': '确认密码',
         'Full name': '全名', 'Phone (WhatsApp)': '电话（WhatsApp）', 'Your role in church': '您在教会的角色', 'Email (used to log in)': '电邮（用于登录）',
-        'Services you usually help plan': '您通常协助安排的崇拜', 'Edit profile': '编辑资料', 'Save': '保存', 'Cancel': '取消', 'Close': '关闭',
+        'Services you usually help plan': '您通常协助安排的崇拜', 'Edit profile': '编辑资料', 'Save': '保存', 'Cancel': '取消', 'Time': '时间', 'Tap to choose': '点击选择', 'Choose a time.': '请选择时间。', 'Tap the hour': '点选小时', 'Tap the minutes': '点选分钟', 'Tap AM or PM': '点选上午或下午', 'Tap Done': '点击完成', 'Done': '完成', 'Add service': '添加崇拜', 'Add a service': '添加崇拜', 'Close': '关闭',
         'Change password': '更改密码', 'Current password': '当前密码', 'New password': '新密码', 'Confirm new password': '确认新密码',
         'Show': '显示', 'Hide': '隐藏', 'Back to roster': '返回排班表', '‹ Back to roster': '‹ 返回排班表',
         'Generate roster': '生成排班', 'Generate again': '重新生成', 'Publish roster': '发布排班', 'Hide from volunteers': '对义工隐藏',
