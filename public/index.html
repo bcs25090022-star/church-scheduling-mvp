@@ -1921,11 +1921,14 @@
     .lg-svc::before { border: 2px solid var(--border-strong); box-sizing: border-box; }
     .saved-line { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-weight: 700; color: var(--success-text); min-height: 24px; }
     .saved-line.busy { color: var(--text-muted); }
+    .back-box { display: block; width: 100%; margin-top: 14px; }
     .away-rows { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-    .away-rows li { border: 2px solid var(--danger-border); background: var(--danger-bg); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: 1fr; gap: 8px; }
+    .away-rows li { border: 1px solid var(--border); background: var(--surface); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: 1fr; gap: 8px; }
     .away-rows .ar-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 800; color: var(--text); }
     .away-rows .ar-reason { display: flex; gap: 8px; }
     .away-rows .ar-reason .input { flex: 1; min-width: 0; }
+    .away-rows .ar-btns { display: flex; gap: 6px; flex-shrink: 0; }
+    .away-rows .ar-why { font-weight: 600; color: var(--text-muted); }
     .away-rows .ar-note { font-size: 0.88rem; color: var(--danger-text); font-weight: 700; }
     .av-list { list-style: none; margin: 8px 0 0; padding: 0; }
     .av-list li { padding: 9px 0; border-bottom: 1px solid var(--border); }
@@ -5281,7 +5284,7 @@
           var box0 = document.getElementById('auth-view');
           var sw = box0 && box0.querySelector('.auth-switch');
           if (sw && (auth.mode === 'login' || auth.mode === 'signup')) {
-            sw.insertAdjacentHTML('afterend', '<p class="auth-switch"><button type="button" class="link-btn" data-auth-mode="welcome">Back to start</button></p>');
+            sw.insertAdjacentHTML('afterend', '<button type="button" class="btn btn-secondary back-box" data-auth-mode="welcome">Back</button>');
           }
           return;
         }
@@ -5291,7 +5294,7 @@
           box.innerHTML =
             '<div class="notice-banner" role="note"><b>Notice</b>Public view. Anyone can see this page. Names are shown only to people who sign in.</div>' +
             publicCalendarHtml() +
-            '<p class="start-back"><button type="button" class="link-btn" data-auth-mode="welcome">Back to start</button></p>';
+            '<button type="button" class="btn btn-secondary back-box" data-auth-mode="welcome">Back</button>';
           return;
         }
         if (!startPrev.data && !startPrev.loading) loadStartPreview();
@@ -5538,10 +5541,14 @@
           var byCoord = am.away.indexOf(d) === -1;
           var reason = (am.reasons || {})[d] || '';
           var past = d < today;
-          return '<li><div class="ar-top"><span>' + escapeHtml(formatLongDay(d)) + (reason && (byCoord || past) ? ' · ' + escapeHtml(reason) : '') + '</span>' +
-              (byCoord ? '<small>Recorded by the coordinator</small>' : (past ? '<small>Passed</small>' : '<button type="button" class="btn btn-secondary btn-sm" data-v-undo="' + d + '"' + dis + '>I can serve</button>')) + '</div>' +
+          // Saved days are plain rows; Edit opens the reason form. Red is only used on the calendar.
+          var editing = !byCoord && !past && vol.editReason === d;
+          return '<li><div class="ar-top"><span>' + escapeHtml(formatLongDay(d)) + (reason && !editing ? ' <span class="ar-why">· ' + escapeHtml(reason) + '</span>' : '') + '</span>' +
+              (byCoord ? '<small>Recorded by the coordinator</small>' : (past ? '<small>Passed</small>' :
+                '<span class="ar-btns">' + (editing ? '' : '<button type="button" class="btn btn-secondary btn-sm" data-v-edit-reason="' + d + '"' + dis + '>Edit</button>') +
+                '<button type="button" class="btn btn-secondary btn-sm" data-v-undo="' + d + '"' + dis + '>I can serve</button></span>')) + '</div>' +
             (am.serving[d] && !past ? '<div class="ar-note">You are on the roster: ' + escapeHtml(am.serving[d]) + '. The coordinator has been told.</div>' : '') +
-            (byCoord || past ? '' : reasonChips('data-v-reason-pick', d, reason) +
+            (!editing ? '' : reasonChips('data-v-reason-pick', d, reason) +
               '<div class="ar-reason"><input class="input" maxlength="60" data-v-reason="' + d + '" value="' + escapeHtml(reason) + '" placeholder="Or type a reason (optional)" aria-label="Reason for ' + escapeHtml(formatLongDay(d)) + '">' +
               '<button type="button" class="btn btn-primary btn-sm" data-v-reason-save="' + d + '"' + dis + '>Save</button></div>') +
             '</li>';
@@ -5956,14 +5963,17 @@
               vol.msg = ''; vol.err = 'Your coordinator recorded this date. Ask them if it needs to change.'; render(); return;
             }
             var isAway = vam.away.indexOf(vd) !== -1;
+            vol.editReason = isAway ? null : vd;
             volSaveDay(vd, !isAway, isAway ? '' : '');
             return;
           }
-          if ((el = t.closest('[data-v-undo]'))) { volSaveDay(el.getAttribute('data-v-undo'), false, ''); return; }
+          if ((el = t.closest('[data-v-edit-reason]'))) { vol.editReason = el.getAttribute('data-v-edit-reason'); render(); var ri = document.querySelector('[data-v-reason="' + vol.editReason + '"]'); if (ri) ri.focus(); return; }
+          if ((el = t.closest('[data-v-undo]'))) { if (vol.editReason === el.getAttribute('data-v-undo')) vol.editReason = null; volSaveDay(el.getAttribute('data-v-undo'), false, ''); return; }
           if ((el = t.closest('[data-v-reason-pick]'))) {
             var pd = el.getAttribute('data-date');
             var pr = el.getAttribute('data-v-reason-pick');
             var cur0 = ((awayMonthNow().reasons || {})[pd]) || '';
+            vol.editReason = null;
             volSaveDay(pd, true, cur0 === pr ? '' : pr);
             return;
           }
@@ -5983,6 +5993,7 @@
           if ((el = t.closest('[data-v-reason-save]'))) {
             var rd = el.getAttribute('data-v-reason-save');
             var inp = document.querySelector('[data-v-reason="' + rd + '"]');
+            vol.editReason = null;
             volSaveDay(rd, true, inp ? inp.value : '');
             return;
           }
@@ -6616,7 +6627,7 @@
         }
         if (e.key === 'Escape' && !document.getElementById('signin-modal').classList.contains('hidden')) closeSignin();
         if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-v-reason]')) {
-          e.preventDefault();
+          e.preventDefault(); vol.editReason = null;
           volSaveDay(e.target.getAttribute('data-v-reason'), true, e.target.value);
         }
       });
