@@ -1,0 +1,15 @@
+{
+  "name": "church-scheduling-mvp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --import ./tests/unit/stub-cloudflare.js --test \"tests/unit/*.test.js\"",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "wrangler": "4.173.0"
+  }
+}

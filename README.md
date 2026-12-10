@@ -43,8 +43,22 @@ latest data, so nobody silently overwrites someone else's work.
 ## Run locally
 
 ```
-npx wrangler dev
+npm install
+npm run dev
 ```
+
+## Automatic tests
+
+```
+npx playwright install chromium   # once
+npm test
+```
+
+- `tests/unit/`: roster rules, no browser (a few seconds).
+- `tests/e2e/`: the main flows in a real browser against a local server with a fresh, empty database
+  (accounts, members, roster, publish, events, volunteers, public roster, Chinese mode).
+
+GitHub runs both on every pull request (the **Tests** check). Do not merge while it is red.
 
 ## Volunteers (Sprint 1)
 
