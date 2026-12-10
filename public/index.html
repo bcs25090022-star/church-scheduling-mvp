@@ -6435,7 +6435,7 @@
 
       document.addEventListener('keydown', function (e) {
         // In sign-up and password forms, Enter moves to the next box. Only the last box sends the form.
-        if (e.key === 'Enter' && e.target.matches && e.target.matches('#signup-form input, #change-form input, #password-form input:not(#pw-current), #profile-form input, #login-form input, #reset-form input')) {
+        if (e.key === 'Enter' && e.target.matches && e.target.matches('#signup-form input, #change-form input, #password-form input:not(#pw-current), #profile-form input, #login-form input, #reset-form input, #add-event-form input, #add-member-form input, #add-away-form input')) {
           var boxes = Array.prototype.slice.call(e.target.form.querySelectorAll('input:not([type=hidden]):not([disabled]), select'));
           var i = boxes.indexOf(e.target);
           if (i !== -1 && i < boxes.length - 1) {
