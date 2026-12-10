@@ -23,11 +23,29 @@ only approved coordinators can sign in.
 | `public/js/auth/`, `public/js/events/`, `public/js/app/` | Sign in forms, click and form handlers, page start-up |
 | `public/js/i18n/zh.js` | Chinese mode |
 | `public/vendor/` | jsPDF, served from the site (no CDN) |
-| `src/worker.js` | Cloudflare Worker: serves the app and the API |
-| `src/auth.js` | Coordinator accounts: sign up, log in, profile, approval, activity log |
-| `functions/api/state.js` | Loads and saves the church data (signed-in coordinators only) |
+| `src/worker.js` | Cloudflare Worker: serves the app and sends each `/api/` request to its route file |
+| `src/routes/auth.js` | Coordinator accounts: sign up, log in, profile, recovery codes, admin, activity log |
+| `src/routes/state.js` | Loads and saves the church data (signed-in coordinators only) |
+| `src/routes/volunteer.js` | Volunteer sign-in, serving days, away dates, public roster |
+| `src/routes/prototype.js` | Shared coordinator list for the old GitHub Pages prototype (test database) |
+| `src/lib/` | Small helpers shared by the route files: JSON replies, cookies, hashing |
 | `wrangler.jsonc` | Cloudflare settings (app folder, database) |
 | Cloudflare D1 | The database, created automatically on the first deploy |
+
+## Adding a feature
+
+Each change should touch one or two small files. The usual places:
+
+| To add | Do this |
+|---|---|
+| A coordinator screen | Write `public/js/screens/<name>.js` with a function that returns the screen's HTML. Add one line to `SCREENS` in `public/js/app/router.js`, allow the name in `getRouteFromHash` (`public/js/core/state.js`) and add a nav link in `index.html`. |
+| A button on a screen | In that screen's file, add `onClick('#my-button', function (el) { ... })` inside its `...Clicks()` function. Change data on `state`, then call `saveState()` and `render()`. |
+| A roster rule (which days, which roles, how many slots) | Change `public/js/shared/roster-rules.js`. The page and the server both use it. |
+| An API endpoint | Add it to the matching file in `src/routes/`, or write a new route file and add it to `ROUTES` in `src/worker.js`. |
+| Chinese text | Add the English and Chinese pair to the word list in `public/js/i18n/zh.js`. The Chinese test (`tests/e2e/06-chinese.spec.js`) lists any English left on a screen. |
+| A test | Flow tests go in `tests/e2e/`, rule tests in `tests/unit/`. Run `npm test` before opening a pull request. |
+
+Start-up order matters only for code that runs when the page loads. `public/js/main.js` runs each module's start-up step (`init1`, `init2`, ...) in a fixed order; put new start-up code in the module it belongs to and call it from there.
 
 ## Coordinator accounts
 
@@ -95,7 +113,7 @@ slot's status and the latest volunteer updates on the Roster page.
 
 Volunteer actions are stored in their own tables (`vol_away`, `vol_slots`, `vol_log`) and laid on top of
 the coordinator's roster, so they never clash with a coordinator's save. Link tokens and sessions are stored
-only as SHA-256 hashes (`volunteer_links`, `volunteer_sessions`). See `src/volunteer.js`.
+only as SHA-256 hashes (`volunteer_links`, `volunteer_sessions`). See `src/routes/volunteer.js`.
 
 The app starts empty: there is no sample data.
 

@@ -9,6 +9,8 @@
 // GET  /api/prototype/coordinators  -> { coordinators: [{ id, fullName, churchRole, services, lastLoginAt, joinedAt }] }
 // POST /api/prototype/coordinators  { email, fullName, churchRole, services } -> { id }
 
+import { sha256Hex } from '../lib/crypto.js';
+
 const ALLOWED_ORIGINS = [
   'https://bcs25090022-star.github.io',
   'http://localhost:8000',
@@ -48,11 +50,6 @@ function reply(request, body, status = 200) {
 
 function clean(value, max) {
   return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '';
-}
-
-async function sha256Hex(text) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
 }
 
 export async function handlePrototypeRoutes(request, env, path) {

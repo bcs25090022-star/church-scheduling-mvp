@@ -1,9 +1,10 @@
 // Church Scheduling System - shared roster data (Cloudflare Worker + D1)
 // GET  /api/state  -> the church's saved data, its version, and who saved it last
 // PUT  /api/state  -> save new data; refused with 409 if someone else saved first
-// Both need a signed-in, approved coordinator (see src/auth.js).
+// Both need a signed-in, approved coordinator (see routes/auth.js).
 
-import { json, requireActive, ensureSchema, sameOrigin, log } from '../../src/auth.js';
+import { requireActive, ensureSchema, log } from './auth.js';
+import { json, sameOrigin } from '../lib/http.js';
 
 const CREATE_TABLE = `CREATE TABLE IF NOT EXISTS app_state (
   id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -24,7 +25,7 @@ async function readRow(db) {
   ).first();
 }
 
-export async function onRequestGet({ request, env }) {
+async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ error: 'no_database' }, 500);
   await ensureSchema(env.DB);
   const g = await requireActive(request, env);
@@ -38,7 +39,7 @@ export async function onRequestGet({ request, env }) {
   });
 }
 
-export async function onRequestPut({ request, env }) {
+async function onRequestPut({ request, env }) {
   if (!env.DB) return json({ error: 'no_database' }, 500);
   if (!sameOrigin(request)) return json({ error: 'bad_origin' }, 403);
   await ensureSchema(env.DB);
@@ -92,4 +93,11 @@ export async function onRequestPut({ request, env }) {
   if (!recent) await log(env.DB, g.user.id, 'roster_save', null);
 
   return json({ version: body.version + 1, updatedAt: now, updatedBy: g.user.full_name });
+}
+
+export async function handleStateRoutes(request, env, path) {
+  if (path !== '/api/state') return null;
+  if (request.method === 'GET') return onRequestGet({ request, env });
+  if (request.method === 'PUT') return onRequestPut({ request, env });
+  return json({ error: 'method_not_allowed' }, 405);
 }
