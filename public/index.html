@@ -4018,10 +4018,28 @@
               '</form>' +
             '</section>' +
             '<button type="button" class="btn btn-secondary back-box" data-auth-mode="login">Back</button>';
+        } else if (m === 'forgot-sent') {
+          // Step 2 of the reset: same answer whether or not the email has an account
+          html =
+            '<section class="panel" aria-labelledby="auth-title">' +
+              '<h2 id="auth-title" class="panel-title">Check your email</h2>' +
+              '<p>If <strong>' + escapeHtml(auth.forgotEmail || '') + '</strong> has an account, we have sent it a link to choose a new password.</p>' +
+              '<p class="panel-sub">The link works for 30 minutes and only once. If you can\'t find it, check your spam folder.</p>' +
+              '<p class="auth-switch" style="text-align:left;"><button type="button" class="link-btn" data-auth-mode="forgot">Didn\'t get it? Send again</button></p>' +
+            '</section>' +
+            '<button type="button" class="btn btn-secondary back-box" data-auth-mode="login">Back to log in</button>';
+        } else if (m === 'reset-done') {
+          html =
+            '<section class="panel" aria-labelledby="auth-title">' +
+              '<h2 id="auth-title" class="panel-title">Password changed</h2>' +
+              '<p>Your new password is saved and you are now logged in. Any other devices were logged out.</p>' +
+              '<button type="button" class="btn btn-primary" id="reset-continue-btn" style="margin-top:10px;">Continue</button>' +
+            '</section>';
         } else if (m === 'reset') {
           html =
             '<section class="panel" aria-labelledby="auth-title">' +
               '<h2 id="auth-title" class="panel-title">Choose a new password</h2>' +
+              '<p class="panel-sub">Type your new password twice. After saving, you will be logged in.</p>' +
               '<form id="reset-form" class="auth-form" novalidate>' +
                 msgHtml(auth.message, auth.messageOk) +
                 '<div class="field"><label for="rs-new">New password</label><input id="rs-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8" required><span class="form-note">At least 8 characters.</span></div>' +
@@ -4061,12 +4079,19 @@
         if (!email || email.indexOf('@') < 1) { showAuth('forgot', 'Please type your email.'); return; }
         auth.busy = true; renderAuth();
         api('POST', '/api/auth/forgot', { email: email }).then(function (r) {
-          showAuth('forgot', (r.body && r.body.message) || (r.ok ? 'Check your email.' : 'Could not send. Please try again.'), r.ok);
+          if (r.ok) { showAuth('forgot-sent', ''); return; }
+          showAuth('forgot', (r.body && r.body.message) || 'Could not send. Please try again.', false);
         }).catch(function () { showAuth('forgot', 'Could not reach the app. Check your internet connection.'); });
       }
 
       function submitReset(form) {
         var p1 = form.newPassword.value, p2 = form.newPassword2.value;
+        // Keep what was typed when the problem is not the password itself
+        var keep = function (msg) {
+          showAuth('reset', msg);
+          var f = document.getElementById('reset-form');
+          if (f) { f.newPassword.value = p1; f.newPassword2.value = p2; }
+        };
         if (p1.length < 8) { showAuth('reset', 'Password must be at least 8 characters.'); return; }
         if (p1 !== p2) { showAuth('reset', 'The two passwords do not match.'); return; }
         auth.busy = true; renderAuth();
@@ -4075,9 +4100,13 @@
           auth.resetToken = null;
           auth.busy = false;
           history.replaceState(null, '', window.location.pathname + '#roster');
-          checkAuth();
-        }).catch(function () { showAuth('reset', 'Could not reach the app. Check your internet connection.'); });
+          showAuth('reset-done', '');
+        }).catch(function () { keep('Could not reach the app. Check your internet connection.'); });
       }
+
+      document.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('#reset-continue-btn')) checkAuth();
+      });
 
       function setAuthBusy(on) {
         auth.busy = on;
@@ -7073,7 +7102,11 @@
         '. It lets them sign in without a password, so send it only to them.': '。他们不用密码就能登录，所以只发给本人。',
         'volunteers, thank you for serving!': '的义工们，谢谢您们的服事！', '✓ All duties filled': '✓ 所有岗位已安排', '✓ Confirmed': '✓ 已确认',
         '✓ Passwords match': '✓ 两个密码一样', 'page, then generate the roster.': '页面添加成员，然后生成排班。',
-        'and tap': '然后点', 'Changes not published yet': '更改尚未发布', 'Publish changes': '发布更改',
+        'and tap': '然后点', 'Check your email': '请查看您的电邮', 'Didn\'t get it? Send again': '没收到？再发一次', 'Back to log in': '返回登录', 'Password changed': '密码已更改', 'Continue': '继续',
+        'The link works for 30 minutes and only once. If you can\'t find it, check your spam folder.': '链接 30 分钟内有效，而且只能用一次。如果找不到，请查看垃圾邮件。',
+        'Your new password is saved and you are now logged in. Any other devices were logged out.': '新密码已保存，您现在已登录。其他设备已登出。',
+        'Type your new password twice. After saving, you will be logged in.': '请输入新密码两次。保存后会自动登录。',
+        'If': '如果', 'has an account, we have sent it a link to choose a new password.': '有账户，我们已寄出设定新密码的链接。', 'Changes not published yet': '更改尚未发布', 'Publish changes': '发布更改',
         'Volunteers can see this roster.': '义工可以看到这份排班表。', 'My serving days': '我的服事日子',
         'No duties this month yet.': '这个月还没有服事。', 'No duties this month yet. The roster is not out yet.': '这个月还没有服事。排班表尚未公布。', 'Send': '发送', 'Absence dates': '不在日期', 'Waiting for approval': '等候批准', 'Signed in as': '登录身份：', 'Nothing to show yet.': '暂时没有内容。', 'Nothing yet.': '暂时没有。', 'Downloaded': '已下载', 'Printed': '已打印', 'Done': '完成'
       };
