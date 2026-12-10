@@ -699,6 +699,14 @@
       color: var(--warn-text);
     }
 
+    /* Hovering an empty slot keeps its "not assigned" colours, so it does not look like a different status. */
+    .slot-btn--empty:hover {
+      border-style: solid;
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
+      box-shadow: 0 0 0 2px var(--warn-border);
+    }
+
     .slot-btn--warn {
       border-color: var(--warn-border);
       background: var(--warn-bg);
@@ -3172,7 +3180,7 @@
         var overCapCount = state.members.filter(function (m) { return (dutyCounts[m.id] || 0) > state.cap; }).length;
         var todo = [];
         if (emptyCount > 0) {
-          todo.push('<li><strong>' + emptyCount + (emptyCount === 1 ? ' role still needs a person.' : ' roles still need a person.') + '</strong> Tap a box that says "Needs someone" to choose one.</li>');
+          todo.push('<li><strong>' + emptyCount + (emptyCount === 1 ? ' role still needs a person.' : ' roles still need a person.') + '</strong> Tap a box that says "Not assigned" to choose one.</li>');
         }
         if (needLookCount > 0) {
           todo.push('<li><strong>' + needLookCount + (needLookCount === 1 ? ' role to check.' : ' roles to check.') + '</strong> Look for "! Check": the person may be away or already serving that Sunday.</li>');
@@ -3218,7 +3226,7 @@
                 else if (warnings.length > 0) btnClass += ' slot-btn--warn';
 
                 var personText = !memberId
-                  ? 'Needs someone – tap to assign'
+                  ? 'Not assigned'
                   : (member ? escapeHtml(member.name) : 'Deleted member');
 
                 var warnNote = warnings.length > 0
@@ -3232,7 +3240,7 @@
                     : '<span class="slot-right" style="color:var(--text-muted);font-size:0.86rem;">Edit</span>');
 
                 out +=
-                  '<button type="button" class="' + btnClass + '" data-slot-key="' + escapeHtml(key) + '" aria-label="' + escapeHtml(roleLabel + ', ' + svcLabel + ', ' + formatShortSun(date) + ': ' + (member ? member.name : 'Needs someone')) + '">' +
+                  '<button type="button" class="' + btnClass + '" data-slot-key="' + escapeHtml(key) + '" aria-label="' + escapeHtml(roleLabel + ', ' + svcLabel + ', ' + formatShortSun(date) + ': ' + (member ? member.name : 'Not assigned')) + '">' +
                     '<div class="slot-left">' +
                       renderRoleIcon(role.icon) +
                       '<div style="min-width:0;">' +
@@ -6770,7 +6778,7 @@
         'Generate roster': '生成排班', 'Generate again': '重新生成', 'Publish roster': '发布排班', 'Hide from volunteers': '对义工隐藏',
         'Download PDF': '下载 PDF', 'Month': '月份', 'Max duties per person each month': '每人每月最多服事次数',
         'Liturgist': '主礼', 'Praise team': '敬拜团', 'Scripture reader': '读经', 'Usher': '招待', 'AV booth': '影音控制',
-        '7:30 am service': '早上 7:30 崇拜', '5:00 pm service': '傍晚 5:00 崇拜', 'Needs someone – tap to assign': '需要人手 – 点击安排',
+        '7:30 am service': '早上 7:30 崇拜', '5:00 pm service': '傍晚 5:00 崇拜', 'Not assigned': '未安排',
         'Assign': '安排', 'Edit': '编辑', 'Delete': '删除', 'Add Member': '添加成员', 'Church group': '教会小组', 'Serving roles': '服事岗位',
         'Usually available for': '通常可服事', 'Morning, 7:30 am': '早上 7:30', 'Evening, 5:00 pm': '傍晚 5:00',
         'Serving interests (optional)': '服事兴趣（可选）', 'Find a member': '查找成员', 'Not set': '未设定',
