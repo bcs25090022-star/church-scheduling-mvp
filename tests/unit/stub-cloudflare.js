@@ -1,4 +1,4 @@
-// Lets Node load server files that import Cloudflare-only modules (e.g. cloudflare:sockets in src/mail.js).
+// Lets Node load server files that import Cloudflare-only modules (cloudflare:...).
 // Those modules are replaced with empty stand-ins; rule tests never send mail.
 import { register } from 'node:module';
 register('data:text/javascript,' + encodeURIComponent(`
