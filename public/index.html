@@ -1344,6 +1344,7 @@
       flex-wrap: wrap;
     }
 
+    .member-group { font-weight: 600; color: var(--text-muted); }
     .member-name, .away-name {
       font-size: 1.06rem;
       font-weight: 700;
@@ -3437,7 +3438,6 @@
             return '<span class="role-tag">' + renderRoleIcon(role.icon) + '<span>' + escapeHtml(role.name) + '</span></span>';
           }).join('') || '<span class="role-tag role-tag--none">No roles ticked yet</span>';
           var infoTags = '';
-          if (m.stage) infoTags += '<span class="role-tag">' + escapeHtml(m.stage) + '</span>';
           if (serviceLabel(m)) infoTags += '<span class="role-tag">' + serviceLabel(m) + '</span>';
           tags = infoTags + tags;
           if (m.onBreak) tags = '<span class="break-tag">Paused, not scheduled</span>' + tags;
@@ -3455,7 +3455,7 @@
           return (
             '<article class="member-card' + (m.onBreak && !isEditing ? ' member-card--break' : '') + '" data-member-name="' + escapeHtml(m.name.toLowerCase()) + '"' + (ui.memberSearch && m.name.toLowerCase().indexOf(ui.memberSearch.toLowerCase()) === -1 ? ' hidden' : '') + '>' +
               '<div class="member-top">' +
-                '<span class="member-name">' + escapeHtml(m.name) + '</span>' +
+                '<span class="member-name">' + escapeHtml(m.name) + (m.stage ? ' <span class="member-group">· <span>' + escapeHtml(m.stage) + '</span></span>' : '') + '</span>' +
                 '<div class="member-actions">' +
                   '<button type="button" class="btn btn-sm btn-secondary" data-edit-roles="' + escapeHtml(m.id) + '" aria-expanded="' + isEditing + '">' + (isEditing ? 'Done' : 'Edit') + '</button>' +
                 '</div>' +
