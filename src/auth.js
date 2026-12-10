@@ -407,17 +407,6 @@ async function adminAction(request, env, id, action) {
     if (!makeAdmin && lastAdmin) return json({ error: 'last_admin', message: 'You are the only admin. Make someone else admin first.' }, 400);
     await env.DB.prepare('UPDATE coordinators SET is_admin = ? WHERE id = ?').bind(makeAdmin ? 1 : 0, id).run();
     await log(env.DB, g.user.id, makeAdmin ? 'make_admin' : 'remove_admin', name);
-  } else if (action === 'reset-password') {
-    if (target.id === g.user.id) return json({ error: 'invalid', message: 'Use My profile to change your own password.' }, 400);
-    const temp = tempPassword();
-    const salt = randomBytes(16);
-    await env.DB.batch([
-      env.DB.prepare('UPDATE coordinators SET pw_hash = ?, pw_salt = ?, must_change_pw = 1 WHERE id = ?').bind(await hashPassword(temp, salt), toB64(salt), id),
-      env.DB.prepare('DELETE FROM sessions WHERE coordinator_id = ?').bind(id),
-      env.DB.prepare('DELETE FROM login_attempts WHERE email = ?').bind(target.email)
-    ]);
-    await log(env.DB, g.user.id, 'reset_pw', name);
-    return json({ ok: true, temporaryPassword: temp });
   } else {
     return json({ error: 'not_found' }, 404);
   }
@@ -437,7 +426,7 @@ async function activity(request, env) {
 async function forgotPassword(request, env) {
   await ensureSchema(env.DB);
   if (!mailReady(env)) {
-    return json({ error: 'email_off', message: 'Email reset is not set up yet. Ask an admin to reset your password in Coordinators.' }, 503);
+    return json({ error: 'email_off', message: 'Password reset by email is not switched on yet. Please try again later.' }, 503);
   }
   const ip = request.headers.get('cf-connecting-ip') || 'local';
   const since = new Date(Date.now() - 3600000).toISOString();
@@ -574,7 +563,7 @@ export async function handleAuthRoutes(request, env, path) {
   if (path === '/api/admin/clear-data' && method === 'POST') return clearData(request, env);
   if (path === '/api/activity' && method === 'GET') return activity(request, env);
 
-  const m = path.match(/^\/api\/coordinators\/(\d+)\/(approve|disable|enable|admin|reset-password)$/);
+  const m = path.match(/^\/api\/coordinators\/(\d+)\/(approve|disable|enable|admin)$/);
   if (m && method === 'POST') return adminAction(request, env, parseInt(m[1], 10), m[2]);
   return null;
 }
