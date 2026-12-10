@@ -1924,6 +1924,19 @@
     .signin-choice b { font-size: 1.1rem; }
     .signin-choice span { color: var(--text-muted); font-size: 0.95rem; }
     .signin-actions { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+    /* ===== Start page: choose your role ===== */
+    .start-title { text-align: center; margin: 0 0 14px; }
+    .role-choices { display: grid; gap: 12px; }
+    @media (min-width: 720px) { .role-choices { grid-template-columns: repeat(3, 1fr); } }
+    .role-choice { align-items: center; text-align: center; padding: 18px 16px; }
+    .role-choice b { font-size: 1.2rem; }
+    .start-note { text-align: center; margin: 14px 0 0; }
+    .start-upcoming { margin-top: 16px; }
+    .start-upcoming .pub-svc { padding: 6px 0; }
+    .start-day { font-weight: 800; margin: 2px 0 4px; }
+    .notice-banner { border: 2px solid var(--warn-border); background: var(--warn-bg); color: var(--text); border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; }
+    .notice-banner b { display: block; margin-bottom: 2px; }
+    .start-back { margin: 14px 2px 0; }
     .signin-back { align-self: flex-start; }
     body.vol-limited .nav-tab.vtab:not([data-route="my-dates"]) { display: none !important; }
     .month-switch { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 4px; }
@@ -5202,7 +5215,7 @@
       var renderAuthV1 = renderAuth;
       renderAuth = function () {
         updateMenu();
-        if (auth.mode !== 'welcome') {
+        if (auth.mode !== 'welcome' && auth.mode !== 'roster') {
           renderAuthV1();
           var box0 = document.getElementById('auth-view');
           var sw = box0 && box0.querySelector('.auth-switch');
@@ -5212,12 +5225,97 @@
           return;
         }
         var box = document.getElementById('auth-view');
-        if (!pub.data && !pub.loading) loadPublic();
+        if (auth.mode === 'roster') {
+          if (!pub.data && !pub.loading) loadPublic();
+          box.innerHTML =
+            '<div class="notice-banner" role="note"><b>Notice</b>Public view. Anyone can see this page. Names are shown only to people who sign in.</div>' +
+            publicCalendarHtml() +
+            '<p class="start-back"><button type="button" class="link-btn" data-auth-mode="welcome">Back to start</button></p>';
+          return;
+        }
+        if (!startPrev.data && !startPrev.loading) loadStartPreview();
         box.innerHTML =
           (auth.message ? '<div class="welcome-msg">' + msgHtml(auth.message, auth.messageOk) + '</div>' : '') +
-          publicCalendarHtml() +
-          '<p class="panel-sub" style="margin:4px 2px 0;">Volunteers: <button type="button" class="link-btn" id="vol-signin-link">Sign in</button> to tell us the days you are away.</p>';
+          '<section class="panel" aria-labelledby="start-title">' +
+            '<h2 id="start-title" class="panel-title start-title">Choose your role</h2>' +
+            '<div class="role-choices">' +
+              '<button type="button" class="signin-choice role-choice" data-start-role="admin"><b>Admin</b><span>Log in to plan the roster</span></button>' +
+              '<button type="button" class="signin-choice role-choice" data-start-role="volunteer"><b>Volunteer</b><span>Serving opportunities and availability</span></button>' +
+              '<button type="button" class="signin-choice role-choice" data-start-role="roster"><b>Worship Roster</b><span>See upcoming worship schedules</span></button>' +
+            '</div>' +
+            '<p class="panel-sub start-note">Only Admin needs to log in. Volunteer and Worship Roster do not.</p>' +
+          '</section>' +
+          startPreviewHtml();
       };
+
+      // Start page: a short preview of the next day with services (public data, no names)
+      var startPrev = { data: null, loading: false };
+
+      function loadStartPreview() {
+        var thisMonth = toIsoDate(new Date()).slice(0, 7);
+        startPrev.loading = true;
+        function get(month) {
+          return api('GET', '/api/public/calendar?month=' + month).then(function (r) { return r.ok ? r.body : null; });
+        }
+        return get(thisMonth).then(function (d) {
+          if (d && nextServiceDay(d)) return d;
+          return get(moveMonth(thisMonth, 1)).then(function (d2) { return d2 || d; });
+        }).then(function (d) {
+          startPrev.loading = false;
+          startPrev.data = d || { days: [] };
+          if (auth.mode === 'welcome' && document.body.classList.contains('auth-mode')) renderAuth();
+        }).catch(function () { startPrev.loading = false; startPrev.data = { days: [] }; });
+      }
+
+      function nextServiceDay(d) {
+        var today = toIsoDate(new Date());
+        return (d.days || []).find(function (x) { return x.date >= today && x.services && x.services.length; }) || null;
+      }
+
+      function worshipName(label) {
+        if (label === '7:30 am service') return '7:30 am · Morning worship';
+        if (label === '5:00 pm service') return '5:00 pm · Evening worship';
+        return label.replace(/ service$/, '');
+      }
+
+      function serviceStatus(s, published) {
+        var roles = s.roles || [];
+        if (!published) return '<span class="pub-st">Being planned · ' + roles.length + (roles.length === 1 ? ' duty' : ' duties') + '</span>';
+        var left = roles.filter(function (r) { return (r.filled || 0) < r.total; }).map(function (r) { return escapeHtml(r.name); });
+        return left.length ? '<span class="pub-st need">Still needed: ' + left.join(', ') + '</span>' : '<span class="pub-st ok">✓ All duties filled</span>';
+      }
+
+      function startPreviewHtml() {
+        var d = startPrev.data;
+        var day = d && nextServiceDay(d);
+        var body = !d
+          ? '<p class="empty-note" style="margin:0;">Loading upcoming services…</p>'
+          : !day
+          ? '<p class="empty-note" style="margin:0;">No upcoming services yet.</p>'
+          : '<p class="start-day">' + escapeHtml(formatLongDay(day.date)) + '</p>' +
+            day.services.map(function (s) {
+              return '<div class="pub-svc"><span class="pub-name">' + escapeHtml(worshipName(s.label)) + '</span>' + serviceStatus(s, d.published) + '</div>';
+            }).join('');
+        return '<section class="panel start-upcoming" aria-labelledby="upcoming-title">' +
+          '<h2 id="upcoming-title" class="panel-title">Upcoming services</h2>' + body + '</section>';
+      }
+
+      document.addEventListener('click', function (e) {
+        var el = e.target.closest && e.target.closest('[data-start-role]');
+        if (!el) return;
+        var role = el.getAttribute('data-start-role');
+        if (role === 'admin') {
+          showAuth('login');
+          var first = document.querySelector('#auth-view input');
+          if (first) first.focus();
+        } else if (role === 'volunteer') {
+          openSignin(); signin.step = 'vol'; renderSignin();
+          var vf = document.querySelector('#signin-body input'); if (vf) vf.focus();
+        } else if (role === 'roster') {
+          showAuth('roster');
+          window.scrollTo(0, 0);
+        }
+      });
 
       function volOrWelcome() {
         return api('GET', '/api/v/me').then(function (r) {
@@ -6090,8 +6188,8 @@
         return api('GET', '/api/public/calendar' + (month ? '?month=' + month : '')).then(function (r) {
           pub.loading = false;
           if (r.ok) { pub.data = r.body; pub.month = r.body.month; }
-          if (auth.mode === 'welcome') renderAuth();
-        }).catch(function () { pub.loading = false; });
+          if (auth.mode === 'roster') renderAuth();
+        }).catch(function () { pub.loading = false; if (auth.mode === 'roster') renderAuth(); });
       }
 
       function publicCalendarHtml() {
@@ -6122,14 +6220,7 @@
           : day
           ? '<div class="day-panel"><h3 class="day-title">' + escapeHtml(formatLongDay(day.date)) + '</h3><ul class="reply-list">' +
               '</ul>' + day.services.map(function (s) {
-                var roles = s.roles || [];
-                var st;
-                if (!d.published) st = '<span class="pub-st">Being planned · ' + roles.length + (roles.length === 1 ? ' duty' : ' duties') + '</span>';
-                else {
-                  var left = roles.filter(function (r) { return (r.filled || 0) < r.total; }).map(function (r) { return escapeHtml(r.name); });
-                  st = left.length ? '<span class="pub-st need">Still needed: ' + left.join(', ') + '</span>' : '<span class="pub-st ok">✓ All duties filled</span>';
-                }
-                return '<div class="pub-svc"><span class="pub-name">' + escapeHtml(s.label.replace(/ service$/, '')) + '</span>' + st + '</div>';
+                return '<div class="pub-svc"><span class="pub-name">' + escapeHtml(worshipName(s.label)) + '</span>' + serviceStatus(s, d.published) + '</div>';
               }).join('') +
               '<p class="panel-sub" style="margin:8px 0 0;">Names are shown only to people who sign in.</p></div>'
           : '';
@@ -6139,7 +6230,7 @@
               '<h2 class="panel-title" style="margin:0;">' + escapeHtml(formatMonthTitle(d.month)) + '</h2>' +
               '<button type="button" class="btn btn-secondary btn-sm" data-pub-month="' + moveMonth(d.month, 1) + '" aria-label="Next month">&rsaquo;</button>' +
             '</div>' +
-            (d.published ? '' : '<p class="panel-sub" style="margin:0 0 8px;">The roster for this month is not out yet.</p>') +
+            (d.published ? '' : '<p class="panel-sub" style="margin:0 0 8px;">The roster for this month is not out yet. Once it is published, you will see which duties are filled here.</p>') +
             grid + detail +
           '</section>';
       }
@@ -6490,7 +6581,12 @@
         'Special arrangements': '特别安排', 'Serve together': '一起服事', 'Download roster': '下载排班表', 'Account:': '账户：',
         'Someone not available': '有人不能服事', 'Not available but on the roster': '不能服事但已排班', 'Service day': '崇拜日',
         'Ready? Share it with volunteers': '准备好了？与义工分享', 'Shared with volunteers': '已与义工分享',
-        'Who are you?': '您是谁？', 'Your name': '您的名字', 'Continue': '继续', 'Back': '返回'
+        'Who are you?': '您是谁？', 'Your name': '您的名字', 'Continue': '继续', 'Back': '返回',
+        'Choose your role': '选择您的身份', 'Admin': '管理员', 'Worship Roster': '崇拜排班表', 'Upcoming services': '即将举行的崇拜',
+        'Log in to plan the roster': '登录以安排排班', 'Serving opportunities and availability': '服事机会与可服事时间',
+        'See upcoming worship schedules': '查看即将举行的崇拜安排', 'Back to start': '返回首页', 'Notice': '通告',
+        'Only Admin needs to log in. Volunteer and Worship Roster do not.': '只有管理员需要登录。义工和崇拜排班表不需要。',
+        '7:30 am · Morning worship': '早上 7:30 · 早堂崇拜', '5:00 pm · Evening worship': '傍晚 5:00 · 晚堂崇拜'
       };
       var curLang = (function () { try { return localStorage.getItem(LANG_KEY) || 'en'; } catch (e) { return 'en'; } })();
       function translateNode(root) {
