@@ -96,7 +96,7 @@ var ZH2 = {
   'The two new passwords are different.': '两个新密码不一样。', "Passwords don't match yet": '两个密码还不一样', 'Correct': '正确',
   'Logging in…': '正在登录…', 'Creating account…': '正在创建账户…', 'Checking your account…': '正在检查您的账户…', 'Sending…': '正在发送…', 'Deleting…': '正在删除…',
   'Could not log in. Please try again.': '无法登录。请再试一次。', 'Could not create the account. Please try again.': '无法创建账户。请再试一次。',
-  'Email or password is wrong.': '电邮或密码不正确。', 'An account with this email already exists. Log in instead.': '这个电邮已有账户。请改为登录。',
+  'Email or password is wrong.': '电邮或密码不正确。', 'New here?': '还没有账户？', 'Sign up first': '请先注册', 'An account with this email already exists. Log in instead.': '这个电邮已有账户。请改为登录。',
   'Name, phone and church role are needed.': '需要填写名字、电话和教会角色。',
   'Type the email you log in with. We will send you a link to choose a new password.': '输入您用来登录的电邮。我们会寄一个链接让您设定新密码。',
   'Send reset link': '发送重设链接', 'Email me a reset link': '电邮重设链接给我', 'Reset password': '重设密码', 'Choose a new password': '设定新密码',
