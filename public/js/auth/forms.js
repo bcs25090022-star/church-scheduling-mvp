@@ -19,6 +19,7 @@ export function renderAuthForms() {
         '<p class="panel-sub">For church coordinators who plan the roster.</p>' +
         '<form id="login-form" class="auth-form" novalidate>' +
           msgHtml(auth.message, auth.messageOk) +
+          (auth.signupHint ? '<p class="form-note signup-hint" style="margin:-4px 0 4px;">New here? <button type="button" class="link-btn" data-auth-mode="signup">Sign up first</button></p>' : '') +
           '<div class="field"><label for="login-email">Email</label><input id="login-email" name="email" type="email" class="input" autocomplete="email" required></div>' +
           '<div class="field"><label for="login-password">Password</label><input id="login-password" name="password" type="password" class="input" autocomplete="current-password" required></div>' +
           '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Logging in…' : 'Log in') + '</button>' +
@@ -169,6 +170,8 @@ export function submitLogin(form) {
     }
     auth.message = r.body.message || 'Could not log in. Please try again.';
     auth.messageOk = false;
+    // Same hint whether or not the email has an account, so emails can't be guessed
+    auth.signupHint = r.body.error === 'wrong';
     renderAuth();
     var el = document.getElementById('login-email');
     if (el) el.value = email;

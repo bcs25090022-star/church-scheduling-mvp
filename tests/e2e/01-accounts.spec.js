@@ -175,3 +175,17 @@ test('coordinators page has no admin password reset any more', async ({ page }) 
   const r = await page.request.post('/api/coordinators/2/reset-password', { headers: { origin: ORIGIN } });
   expect(r.status()).toBe(404);
 });
+
+test('wrong log in suggests signing up, and the link opens Create account', async ({ page }) => {
+  await page.context().clearCookies();
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Admin/ }).click();
+  await page.fill('#login-email', 'nobody@test.local');
+  await page.fill('#login-password', 'wrongpassword');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByText('Email or password is wrong.')).toBeVisible();
+  const hint = page.getByRole('button', { name: 'Sign up first' });
+  await expect(hint).toBeVisible();
+  await hint.click();
+  await expect(page.locator('#signup-form')).toBeVisible();
+});

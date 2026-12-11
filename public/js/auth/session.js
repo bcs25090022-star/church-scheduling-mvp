@@ -118,6 +118,7 @@ function enterApp() {
 
 export function showAuth(mode, message, ok) {
   auth.mode = mode;
+  auth.signupHint = false;
   auth.message = message || '';
   auth.messageOk = !!ok;
   auth.busy = false;
