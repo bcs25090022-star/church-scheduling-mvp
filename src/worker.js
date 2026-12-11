@@ -8,6 +8,7 @@ import { handlePrototypeRoutes } from './routes/prototype.js';
 import { handleVolunteerRoutes } from './routes/volunteer.js';
 import { handleStateRoutes } from './routes/state.js';
 import { handleAuthRoutes } from './routes/auth.js';
+import { freshStartOnce } from './lib/fresh-start.js';
 
 // Tried in this order; the first one that answers wins
 const ROUTES = [handlePrototypeRoutes, handleVolunteerRoutes, handleStateRoutes, handleAuthRoutes];
@@ -20,6 +21,7 @@ export default {
     if (path.startsWith('/api/')) {
       if (!env.DB) return json({ error: 'no_database' }, 500);
       try {
+        await freshStartOnce(env.DB);
         for (const handle of ROUTES) {
           const res = await handle(request, env, path);
           if (res) return res;
