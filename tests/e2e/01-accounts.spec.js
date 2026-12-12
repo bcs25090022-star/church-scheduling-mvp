@@ -26,7 +26,8 @@ test('a new coordinator creates an account and is shown a recovery code once', a
   await expect(page.getByRole('heading', { name: 'Save your recovery code' })).toBeVisible();
   await expect(page.locator('#recovery-code')).toHaveText(CODE);
   await page.getByRole('button', { name: 'I have saved it' }).click();
-  await expect(page.locator('#sync-bar')).toContainText('Signed in as Ruth Coordinator');
+  // Not the first account, so Ruth waits for approval
+  await expect(page.getByRole('heading', { name: 'Waiting for approval' })).toBeVisible();
 });
 
 test('wrong password is refused, and too many tries locks the account', async ({ page }) => {
@@ -60,6 +61,11 @@ async function signUp(page, email, password) {
   expect(res.status()).toBe(201);
   const body = await res.json();
   await page.context().clearCookies();
+  // Later sign-ups wait for approval: the test admin approves this one
+  const admin = await page.context().browser().newContext({ storageState: ADMIN_STATE, baseURL: ORIGIN });
+  const ok = await admin.request.post('/api/coordinators/' + body.user.id + '/approve', { headers: { origin: ORIGIN } });
+  expect(ok.status()).toBe(200);
+  await admin.close();
   return body.recoveryCode;
 }
 
@@ -188,4 +194,28 @@ test('wrong log in suggests signing up, and the link opens Create account', asyn
   await expect(hint).toBeVisible();
   await hint.click();
   await expect(page.locator('#signup-form')).toBeVisible();
+});
+
+test('a later sign-up waits until another coordinator approves them', async ({ browser }) => {
+  const newbie = await (await browser.newContext()).newPage();
+  await newbie.request.post('/api/auth/signup', {
+    headers: { origin: ORIGIN },
+    data: { fullName: 'Volunteer Vince', email: 'vince@test.local', phone: '1', churchRole: 'x', password: 'password789' }
+  });
+  // Waiting: no roster data
+  expect((await newbie.request.get('/api/state')).status()).toBe(403);
+  await newbie.goto('/');
+  await expect(newbie.getByRole('heading', { name: 'Waiting for approval' })).toBeVisible();
+
+  // An active coordinator sees and approves them
+  const admin = await (await browser.newContext({ storageState: ADMIN_STATE })).newPage();
+  await admin.goto('/#coordinators');
+  const card = admin.locator('.coord-card', { hasText: 'Volunteer Vince' });
+  await expect(card).toContainText('Waiting for approval');
+  await card.getByRole('button', { name: 'Approve' }).click();
+  await expect(card).toContainText('Active');
+
+  await newbie.getByRole('button', { name: 'I have been approved' }).click();
+  await expect(newbie.locator('#sync-bar')).toContainText('Signed in as Volunteer Vince');
+  expect((await newbie.request.get('/api/state')).status()).toBe(200);
 });

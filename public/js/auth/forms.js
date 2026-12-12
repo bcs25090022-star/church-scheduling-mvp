@@ -53,7 +53,7 @@ export function renderAuthForms() {
         '<h2 id="auth-title" class="panel-title">Waiting for approval</h2>' +
         msgHtml(auth.message, auth.messageOk) +
         '<p>Thanks, <strong>' + escapeHtml(auth.user ? auth.user.fullName : '') + '</strong>. Your account is made.</p>' +
-        '<p>Before you can see the roster, an admin needs to approve you. Ask them to open <strong>Coordinators</strong> and tap <strong>Approve</strong>.</p>' +
+        '<p>Before you can see the roster, another coordinator needs to approve you. Ask them to open <strong>Coordinators</strong> and tap <strong>Approve</strong>.</p>' +
         '<div class="coord-actions" style="margin-top:14px;">' +
           '<button type="button" class="btn btn-primary" id="auth-recheck-btn"' + busy + '>I have been approved</button>' +
           '<button type="button" class="btn btn-secondary" id="logout-btn">Log out</button>' +
