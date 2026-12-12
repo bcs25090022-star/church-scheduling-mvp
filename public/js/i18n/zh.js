@@ -115,7 +115,7 @@ var ZH2 = {
   'Password changed. Other devices were signed out.': '密码已更改。其他设备已登出。', 'Use My profile to change your own password.': '请在“我的资料”更改您自己的密码。',
   'Your password': '您的密码', 'Password is wrong. Nothing was deleted.': '密码不正确。没有删除任何资料。',
   'Before you can see the roster, another coordinator needs to approve you. Ask them to open': '您要先获得另一位协调员批准才能查看排班表。请他们打开',
-  'I have been approved': '我已获批准', 'Not approved yet. Please ask an admin.': '尚未获批准。请联络管理员。',
+  'I have been approved': '我已获批准', 'Not approved yet. Ask another coordinator to tap Approve for you.': '尚未获批准。请另一位协调员为您按“批准”。',
   'Your account is turned off. Ask another coordinator to turn it back on.': '您的账户已停用。请另一位协调员重新启用。', 'This account is turned off. Ask an admin.': '这个账户已停用。请联络管理员。',
   'That account no longer exists.': '这个账户已不存在。', 'You have been logged out. Please log in again.': '您已登出。请重新登录。',
   'You are logged out.': '您已登出。', 'Please sign in again.': '请重新登录。', 'Log in or create an account to plan the roster.': '登录或创建账户以安排排班。',

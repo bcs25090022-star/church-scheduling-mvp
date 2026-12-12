@@ -67,7 +67,7 @@ export function routeForUser() {
   var u = auth.user;
   if (!u) { showAuth('login'); return; }
   if (u.status === 'pending') { showAuth('waiting'); return; }
-  if (u.status === 'disabled') { auth.user = null; showAuth('login', 'Your account is turned off. Ask an admin to turn it back on.'); return; }
+  if (u.status === 'disabled') { auth.user = null; showAuth('login', 'Your account is turned off. Ask another coordinator to turn it back on.'); return; }
   if (u.mustChangePassword) { showAuth('change'); return; }
   enterApp();
 }
