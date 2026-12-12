@@ -63,8 +63,6 @@ export async function ensureSchema(db) {
   for (const col of ['recovery_hash TEXT', 'recovery_salt TEXT']) {
     try { await db.prepare('ALTER TABLE coordinators ADD COLUMN ' + col).run(); } catch (e) { /* already there */ }
   }
-  // New coordinators no longer wait for approval: let in anyone who was still waiting
-  await db.prepare("UPDATE coordinators SET status = 'active' WHERE status = 'pending'").run();
   schemaReady = true;
 }
 
@@ -171,11 +169,12 @@ async function signup(request, env) {
   const salt = randomBytes(16);
   const hash = await hashPassword(password, salt);
   const now = nowIso();
-  // The very first account becomes an active Admin. The check and insert happen in one statement.
+  // The first account is active straight away. Later sign-ups wait until an active
+  // coordinator approves them. The check and insert happen in one statement.
   const result = await env.DB.prepare(
     `INSERT INTO coordinators (email, full_name, phone, church_role, services, pw_hash, pw_salt, status, is_admin, created_at, last_login_at)
      SELECT ?, ?, ?, ?, ?, ?, ?,
-       'active',
+       CASE WHEN (SELECT COUNT(*) FROM coordinators WHERE status = 'active') = 0 THEN 'active' ELSE 'pending' END,
        CASE WHEN (SELECT COUNT(*) FROM coordinators) = 0 THEN 1 ELSE 0 END,
        ?, ?`
   ).bind(email, fullName, phone, churchRole, JSON.stringify(cleanServices(body.services)), hash, toB64(salt), now, now).run();
@@ -213,7 +212,7 @@ async function login(request, env) {
     return json({ error: 'wrong', message: 'Email or password is wrong.' }, 401);
   }
   if (row.status === 'disabled') {
-    return json({ error: 'disabled', message: 'Your account is turned off. Ask an admin to turn it back on.' }, 403);
+    return json({ error: 'disabled', message: 'Your account is turned off. Ask another coordinator to turn it back on.' }, 403);
   }
 
   await env.DB.batch([
