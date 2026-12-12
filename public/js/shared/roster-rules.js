@@ -51,7 +51,7 @@ export function allDaysOf(month) {
 }
 
 // The two regular services are on Sundays only (Esther, 10 Dec 2026).
-// Other days have only the services and events an admin adds.
+// Other days have only the services and events a coordinator adds.
 export function servicesEveryDay() { return false; }
 
 export function eventsOf(month, state) {

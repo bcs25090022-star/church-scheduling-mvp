@@ -141,7 +141,7 @@ export function handleAuthClick(target) {
     renderAuth();
     checkAuth().then(function () {
       if (auth.mode === 'waiting') {
-        auth.message = 'Not approved yet. Please ask an admin.';
+        auth.message = 'Not approved yet. Ask another coordinator to tap Approve for you.';
         auth.messageOk = false;
         renderAuth();
       }
