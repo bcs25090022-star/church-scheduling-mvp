@@ -5,45 +5,17 @@ import { escapeHtml } from '../core/format.js';
 import { getMemberById, getRosterSlotKeys, getRoles, serviceLabel } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
 import { saveState } from '../core/sync.js';
-import { customRolesOf, MAX_CUSTOM_ROLES, MAX_ROLE_NAME, MAX_ROLE_SLOTS } from '../shared/roster-rules.js';
+import { customRolesOf, MAX_CUSTOM_ROLES, MAX_ROLE_NAME } from '../shared/roster-rules.js';
 import { renderRoleIcon } from '../ui/church-year.js';
 import { isSaving, keepInView, savingButton, startSaving } from '../ui/feedback.js';
 
 function roleCountText(n) { return n ? n + (n === 1 ? ' role chosen' : ' roles chosen') : 'No role chosen yet'; }
 
-// The church's roles: the 5 built-in ones, and any it adds, with how many people each service needs
-function peopleText(n) { return n + (n === 1 ? ' person per service' : ' people per service'); }
-
-// A number you can type, or change with − and +
-function stepperHtml(id, value) {
-  return '<div class="stepper">' +
-    '<button type="button" class="btn btn-secondary" data-step="-1" data-step-for="' + id + '" aria-label="One less">−</button>' +
-    '<input id="' + id + '" class="input" type="number" inputmode="numeric" min="1" max="' + MAX_ROLE_SLOTS + '" step="1" value="' + escapeHtml(value) + '" />' +
-    '<button type="button" class="btn btn-secondary" data-step="1" data-step-for="' + id + '" aria-label="One more">+</button>' +
-  '</div>';
-}
-
-function peopleNumber(value) {
-  var v = String(value).trim();
-  var n = /^\d+$/.test(v) ? Number(v) : 0;
-  return n >= 1 && n <= MAX_ROLE_SLOTS ? n : 0;
-}
-
-var PEOPLE_ERROR = 'Enter a number from 1 to ' + MAX_ROLE_SLOTS + '.';
-
 function ownRoleHtml(r) {
   var sure = ui.roleConfirm === r.id;
-  var edit = ui.roleEdit && ui.roleEdit.id === r.id ? ui.roleEdit : null;
-  return '<li class="own-role">' +
-    '<span class="own-role-name">' + renderRoleIcon(r.icon) + '<span><strong>' + escapeHtml(r.name) + '</strong><br><small>' + peopleText(r.slotsPerService) + '</small></span></span>' +
-    (edit
-      ? '<div class="role-edit"><label for="role-edit-input">People per service</label>' + stepperHtml('role-edit-input', edit.slots) +
-          (edit.error ? '<span class="field-msg" role="alert">' + escapeHtml(edit.error) + '</span>' : '') +
-          '<div class="coord-actions"><button type="button" class="btn btn-primary btn-sm" id="save-people-btn">' + (edit.sure ? 'Save anyway' : 'Save') + '</button>' +
-          '<button type="button" class="btn btn-secondary btn-sm" id="cancel-people-btn">Cancel</button></div></div>'
-      : '<span class="own-role-actions"><button type="button" class="btn btn-sm btn-secondary" data-people-role="' + r.id + '" aria-label="Change how many people for ' + escapeHtml(r.name) + '">Change number</button>' +
-          '<button type="button" class="btn btn-sm ' + (sure ? 'btn-warn-solid' : 'btn-quiet') + '" data-remove-role="' + r.id + '" aria-label="' + (sure ? 'Tap again to remove ' : 'Remove ') + escapeHtml(r.name) + '">' + (sure ? 'Tap again to remove' : 'Remove') + '</button></span>' +
-        (sure ? '<span class="panel-sub">This takes the role off all members and rosters.</span>' : '')) +
+  return '<li class="own-role"><span class="own-role-name">' + renderRoleIcon(r.icon) + '<strong>' + escapeHtml(r.name) + '</strong></span>' +
+    '<button type="button" class="btn btn-sm ' + (sure ? 'btn-warn-solid' : 'btn-quiet') + '" data-remove-role="' + r.id + '" aria-label="' + (sure ? 'Tap again to remove ' : 'Remove ') + escapeHtml(r.name) + '">' + (sure ? 'Tap again to remove' : 'Remove') + '</button>' +
+    (sure ? '<span class="panel-sub">This takes the role off all members and rosters.</span>' : '') +
   '</li>';
 }
 
@@ -51,14 +23,11 @@ function ownRoleHtml(r) {
 function roleBoxHtml() {
   var box = ui.roleBox;
   if (!box) return '';
-  var err = function (f) { return box.error && box.errorField === f ? '<span class="field-msg" role="alert">' + escapeHtml(box.error) + '</span>' : ''; };
   var own = customRolesOf(state);
   return '<div class="role-box" role="group" aria-label="Add a role">' +
-    '<p class="form-note">This adds a role for the whole church, so no member name is needed.</p>' +
-    '<div class="role-box-row">' +
-      '<div class="field"><label for="role-name-input">Role name</label><input id="role-name-input" class="input" type="text" autocomplete="off" maxlength="' + MAX_ROLE_NAME + '" placeholder="e.g. Sunday School" value="' + escapeHtml(box.name) + '" />' + err('name') + '</div>' +
-      '<div class="field"><label for="role-slots-input">People per service</label>' + stepperHtml('role-slots-input', box.slots) + err('slots') + '</div>' +
-    '</div>' +
+    '<div class="field"><label for="role-name-input">New role name</label><input id="role-name-input" class="input" type="text" autocomplete="off" maxlength="' + MAX_ROLE_NAME + '" placeholder="e.g. Sunday School" value="' + escapeHtml(box.name) + '" />' +
+      (box.error ? '<span class="field-msg" role="alert">' + escapeHtml(box.error) + '</span>' : '') + '</div>' +
+    '<p class="form-note">You can then give this role to any member.</p>' +
     '<div class="coord-actions">' + savingButton('role', 'button', 'id="save-role-btn"', 'Add role') +
       '<button type="button" class="btn btn-secondary" id="close-role-btn">Close</button></div>' +
     (own.length ? '<h3 class="feed-title">Roles you added</h3><ul class="own-roles">' + own.map(ownRoleHtml).join('') + '</ul>' : '') +
@@ -262,15 +231,15 @@ function addEmptyPlaces() {
 }
 
 function openRoleBox() {
-  ui.roleBox = ui.roleBox || { name: '', slots: '1', error: '', errorField: '' };
-  ui.roleEdit = null; ui.roleConfirm = null;
+  ui.roleBox = ui.roleBox || { name: '', error: '' };
+  ui.roleConfirm = null;
   render();
   var n = document.getElementById('role-name-input'); if (n) n.focus();
   keepInView(document.getElementById('save-role-btn'));
 }
 
 function closeRoleBox() {
-  ui.roleBox = null; ui.roleEdit = null; ui.roleConfirm = null;
+  ui.roleBox = null; ui.roleConfirm = null;
   render();
   var b = document.getElementById('add-role-btn'); if (b) b.focus();
 }
@@ -281,62 +250,20 @@ function addOwnRole() {
   var name = box.name.trim().replace(/\s+/g, ' ');
   if (!name && isSaving('role')) return; // a double tap: the first one is being saved
   var own = customRolesOf(state);
-  var people = peopleNumber(box.slots);
   box.error = !name ? 'Enter a role name.'
     : getRoles().some(function (r) { return r.name.toLowerCase() === name.toLowerCase(); }) ? 'This role is already in the list.'
     : own.length >= MAX_CUSTOM_ROLES ? 'You can add up to 15 roles.' : '';
-  box.errorField = box.error ? 'name' : '';
-  if (!box.error && !people) { box.error = PEOPLE_ERROR; box.errorField = 'slots'; }
   if (box.error) {
     render();
-    var again = document.getElementById(box.errorField === 'slots' ? 'role-slots-input' : 'role-name-input'); if (again) again.focus();
+    var again = document.getElementById('role-name-input'); if (again) again.focus();
     return;
   }
-  state.customRoles = own.concat([{ id: 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name.slice(0, MAX_ROLE_NAME), slotsPerService: people }]);
+  state.customRoles = own.concat([{ id: 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name.slice(0, MAX_ROLE_NAME), slotsPerService: 1 }]);
   addEmptyPlaces();
-  box.name = ''; box.slots = '1';
+  box.name = '';
   saveState();
   startSaving('role');
   render();
-}
-
-// Change how many people a role needs. A smaller number warns first if it takes someone off a roster.
-function savePeople() {
-  var edit = ui.roleEdit;
-  if (!edit) return;
-  var people = peopleNumber(edit.slots);
-  if (!people) {
-    edit.error = PEOPLE_ERROR; edit.sure = null;
-    render();
-    var inp = document.getElementById('role-edit-input'); if (inp) inp.focus();
-    return;
-  }
-  var gone = function (k) { var p = k.split('|'); return p[2] === edit.id && p[1].indexOf('e:') !== 0 && Number(p[3]) >= people; };
-  var names = [];
-  eachRoster(function (cells, month, published) {
-    if (published) return;
-    Object.keys(cells).forEach(function (k) {
-      var m = cells[k] && gone(k) ? getMemberById(cells[k]) : null;
-      if (m && names.indexOf(m.name) === -1) names.push(m.name);
-    });
-  });
-  if (names.length && edit.sure !== people) {
-    edit.sure = people;
-    edit.error = 'This takes ' + names.join(', ') + ' off the roster for some services. Tap Save anyway to confirm.';
-    render();
-    return;
-  }
-  state.customRoles = customRolesOf(state).map(function (r) { return r.id === edit.id ? Object.assign({}, r, { slotsPerService: people }) : r; });
-  // Volunteers keep seeing the published copy until the coordinator publishes again
-  eachRoster(function (cells, month, published) {
-    if (!published) Object.keys(cells).forEach(function (k) { if (gone(k)) delete cells[k]; });
-  });
-  addEmptyPlaces();
-  var id = edit.id;
-  ui.roleEdit = null;
-  saveState();
-  render();
-  var b = document.querySelector('[data-people-role="' + id + '"]'); if (b) b.focus();
 }
 
 function removeOwnRole(id) {
@@ -358,24 +285,6 @@ export function membersClicks() {
   onClick('#add-role-btn', function () { if (ui.roleBox) closeRoleBox(); else openRoleBox(); });
   onClick('#close-role-btn', closeRoleBox);
   onClick('#save-role-btn', addOwnRole);
-  onClick('[data-step]', function (btn) {
-    var inp = document.getElementById(btn.getAttribute('data-step-for'));
-    if (!inp) return;
-    inp.value = Math.max(1, Math.min(MAX_ROLE_SLOTS, (parseInt(inp.value, 10) || 0) + Number(btn.getAttribute('data-step'))));
-    inp.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  onClick('[data-people-role]', function (btn) {
-    var id = btn.getAttribute('data-people-role');
-    var role = customRolesOf(state).find(function (r) { return r.id === id; });
-    if (!role) return;
-    ui.roleConfirm = null;
-    ui.roleEdit = { id: id, slots: String(role.slotsPerService), error: '', sure: null };
-    render();
-    var n = document.getElementById('role-edit-input'); if (n) n.focus();
-    keepInView(document.getElementById('save-people-btn'));
-  });
-  onClick('#save-people-btn', savePeople);
-  onClick('#cancel-people-btn', function () { ui.roleEdit = null; render(); });
   onClick('[data-remove-role]', function (btn) {
     var id = btn.getAttribute('data-remove-role');
     if (ui.roleConfirm === id) removeOwnRole(id);
@@ -383,13 +292,10 @@ export function membersClicks() {
   });
   document.addEventListener('input', function (e) {
     if (ui.roleBox && e.target.id === 'role-name-input') ui.roleBox.name = e.target.value;
-    if (ui.roleBox && e.target.id === 'role-slots-input') ui.roleBox.slots = e.target.value;
-    if (ui.roleEdit && e.target.id === 'role-edit-input') ui.roleEdit.slots = e.target.value;
   });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' || e.isComposing) return;
-    if (e.target.id === 'role-name-input' || e.target.id === 'role-slots-input') { e.preventDefault(); addOwnRole(); }
-    if (e.target.id === 'role-edit-input') { e.preventDefault(); savePeople(); }
+    if (e.target.id === 'role-name-input') { e.preventDefault(); addOwnRole(); }
   });
   // Members: Add form role chip toggle
   onClick('[data-add-role]', function (addRoleBtn) {
