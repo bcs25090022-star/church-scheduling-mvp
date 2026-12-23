@@ -160,10 +160,14 @@ async function loadAll(db) {
   return {
     state: state,
     why: why,
-    // Replies about a role the church has since removed no longer count
+    // Replies about a role, or a place in it, that the church has since removed no longer count
     slots: (slots.results || []).filter(function (s) {
-      const id = parseKey(s.slot_key).roleId || '';
-      return id.indexOf('c_') !== 0 || !!roleById(id, state);
+      const p = parseKey(s.slot_key);
+      if (String(p.roleId).indexOf('c_') !== 0) return true;
+      const role = roleById(p.roleId, state);
+      if (!role) return false;
+      const snap = state.publishedCells && state.publishedCells[p.date.slice(0, 7)];
+      return p.service.indexOf('e:') === 0 || p.slot < role.slotsPerService || !!(snap && s.slot_key in snap);
     }),
     away: (away.results || []).map(function (r) {
       const dates = JSON.parse(r.dates);
@@ -218,13 +222,20 @@ function sharedCells(st, month) {
 }
 
 // The church data as volunteers and the public should see it for a month: a role added after
-// Publish stays a draft, like any other roster change, until the coordinator publishes again.
+// Publish, or a new number of people for it, stays a draft until the coordinator publishes again.
 function sharedState(st, month) {
   const snap = st && st.published && st.published[month] && st.publishedCells && st.publishedCells[month];
   if (!snap) return st;
   const used = {};
-  Object.keys(snap).forEach(function (k) { used[parseKey(k).roleId] = true; });
-  return Object.assign({}, st, { customRoles: customRolesOf(st).filter(function (r) { return used[r.id]; }) });
+  Object.keys(snap).forEach(function (k) {
+    const p = parseKey(k);
+    const n = p.service.indexOf('e:') === 0 ? 0 : p.slot + 1;
+    used[p.roleId] = Math.max(used[p.roleId] || 0, n);
+  });
+  return Object.assign({}, st, {
+    customRoles: customRolesOf(st).filter(function (r) { return r.id in used; })
+      .map(function (r) { return Object.assign({}, r, { slotsPerService: used[r.id] || r.slotsPerService }); })
+  });
 }
 
 // Volunteer-facing cells of a month: only if that month's roster is published

@@ -65,7 +65,10 @@ export function rosterDraftChanged() {
     if (s.kind === 'took' && !eff[s.slotKey]) eff[s.slotKey] = s.memberId;
   });
   var keys = Object.keys(Object.assign({}, eff, r.cells));
-  return keys.some(function (k) { return (eff[k] || null) !== (r.cells[k] || null); });
+  return keys.some(function (k) {
+    if ((eff[k] || null) !== (r.cells[k] || null)) return true;
+    return k.split('|')[2].indexOf('c_') === 0 && (k in eff) !== (k in r.cells); // a role the church added, or its number of people, changed
+  });
 }
 
 export function slotStatus(key) {

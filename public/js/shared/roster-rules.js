@@ -23,7 +23,7 @@ export var MAX_EVENT_SLOTS = 10;
 // Roles a church adds for itself (Ms Tian's feedback, 23 Dec 2026).
 // Saved with the church data as customRoles: [{ id: 'c_…', name, slotsPerService }]
 export var MAX_ROLE_NAME = 30;
-export var MAX_ROLE_SLOTS = 5;
+export var MAX_ROLE_SLOTS = 30;
 export var MAX_CUSTOM_ROLES = 15;
 
 export function customRolesOf(state) {
