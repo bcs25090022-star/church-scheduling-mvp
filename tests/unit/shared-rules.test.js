@@ -35,7 +35,7 @@ test('a church can add its own roles: they join every Sunday service and events'
     ],
     events: [{ id: 'x', date: '2026-12-24', name: 'Eve', roles: [{ roleId: 'c_ss1', count: 3 }] }]
   };
-  assert.deepEqual(rolesOf(state).slice(ROLES.length).map((r) => [r.id, r.name, r.slotsPerService]), [['c_ss1', 'Sunday School', 2], ['c_big', 'Welcome team', 5]]);
+  assert.deepEqual(rolesOf(state).slice(ROLES.length).map((r) => [r.id, r.name, r.slotsPerService]), [['c_ss1', 'Sunday School', 2], ['c_big', 'Welcome team', 30]]);
   const keys = slotKeysOf('2026-12', state);
   assert.ok(keys.includes('2026-12-27|0|c_ss1|1'));
   assert.ok(keys.includes('2026-12-24|e:x|c_ss1|2'));

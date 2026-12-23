@@ -171,6 +171,9 @@ var ZH2 = {
   'A one-page PDF of the whole month. Print it for the notice board or send it to volunteers on WhatsApp.': '整个月的一页 PDF。可打印贴在布告板，或用 WhatsApp 发给义工。',
   'A service has the same duties as Sunday.': '崇拜的岗位和主日一样。',
   'Tap to choose one or more roles.': '点选一个或多个岗位。', 'No role chosen yet': '还没选择岗位', '+ Add a role': '+ 添加岗位', 'Add a role': '添加岗位',
+  'Serving roles in your church': '教会的服事岗位', 'Set up the roles first, then give them to members below.': '先设定岗位，再在下面分配给成员。',
+  'Role not in the list? Add it above': '列表中没有？在上方添加岗位', 'Change number': '更改人数', 'Save anyway': '仍要保存', 'One less': '减少一人', 'One more': '增加一人',
+  'Enter a number from 1 to 30.': '请输入 1 到 30 的数字。',
   'Role name': '岗位名称', 'People per service': '每堂崇拜人数', 'Add role': '添加岗位', 'Added': '已添加', 'Roles you added': '您添加的岗位', 'Tap again to remove': '再点一次以移除',
   'Enter a role name.': '请输入岗位名称。', 'This role is already in the list.': '这个岗位已在列表中。', 'You can add up to 15 roles.': '最多可添加 15 个岗位。',
   'The role joins every Sunday service. Assign people on the Roster page.': '新岗位会加入每个主日崇拜。请到排班页安排人员。',
@@ -252,6 +255,8 @@ var ZH2 = {
 
 // Text with changing parts (counts, dates, names). Each part is translated too, so dates come out in Chinese.
 var ZH_RULES = [
+  [/^(\d+) (?:person|people) per service$/, function (n) { return '每堂崇拜 ' + n + ' 人'; }],
+  [/^This takes (.+) off the roster for some services\. Tap Save anyway to confirm\.$/, function (n) { return '这会将 ' + n + ' 从部分崇拜的排班中移除。点“仍要保存”以确认。'; }],
   [/^(\d+) roles? chosen$/, function (n) { return '已选 ' + n + ' 个岗位'; }],
   [/^Signed in as (.+)$/, function (n) { return '登录身份：' + n; }],
   [/^Hi (.+)$/, function (n) { return '您好，' + n; }],
