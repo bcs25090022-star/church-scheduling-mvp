@@ -75,7 +75,7 @@ export function dayPanelHtml(date, cardHtml, hasRoster) {
   var services = getServicesForDate(date);
   var body;
   if (!services.length) body = '<p class="empty-note">No services on this day.</p>';
-  else if (!hasRoster) body = '<p class="empty-note">Generate the roster to fill this day.</p>';
+  else if (!hasRoster) body = '<p class="empty-note">Make the roster to fill this day.</p>';
   else body = cardHtml;
   return '<section class="day-panel" aria-label="' + escapeHtml(formatLongDay(date)) + '">' +
     '<h2 class="day-title">' + escapeHtml(formatLongDay(date)) + '</h2>' + body + eventManagerHtml(date) + '</section>';

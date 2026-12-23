@@ -361,7 +361,8 @@ summary:focus-visible {
 .btn:active,
 .role-chip:active,
 button:not(.pw-eye):active {
-  transform: scale(0.94);
+  /* Do not shrink here: the edge would move out from under the finger and the tap would be lost */
+  filter: brightness(0.88);
 }
 
 /* A tap springs back (ui/feedback.js adds .tapped). "scale" leaves any transform alone. */
@@ -999,6 +1000,8 @@ html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
 #teams-panel .own-roles { margin: 14px 0; }
 #teams-panel .role-box { margin-top: 0; }
 #teams-panel #add-team-btn { margin-top: 10px; }
+.team-tag { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 6px; background: var(--accent); color: #FFFFFF; font-size: 0.8rem; font-weight: 700; }
+.team-tag + .team-tag { margin-left: 4px; }
 .own-role-name { display: inline-flex; align-items: center; gap: 10px; }
 .own-roles { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .own-role { background: var(--surface); padding: 16px; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
@@ -1622,10 +1625,6 @@ html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
   .tapped-on::before { animation: none; }
   .is-saving::before,
   .auth-form .btn-primary:disabled::before { animation-duration: 3s; }
-  button:active,
-  .btn:active,
-  .role-chip:active,
-  button:not(.pw-eye):active { transform: none; }
 }
 
 /* ---- Coordinator accounts ---- */

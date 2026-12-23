@@ -12,6 +12,13 @@ import { getLiturgicalInfo, renderAdventWreathSvg, renderDoveSvg, renderRoleIcon
 import { roleNeedsClicks, roleNeedsHtml } from './role-needs.js';
 import { coordCalendarHtml, dayPanelHtml } from './roster-calendar.js';
 
+// Which team this person is in, shown under their name
+function teamTags(member) {
+  if (!member) return '';
+  return (state.teams || []).filter(function (t) { return t.members.indexOf(member.id) !== -1; })
+    .map(function (t) { return '<span class="team-tag" data-team-tag>' + escapeHtml(t.name) + '</span>'; }).join('');
+}
+
 export function renderRosterScreen() {
   var hasMatchingRoster = Boolean(state.roster && state.roster.month === state.month);
   var activeRoster = hasMatchingRoster ? state.roster : null;
@@ -27,14 +34,14 @@ export function renderRosterScreen() {
         '</div>' +
         '<div>' +
           '<button type="button" id="generate-btn" class="btn btn-primary btn-generate' + (ui.justGenerated ? ' shine' : '') + '" style="width: 100%;">' +
-            (activeRoster && Object.keys(activeRoster.cells).some(function (k) { return activeRoster.cells[k]; }) ? 'Generate again' : 'Generate roster') +
+            'Confirm' +
           '</button>' +
         '</div>' +
       '</div>' +
     '</section>';
 
   var noMembersNote = state.members.length === 0
-    ? '<div class="notice-bar" role="status">No members yet. Add members on the <a href="#members">Members</a> page, then generate the roster.</div>'
+    ? '<div class="notice-bar" role="status">No members yet. Add members on the <a href="#members">Members</a> page, then make the roster.</div>'
     : '';
   controlsHtml = noMembersNote + controlsHtml + roleNeedsHtml();
 
@@ -45,9 +52,9 @@ export function renderRosterScreen() {
         renderTowerWatermarkSvg(false) +
         '<h2 style="font-size:1.35rem;">No roster for ' + escapeHtml(formatMonthTitle(state.month)) + ' yet</h2>' +
         '<p style="color: var(--text-muted); max-width: 38ch;">' +
-          'Generate the roster to fill every Sunday service fairly. Absence dates and monthly limits are respected.' +
+          'Tap Confirm to fill every Sunday service fairly. Absence dates and monthly limits are respected.' +
         '</p>' +
-        '<p style="color: var(--text-muted);">Add any special events on the calendar first, then tap <strong>Generate roster</strong> above.</p>' +
+        '<p style="color: var(--text-muted);">Add any special events on the calendar first, then tap <strong>Confirm</strong> above.</p>' +
       '</section>' +
       coordCalendarHtml(null) +
       dayPanelHtml(calDate, '', false)
@@ -158,6 +165,7 @@ export function renderRosterScreen() {
                 '<div style="min-width:0;">' +
                   '<div class="slot-role">' + escapeHtml(roleLabel) + '</div>' +
                   '<div class="slot-person">' + personText + '</div>' +
+                  teamTags(member) +
                   warnNote +
                 '</div>' +
               '</div>' +

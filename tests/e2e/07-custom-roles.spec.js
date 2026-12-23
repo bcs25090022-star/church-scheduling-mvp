@@ -41,7 +41,7 @@ test('add a role, give it to a member, and see it on the roster, public page and
   // Roster: two places in each service, and Generate only uses people who have the role
   await setNeed(page, roleId, 2);
   await saved(page);
-  await page.getByRole('button', { name: 'Generate roster' }).click();
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await page.locator('[data-cal-date="' + sunday + '"]').click();
   await expect(page.locator('[data-slot-key="' + sunday + '|0|' + roleId + '|1"]')).toContainText('Sunday School 2');
   await saved(page);
@@ -218,9 +218,11 @@ test('people needed: type it, step it, and refuse numbers outside 1 to 30; built
   await expect(page.locator('#need-pt')).toHaveCount(0);
   await arrow.click();
   await expect(page.locator('#need-pt')).toHaveValue('1');
-  await arrow.click(); // the arrow closes it again
+  // Press right on the arrow, at the button's edge, the way a finger does: down, a moment, up
+  const press = async () => { const b = await page.locator('.needs-arrow').boundingBox(); await page.mouse.move(b.x + b.width - 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(150); await page.mouse.up(); };
+  await press(); // the arrow closes it again
   await expect(page.locator('#need-pt')).toHaveCount(0);
-  await arrow.click();
+  await press();
   for (const bad of ['100', '0', '2.5', '']) {
     await page.fill('#need-pt', bad);
     await page.locator('#save-needs-btn').click();

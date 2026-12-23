@@ -38,7 +38,7 @@ export function teamsHtml() {
   }).join('');
   return '<section class="panel" id="teams-panel" aria-labelledby="teams-heading">' +
     '<h2 id="teams-heading" class="panel-title">Teams</h2>' +
-    '<p class="panel-sub">Generate roster tries to put a team on the same Sunday.</p>' +
+    '<p class="panel-sub">The roster keeps a team in the same service when there is room.</p>' +
     (rows ? '<ul class="own-roles">' + rows + '</ul>' : '') +
     (state.members.length < 2 ? '<p class="empty-note">Add at least two members first.</p>'
       : box && !box.id ? teamFormHtml(box)

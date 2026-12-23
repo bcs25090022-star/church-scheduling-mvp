@@ -41,18 +41,24 @@ test('make, edit and remove a team', async ({ page }) => {
   await expect.poll(async () => (await stateOf(page)).teams.length).toBe(0);
 });
 
-test('Generate puts teams on the same Sunday, without breaking the other rules', async ({ page }) => {
+test('Generate puts teams in the same service, without breaking the other rules', async ({ page }) => {
   const members = people(24);
   const sundays = sundaysOf(month);
   const teams = [{ id: 'ta', name: 'Team A', members: ['m-0', 'm-1', 'm-2', 'm-3', 'm-4'] }, { id: 'tb', name: 'Team B', members: ['m-10', 'm-11', 'm-12'] }];
   await seedState(page, { members, month, teams, cap: 3, roleCounts: { us: 2 }, away: [{ id: 'a1', memberId: 'm-1', from: sundays[0], to: sundays[0] }] });
   await openAsAdmin(page, '#roster');
+  await page.click('#generate-btn');
+  for (const d of sundays) {
+    await page.locator('[data-cal-date="' + d + '"]').click();
+    if (await page.locator('[data-team-tag]').count()) break;
+  }
+  await expect(page.locator('[data-team-tag]').first()).toHaveText(/^Team [AB]$/);
   const runs = await page.evaluate(async (month) => {
     const { generateRosterForMonth } = await import('/js/core/generate.js');
     return Array.from({ length: 200 }, () => generateRosterForMonth(month).cells);
   }, month);
   const role = Object.fromEntries(members.map((m) => [m.id, m.roles]));
-  let on = 0, whole = 0, spread = 0, filled = 0, total = 0;
+  let on = 0, whole = 0, one = 0, spread = 0, filled = 0, total = 0;
   for (const cells of runs) {
     const duty = {}, day = {};
     for (const [k, id] of Object.entries(cells)) {
@@ -75,11 +81,14 @@ test('Generate puts teams on the same Sunday, without breaking the other rules',
       for (const d of sundays) {
         const able = t.members.filter((id) => !(d === sundays[0] && id === 'm-1'));
         const here = able.filter((id) => (day[d] || []).includes(id)).length;
-        if (here) { on += 1; if (here === able.length) whole += 1; }
+        if (here) { on += 1; if (here === able.length) whole += 1;
+          const svc = Object.entries(cells).filter(([k, id]) => k.startsWith(d) && able.includes(id)).map(([k]) => k.split('|')[1]);
+          if (new Set(svc).size === 1) one += 1; }
       }
     }
   }
   expect(whole / on).toBeGreaterThan(0.8);
+  expect(one / on).toBeGreaterThan(0.8);
   expect(filled / total).toBeGreaterThan(0.95);
   expect(spread / runs.length).toBeLessThan(2.5);
 });

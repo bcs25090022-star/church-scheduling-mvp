@@ -79,7 +79,9 @@ export function generateRosterForMonth(monthStr) {
           // Members whose team is already on this Sunday come first
           var partnerHere = function (m) {
             var partners = getPartners(m.id, 'together');
-            if (partners.some(function (pid) { return assignedThisSunday[pid]; })) return 0;
+            var svcMates = Object.keys(cells).some(function (k) { return cells[k] && partners.indexOf(cells[k]) !== -1 && k.indexOf(date + '|' + sIdx + '|') === 0; });
+            if (svcMates) return 0;
+            if (partners.some(function (pid) { return assignedThisSunday[pid]; })) return 1;
             // Nobody from their team is on: pick them only if nobody else fits
             return partners.length ? 2 : 1;
           };
@@ -128,7 +130,12 @@ function bringTeamsTogether(days, cells, dutyCounts) {
           var info = parseSlotKey(k);
           return info.date === date && mm.roles.indexOf(info.roleId) !== -1 && servesAt(mm, info.serviceIndex) && (!cells[k] || !linked(cells[k]));
         });
-        var slot = can.find(function (k) { return !cells[k]; }) || can[0];
+        // Best: an empty slot in the service their team is in, then a taken one there, then the other service
+        var teamAt = {};
+        Object.keys(cells).forEach(function (k) { if (cells[k] && k.indexOf(date + '|') === 0 && team.members.indexOf(cells[k]) !== -1) { var v = k.split('|')[1]; teamAt[v] = (teamAt[v] || 0) + 1; } });
+        var main = Object.keys(teamAt).sort(function (a, b) { return teamAt[b] - teamAt[a]; })[0];
+        var score = function (k) { return (k.split('|')[1] === main ? 0 : 2) + (cells[k] ? 1 : 0); };
+        var slot = can.sort(function (a, b) { return score(a) - score(b); })[0];
         if (!slot) return;
         if (cells[slot]) dutyCounts[cells[slot]] = (dutyCounts[cells[slot]] || 1) - 1;
         cells[slot] = id;
