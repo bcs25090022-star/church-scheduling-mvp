@@ -358,8 +358,51 @@ summary:focus-visible {
   transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.btn:active {
-  transform: scale(0.98);
+.btn:active,
+.role-chip:active,
+button:not(.pw-eye):active {
+  transform: scale(0.94);
+}
+
+/* A tap springs back (ui/feedback.js adds .tapped). "scale" leaves any transform alone. */
+.tapped { animation: tapSpring 0.32s ease-out; }
+@keyframes tapSpring {
+  0% { scale: 0.92; }
+  55% { scale: 1.05; }
+  100% { scale: 1; }
+}
+
+/* Buttons that save: spinner, then a green tick */
+.is-saving::before,
+.auth-form .btn-primary:disabled::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #FFFFFF;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { rotate: 360deg; } }
+.btn-primary.is-done,
+.btn-primary.is-done:hover { background: #12805C; border-color: #0C5C41; }
+.is-done::before,
+.role-chip[aria-pressed="true"]::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 13px;
+  margin: 0 4px 4px 3px;
+  border: solid #FFFFFF;
+  border-width: 0 3px 3px 0;
+  rotate: 45deg;
+}
+.is-done::before,
+.tapped-on::before { animation: tickPop 0.32s ease-out; }
+@keyframes tickPop {
+  0% { scale: 0; }
+  60% { scale: 1.35; }
+  100% { scale: 1; }
 }
 
 .btn-primary {
@@ -920,6 +963,15 @@ html[data-theme="dark"] .slot-icon {
 html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
   color: #FFFFFF;
 }
+
+.role-chip--add { border-style: dashed; }
+.role-hint { margin: 0 0 8px; }
+.role-count { margin: 8px 0 0; }
+.role-box { margin-top: 12px; padding: 14px; border: 2px solid var(--border-strong); border-radius: 12px; background: var(--surface-alt); }
+.role-box-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.role-box .form-note { margin: 10px 0 12px; }
+.own-roles { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.own-role { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 
 .role-tags {
   display: flex;
@@ -1549,6 +1601,15 @@ html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
   .btn {
     transition: none;
   }
+  .tapped,
+  .is-done::before,
+  .tapped-on::before { animation: none; }
+  .is-saving::before,
+  .auth-form .btn-primary:disabled::before { animation-duration: 3s; }
+  button:active,
+  .btn:active,
+  .role-chip:active,
+  button:not(.pw-eye):active { transform: none; }
 }
 
 /* ---- Coordinator accounts ---- */

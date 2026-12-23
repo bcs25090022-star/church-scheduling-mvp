@@ -20,7 +20,7 @@ import { requireActive, ensureSchema } from './auth.js';
 import { json, nowIso, sameOrigin, getCookie, readJson } from '../lib/http.js';
 import { sha256Hex, randomBytes, toHex } from '../lib/crypto.js';
 import {
-  ROLES, OLD_ROLE, datesOf, allDaysOf, isSunday, slotKeysOf, servicesOf as sharedServicesOf
+  roleById, OLD_ROLE, datesOf, allDaysOf, isSunday, slotKeysOf, servicesOf as sharedServicesOf
 } from '../../public/js/shared/roster-rules.js';
 
 export { datesOf };
@@ -121,8 +121,8 @@ export function servicesOf(date, state) {
   });
 }
 
-function roleName(roleId, slot, count) {
-  const r = ROLES.find(function (x) { return x.id === roleId; });
+function roleName(roleId, slot, count, state) {
+  const r = roleById(roleId, state);
   if (!r) return roleId;
   return (count || r.slotsPerService) > 1 ? r.name + ' ' + (slot + 1) : r.name;
 }
@@ -141,7 +141,7 @@ function slotInfo(key, state) {
   const p = parseKey(key);
   const svc = servicesOf(p.date, state).find(function (x) { return x.sid === p.service; });
   const rc = svc && svc.roles.find(function (r) { return r.id === p.roleId; });
-  return { date: prettyDate(p.date), svc: svc ? svc.label : 'Service', role: roleName(p.roleId, p.slot, rc ? rc.count : 0), iso: p.date, sid: p.service };
+  return { date: prettyDate(p.date), svc: svc ? svc.label : 'Service', role: roleName(p.roleId, p.slot, rc ? rc.count : 0, state), iso: p.date, sid: p.service };
 }
 
 function describeSlot(key, state) {
@@ -629,7 +629,7 @@ async function publicCalendar(env, url) {
       const roles = svc.roles.map(function (r) {
         let f = 0;
         for (let i = 0; i < r.count; i++) { total++; if (cells[date + '|' + svc.sid + '|' + r.id + '|' + i]) { filled++; f++; } }
-        const def = ROLES.find(function (x) { return x.id === r.id; });
+        const def = roleById(r.id, st);
         return { name: def ? def.name : r.id, total: r.count, filled: published ? f : null };
       });
       return { label: svc.label, total: total, filled: published ? filled : null, roles: roles };

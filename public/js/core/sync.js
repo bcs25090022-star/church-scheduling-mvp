@@ -1,6 +1,7 @@
 import { render } from '../app/render.js';
 import { auth, authLost, checkAuth } from '../auth/session.js';
 import { createEmptyState, currentMonth, linkRosters, migrateRoles, takeRoleMigrated } from './config.js';
+import { customRolesOf } from '../shared/roster-rules.js';
 import { clampCap, escapeHtml, fmtWhen } from './format.js';
 import { setState, state } from './state.js';
 import { applyVolOverlay, refreshVolData, startVolPolling } from './volunteer-data.js';
@@ -33,7 +34,8 @@ function normalizeState(parsed) {
     serviceDays: 'sun',
     published: parsed.published && typeof parsed.published === 'object' ? parsed.published : {},
     publishedCells: parsed.publishedCells && typeof parsed.publishedCells === 'object' ? parsed.publishedCells : {},
-    events: Array.isArray(parsed.events) ? parsed.events : []
+    events: Array.isArray(parsed.events) ? parsed.events : [],
+    customRoles: customRolesOf(parsed)
   }));
 }
 

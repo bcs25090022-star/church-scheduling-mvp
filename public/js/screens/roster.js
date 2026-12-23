@@ -1,10 +1,10 @@
 import { onClick } from '../app/clicks.js';
 import { render } from '../app/render.js';
-import { ROLES, SERVICES } from '../core/config.js';
+import { SERVICES } from '../core/config.js';
 import { buildRosterPdf, buildWhatsAppText, getDownloads } from '../core/export.js';
 import { escapeHtml, formatMonthTitle, formatShortSun, getSundaysOfMonth } from '../core/format.js';
 import { generateRosterForMonth } from '../core/generate.js';
-import { computeDutyCounts, computeSundayCounts, getMemberById, getRosterDates, getRosterSlotKeys, getServicesForDate, getSlotWarnings, isSundayIso, makeSlotKey } from '../core/rules.js';
+import { computeDutyCounts, computeSundayCounts, getMemberById, getRosterDates, getRosterSlotKeys, getServicesForDate, getSlotWarnings, isSundayIso, makeSlotKey, getRoles } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
 import { saveState } from '../core/sync.js';
 import { pickCalDate } from '../ui/calendar.js';
@@ -240,7 +240,7 @@ export function renderRosterScreen() {
       '<div class="pp-grid" style="grid-template-columns:repeat(' + ppSundays.length + ',minmax(0,1fr));">' +
         ppSundays.map(function (d) {
           var lines = '';
-          ROLES.forEach(function (role) {
+          getRoles().forEach(function (role) {
             for (var i = 0; i < role.slotsPerService; i++) {
               var filled = SERVICES.every(function (_, sIdx) { return !!activeRoster.cells[makeSlotKey(d, sIdx, role.id, i)]; });
               lines += '<span' + (filled ? '' : ' class="tbc"') + '></span>';

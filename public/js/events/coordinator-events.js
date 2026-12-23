@@ -13,6 +13,7 @@ import { handleAuthClick } from '../screens/coordinators.js';
 import { membersClicks } from '../screens/members.js';
 import { submitNewCode, submitPassword, submitProfile } from '../screens/profile.js';
 import { rosterClicks } from '../screens/roster.js';
+import { startSaving } from '../ui/feedback.js';
 import { closeSlotModal, slotEditorClicks } from '../ui/slot-editor.js';
 import { toggleTheme } from '../ui/theme.js';
 
@@ -194,6 +195,7 @@ export function init5() {
       ui.memberFormError = '';
       ui.memberFormErrors = {};
       saveState();
+      startSaving('member');
       render();
     } else if (form.id === 'add-pair-form') {
       e.preventDefault();
