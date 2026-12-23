@@ -34,6 +34,8 @@ function onTap(e) {
 var saving = {}; // key -> 'saving' | 'done'
 var timers = {};
 
+export function isSaving(key) { return saving[key] === 'saving'; }
+
 export function savingButton(key, type, attrs, label) {
   var st = saving[key];
   return '<button type="' + type + '" ' + attrs + ' class="btn btn-primary' + (st ? ' is-' + st : '') + '" data-saving="' + key + '" data-label="' + escapeHtml(label) + '">' +
@@ -62,9 +64,13 @@ export function keepInView(btn) {
 export function startSaving(key) {
   clearTimeout(timers[key]);
   saving[key] = 'saving';
+  var mine = sync.change;
   var check = function () {
-    if (sync.status === 'saving') { timers[key] = setTimeout(check, 100); return; }
-    if (sync.status !== 'saved') { show(key, null); return; } // the save bar explains what went wrong
+    if (sync.savedChange < mine) {
+      if (sync.status === 'saving') timers[key] = setTimeout(check, 100);
+      else show(key, null); // the save bar explains what went wrong
+      return;
+    }
     show(key, 'done');
     timers[key] = setTimeout(function () { show(key, null); }, 1300);
   };

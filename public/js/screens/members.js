@@ -7,7 +7,7 @@ import { state, ui } from '../core/state.js';
 import { saveState } from '../core/sync.js';
 import { customRolesOf, MAX_CUSTOM_ROLES, MAX_ROLE_NAME, MAX_ROLE_SLOTS } from '../shared/roster-rules.js';
 import { renderRoleIcon } from '../ui/church-year.js';
-import { keepInView, savingButton, startSaving } from '../ui/feedback.js';
+import { isSaving, keepInView, savingButton, startSaving } from '../ui/feedback.js';
 
 function roleCountText(n) { return n ? n + (n === 1 ? ' role chosen' : ' roles chosen') : 'No role chosen yet'; }
 
@@ -228,6 +228,7 @@ function addOwnRole() {
   var box = ui.roleBox;
   if (!box) return;
   var name = box.name.trim().replace(/\s+/g, ' ');
+  if (!name && isSaving('role')) return; // a double tap: the first one is being saved
   var own = customRolesOf(state);
   box.confirm = null;
   box.error = !name ? 'Enter a role name.'

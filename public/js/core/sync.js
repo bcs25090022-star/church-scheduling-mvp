@@ -16,7 +16,9 @@ export var sync = {
   message: '',
   timer: null,
   inFlight: false,
-  pending: false
+  pending: false,
+  change: 0,        // counts every change made here
+  savedChange: 0    // the latest one the server has
 };
 
 function normalizeState(parsed) {
@@ -81,6 +83,7 @@ export function loadFromServer() {
 
 export function saveState() {
   if (!sync.loaded) return;
+  sync.change += 1;
   sync.status = 'saving';
   renderSyncBar();
   clearTimeout(sync.timer);
@@ -90,6 +93,7 @@ export function saveState() {
 export function pushToServer() {
   if (sync.inFlight) { sync.pending = true; return; }
   sync.inFlight = true;
+  var sent = sync.change;
   fetch('/api/state', {
     method: 'PUT',
     headers: { 'content-type': 'application/json' },
@@ -103,7 +107,8 @@ export function pushToServer() {
         sync.version = r.body.version;
         sync.updatedBy = r.body.updatedBy || null;
         sync.updatedAt = r.body.updatedAt || null;
-        sync.status = 'saved';
+        sync.savedChange = sent;
+        sync.status = sent === sync.change ? 'saved' : 'saving'; // a newer change is still waiting
         sync.message = '';
       } else if (r.res.status === 401) {
         sync.pending = false;

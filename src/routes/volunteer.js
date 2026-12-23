@@ -20,7 +20,7 @@ import { requireActive, ensureSchema } from './auth.js';
 import { json, nowIso, sameOrigin, getCookie, readJson } from '../lib/http.js';
 import { sha256Hex, randomBytes, toHex } from '../lib/crypto.js';
 import {
-  roleById, OLD_ROLE, datesOf, allDaysOf, isSunday, slotKeysOf, servicesOf as sharedServicesOf
+  roleById, customRolesOf, OLD_ROLE, datesOf, allDaysOf, isSunday, slotKeysOf, servicesOf as sharedServicesOf
 } from '../../public/js/shared/roster-rules.js';
 
 export { datesOf };
@@ -160,7 +160,11 @@ async function loadAll(db) {
   return {
     state: state,
     why: why,
-    slots: (slots.results || []),
+    // Replies about a role the church has since removed no longer count
+    slots: (slots.results || []).filter(function (s) {
+      const id = parseKey(s.slot_key).roleId || '';
+      return id.indexOf('c_') !== 0 || !!roleById(id, state);
+    }),
     away: (away.results || []).map(function (r) {
       const dates = JSON.parse(r.dates);
       const rs = {};
@@ -211,6 +215,16 @@ function sharedCells(st, month) {
   if (snap && typeof snap === 'object') return snap;
   const r = rosterFor(st, month);
   return r ? r.cells : null;
+}
+
+// The church data as volunteers and the public should see it for a month: a role added after
+// Publish stays a draft, like any other roster change, until the coordinator publishes again.
+function sharedState(st, month) {
+  const snap = st && st.published && st.published[month] && st.publishedCells && st.publishedCells[month];
+  if (!snap) return st;
+  const used = {};
+  Object.keys(snap).forEach(function (k) { used[parseKey(k).roleId] = true; });
+  return Object.assign({}, st, { customRoles: customRolesOf(st).filter(function (r) { return used[r.id]; }) });
 }
 
 // Volunteer-facing cells of a month: only if that month's roster is published
@@ -526,7 +540,8 @@ async function volMe(env, memberId, limited) {
     const cells = effectiveCells(sharedCells(st, month), all.slots);
     const names = {};
     (st.members || []).forEach(function (m) { names[m.id] = m.name; });
-    const keys = slotKeysOf(month, st);
+    const shown = sharedState(st, month);
+    const keys = slotKeysOf(month, shown);
     out.mine = keys.filter(function (k) { return cells[k] === memberId; }).map(function (k) {
       const s = all.slots.find(function (x) { return x.slot_key === k && x.member_id === memberId; });
       return { slotKey: k, confirmed: !!(s && (s.kind === 'ok' || s.kind === 'took')) };
@@ -568,7 +583,7 @@ async function volSlotAction(request, env, memberId, action) {
   const member = st && (st.members || []).find(function (m) { return m.id === memberId; });
   if (!member) return json({ error: 'no_member' }, 404);
   if (!isPublished(all)) return json({ error: 'not_published', message: 'The roster is not out yet.' }, 409);
-  if (slotKeysOf(st.month, st).indexOf(key) === -1) return json({ error: 'bad_slot' }, 400);
+  if (slotKeysOf(st.month, sharedState(st, st.month)).indexOf(key) === -1) return json({ error: 'bad_slot' }, 400);
   const cells = effectiveCells(sharedCells(st, st.month), all.slots);
   const now = nowIso();
   const put = function (kind) {
@@ -620,6 +635,7 @@ async function publicCalendar(env, url) {
   const want = url.searchParams.get('month');
   const month = want && /^\d{4}-\d{2}$/.test(want) ? want : ((st && st.month) || thisMonth);
   if (!st) st = { events: [] };
+  else st = sharedState(st, month);
   const pc = publishedCells(all, month);
   const published = !!pc;
   const cells = pc || {};

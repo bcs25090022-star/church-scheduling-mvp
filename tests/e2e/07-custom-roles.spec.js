@@ -128,3 +128,76 @@ test('taps show that they worked: count, spring, and Added after saving', async 
   await expect(add).toHaveText('Added');
   await expect(add).toHaveText('Add Member');
 });
+
+test('a double tap adds one role and shows no error', async ({ page }) => {
+  await seedState(page, { members: MEMBERS });
+  await openAsAdmin(page, '#members');
+  await page.locator('#add-role-btn').click();
+  await page.fill('#role-name-input', 'Welcome team');
+  await page.locator('#save-role-btn').dblclick();
+  await expect(page.locator('#save-role-btn')).toHaveText('Added');
+  await expect(page.getByText('Enter a role name.')).toHaveCount(0);
+  expect((await stateOf(page)).customRoles).toHaveLength(1);
+});
+
+test('Added waits for this change, not an earlier save', async ({ page }) => {
+  await seedState(page, { members: MEMBERS });
+  await openAsAdmin(page, '#members');
+  // Slow saves: the first is still on its way when the role is added; the second fails
+  let n = 0;
+  await page.route('**/api/state', async (r) => {
+    if (r.request().method() !== 'PUT') return r.continue();
+    n += 1;
+    if (n > 1) return r.abort();
+    await new Promise((ok) => setTimeout(ok, 900));
+    return r.continue();
+  });
+  await page.locator('[data-edit-roles="m-mary"]').click();
+  await page.locator('[data-member-id="m-mary"][data-toggle-role="us"]').click();
+  await page.waitForTimeout(700);
+  await page.locator('#add-role-btn').click();
+  await page.fill('#role-name-input', 'Flowers');
+  await page.waitForTimeout(500);
+  await page.locator('#save-role-btn').click();
+  await expect(page.locator('#sync-bar')).toContainText('Not saved');
+  await expect(page.locator('#save-role-btn')).toHaveText('Add role');
+  await expect(page.locator('#save-role-btn')).not.toHaveClass(/is-done|is-saving/);
+});
+
+test('a role added after publishing stays a draft; removing it frees a volunteer who took it; an old page cannot wipe roles', async ({ page }) => {
+  const role = { id: 'c_new1', name: 'Welcome team', slotsPerService: 1 };
+  const members = [{ ...MEMBERS[0], roles: ['lit', 'c_new1'] }];
+  const key = sunday + '|0|c_new1|0';
+  const base = { members, month, roster: { month, cells: { [sunday + '|0|lit|0']: null, [key]: null } }, rosters: { [month]: { month, cells: { [sunday + '|0|lit|0']: null, [key]: null } } } };
+  const cal = async () => JSON.stringify(await (await page.request.get('/api/public/calendar?month=' + month)).json());
+  const headers = { origin: ORIGIN };
+
+  await seedState(page, { ...base, customRoles: [role], published: { [month]: 'x' }, publishedCells: { [month]: { [sunday + '|0|lit|0']: null } } });
+  expect(await cal()).not.toContain('Welcome team');
+  await seedState(page, { ...base, customRoles: [role], published: { [month]: 'x' }, publishedCells: { [month]: base.rosters[month].cells } });
+  expect(await cal()).toContain('Welcome team');
+
+  const link = await (await page.request.post('/api/vol/links', { data: { memberId: 'm-joseph' }, headers })).json();
+  const token = (link.token || link.url || link.link).match(/[0-9a-f]{64}/)[0];
+  const vol = await page.context().browser().newContext({ baseURL: ORIGIN, storageState: undefined });
+  expect((await vol.request.post('/api/v/session', { data: { token }, headers })).ok()).toBeTruthy();
+  expect((await vol.request.post('/api/v/take', { data: { slotKey: key }, headers })).ok()).toBeTruthy();
+
+  // An old page sends data without customRoles: refused, nothing lost
+  const cur = await (await page.request.get('/api/state')).json();
+  const { customRoles, ...old } = cur.data;
+  expect((await page.request.put('/api/state', { data: { data: old, version: cur.version }, headers })).status()).toBe(426);
+  expect((await stateOf(page)).customRoles).toHaveLength(1);
+
+  // Remove the role: Joseph can take the liturgist place that same day
+  await openAsAdmin(page, '#members');
+  await page.locator('#add-role-btn').click();
+  await page.locator('[data-remove-role]').click();
+  await page.locator('[data-remove-role]').click();
+  await expect(page.locator('[data-add-role]')).toHaveCount(5);
+  await expect.poll(async () => (await stateOf(page)).customRoles.length).toBe(0);
+  const me = await (await vol.request.get('/api/v/me')).json();
+  expect(JSON.stringify(me)).not.toContain('c_new1');
+  expect(me.open).toContain(sunday + '|0|lit|0');
+  await vol.close();
+});
