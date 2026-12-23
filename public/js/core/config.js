@@ -92,6 +92,7 @@ export function createEmptyState() {
     published: {},
     publishedCells: {},
     events: [],
-    customRoles: []
+    customRoles: [],
+    roleCounts: {}
   });
 }

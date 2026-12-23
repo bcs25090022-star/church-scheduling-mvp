@@ -968,17 +968,25 @@ html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
 .role-hint { margin: 0 0 8px; }
 .role-count { margin: 8px 0 0; }
 .role-box { margin-top: 16px; padding: 20px; border: 2px solid var(--border-strong); border-radius: 14px; background: var(--surface-alt); }
-.role-box-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px 24px; }
-.role-box .form-note { margin: 0 0 16px; }
+.role-box .form-note { margin: 12px 0 0; }
 .role-box .coord-actions { margin-top: 18px; gap: 12px; }
 .role-box .feed-title { margin: 28px 0 12px; }
 .stepper { display: grid; grid-template-columns: 52px minmax(64px, 110px) 52px; gap: 8px; }
 .stepper .btn { padding: 0; font-size: 1.4rem; line-height: 1; }
 .stepper .input { text-align: center; appearance: textfield; -moz-appearance: textfield; }
 .stepper .input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.needs-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
+.needs-top > div { flex: 1 1 260px; }
+.needs-list { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 8px 0 0; color: var(--text-muted); }
+.needs-list strong { color: var(--text); }
+.needs-rows { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 0 40px; }
+.needs-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.needs-row label { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; flex: 1 1 110px; }
+.needs-row .stepper { grid-template-columns: 48px 60px 48px; }
+.needs-row .field-msg { width: 100%; }
+.needs-rows + .form-msg { margin-top: 16px; }
+.needs-rows ~ .coord-actions { margin-top: 20px; gap: 12px; }
 .own-role-name { display: inline-flex; align-items: center; gap: 10px; }
-.own-role-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.role-edit { display: grid; gap: 12px; width: 100%; font-weight: 700; }
 .own-roles { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .own-role { background: var(--surface); padding: 16px; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
 
