@@ -1,6 +1,6 @@
-import { ROLES, SERVICES } from './config.js';
+import { SERVICES } from './config.js';
 import { formatMonthTitle, formatShortSun, getSundaysOfMonth } from './format.js';
-import { allDaysOfMonth, getMemberById, getRosterDates, getServicesForDate, isSundayIso, makeSlotKey } from './rules.js';
+import { allDaysOfMonth, getMemberById, getRosterDates, getServicesForDate, isSundayIso, makeSlotKey, getRoles } from './rules.js';
 import { inEnglish } from '../i18n/zh.js';
 import { getLiturgicalInfo } from '../ui/church-year.js';
 
@@ -85,7 +85,7 @@ function buildRosterPdfInEnglish(roster) {
     head2.push('7:30 am', '5:00 pm');
   });
   var body = [];
-  ROLES.forEach(function (role) {
+  getRoles().forEach(function (role) {
     for (var i = 0; i < role.slotsPerService; i++) {
       var row = [role.name + (role.slotsPerService > 1 ? ' ' + (i + 1) : '')];
       sundays.forEach(function (d) {

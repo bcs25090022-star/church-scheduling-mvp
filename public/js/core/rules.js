@@ -1,11 +1,12 @@
-import { allDaysOf, datesOf, isSunday, makeSlotKey, servicesOf, slotKeysOf } from '../shared/roster-rules.js';
-import { ROLES, SERVICES } from './config.js';
+import { allDaysOf, datesOf, isSunday, makeSlotKey, roleById, rolesOf, servicesOf, slotKeysOf } from '../shared/roster-rules.js';
+import { SERVICES } from './config.js';
 import { state } from './state.js';
 import { volAwayHas } from './volunteer-data.js';
 
-export function getRoleById(roleId) {
-  return ROLES.find(function (r) { return r.id === roleId; });
-}
+// The church's roles now: the 5 built-in ones and any it added
+export function getRoles() { return rolesOf(state); }
+
+export function getRoleById(roleId) { return roleById(roleId, state); }
 
 export function getMemberById(memberId) {
   return state.members.find(function (m) { return m.id === memberId; }) || null;

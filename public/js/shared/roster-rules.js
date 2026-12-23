@@ -20,8 +20,34 @@ export var SERVICES = ['7:30 am', '5:00 pm'];
 // Most people one event role can need
 export var MAX_EVENT_SLOTS = 10;
 
-export function roleById(roleId) {
-  return ROLES.find(function (r) { return r.id === roleId; }) || null;
+// Roles a church adds for itself (Ms Tian's feedback, 23 Dec 2026).
+// Saved with the church data as customRoles: [{ id: 'c_…', name, slotsPerService }]
+export var MAX_ROLE_NAME = 30;
+export var MAX_ROLE_SLOTS = 5;
+export var MAX_CUSTOM_ROLES = 15;
+
+export function customRolesOf(state) {
+  var list = state && Array.isArray(state.customRoles) ? state.customRoles : [];
+  var seen = {};
+  return list.filter(function (r) {
+    if (!r || typeof r.id !== 'string' || !/^c_[a-z0-9]+$/.test(r.id) || typeof r.name !== 'string' || !r.name.trim() || seen[r.id]) return false;
+    seen[r.id] = true;
+    return true;
+  }).slice(0, MAX_CUSTOM_ROLES).map(function (r) {
+    return {
+      id: r.id,
+      name: r.name.trim().slice(0, MAX_ROLE_NAME),
+      slotsPerService: Math.max(1, Math.min(MAX_ROLE_SLOTS, Math.floor(Number(r.slotsPerService)) || 1)),
+      icon: 'custom'
+    };
+  });
+}
+
+// Every role this church uses: the 5 built-in ones, then its own
+export function rolesOf(state) { return ROLES.concat(customRolesOf(state)); }
+
+export function roleById(roleId, state) {
+  return rolesOf(state).find(function (r) { return r.id === roleId; }) || null;
 }
 
 // Slot key: "date|service|role|slot", e.g. "2026-12-06|0|lit|0" or "2026-12-24|e:abc|pt|1"
@@ -71,7 +97,7 @@ export function servicesOf(date, state) {
   var out = [];
   if (isSunday(date) || servicesEveryDay()) {
     SERVICES.forEach(function (label, i) {
-      out.push({ sid: String(i), event: null, time: label, roles: ROLES.map(function (r) { return { id: r.id, count: r.slotsPerService }; }) });
+      out.push({ sid: String(i), event: null, time: label, roles: rolesOf(state).map(function (r) { return { id: r.id, count: r.slotsPerService }; }) });
     });
   }
   ((state && state.events) || []).filter(function (e) { return e && e.date === date; }).forEach(function (e) {
@@ -79,7 +105,7 @@ export function servicesOf(date, state) {
       sid: 'e:' + e.id,
       event: e,
       time: e.time || '',
-      roles: (e.roles || []).filter(function (x) { return roleById(x.roleId) && x.count > 0; })
+      roles: (e.roles || []).filter(function (x) { return roleById(x.roleId, state) && x.count > 0; })
         .map(function (x) { return { id: x.roleId, count: Math.min(MAX_EVENT_SLOTS, x.count) }; })
     });
   });

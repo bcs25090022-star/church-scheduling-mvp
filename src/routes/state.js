@@ -60,6 +60,10 @@ async function onRequestPut({ request, env }) {
   if (text.length > MAX_BYTES) return json({ error: 'too_large' }, 413);
 
   const current = await readRow(env.DB);
+  // A page left open since before roles could be added would wipe them. Refuse it until it is reloaded.
+  if (current && !Array.isArray(body.data.customRoles) && (JSON.parse(current.data).customRoles || []).length) {
+    return json({ error: 'reload_needed' }, 426);
+  }
   const by = String(g.user.id);
   const now = new Date().toISOString();
 

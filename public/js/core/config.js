@@ -3,8 +3,8 @@ var STORAGE_KEY = 'church-scheduling-v3';
 export var THEME_KEY = 'wmc-roster-theme';
 
 // Roles, old role ids and service times are shared with the server
-import { ROLES, OLD_ROLE, SERVICES } from '../shared/roster-rules.js';
-export { ROLES, SERVICES };
+import { OLD_ROLE, SERVICES, rolesOf } from '../shared/roster-rules.js';
+export { SERVICES };
 
 function newRoleId(id) { return OLD_ROLE[id] || id; }
 
@@ -27,7 +27,7 @@ export function linkRosters(st) {
 
 export function migrateRoles(st) {
   var valid = {};
-  ROLES.forEach(function (r) { valid[r.id] = r.slotsPerService; });
+  rolesOf(st).forEach(function (r) { valid[r.id] = r.slotsPerService; });
   (st.members || []).forEach(function (m) {
     if (m.stage && OLD_STAGE[m.stage]) { m.stage = OLD_STAGE[m.stage]; roleMigrated = true; }
     if (m.gifts) { m.interests = [m.gifts, m.interests].filter(Boolean).join('; '); delete m.gifts; roleMigrated = true; }
@@ -91,6 +91,7 @@ export function createEmptyState() {
     serviceDays: 'sun',
     published: {},
     publishedCells: {},
-    events: []
+    events: [],
+    customRoles: []
   });
 }

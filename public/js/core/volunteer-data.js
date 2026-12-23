@@ -1,7 +1,7 @@
 import { render } from '../app/render.js';
 import { auth } from '../auth/session.js';
 import { api } from './api.js';
-import { ROLES, SERVICES } from './config.js';
+import { SERVICES } from './config.js';
 import { formatShortSun } from './format.js';
 import { getMemberById, getRoleById, parseSlotKey, serviceLabelFor } from './rules.js';
 import { state, ui } from './state.js';
@@ -26,7 +26,7 @@ export function slotWords(key) {
     var rr = getRoleById(p.roleId);
     return { date: formatShortSun(p.date), svc: serviceLabelFor(p.date, p.serviceIndex), role: rr ? rr.name : p.roleId };
   }
-  var role = ROLES.find(function (r) { return r.id === p.roleId; });
+  var role = getRoleById(p.roleId);
   var roleName = role ? (role.slotsPerService > 1 ? role.name + ' ' + (p.slotIndex + 1) : role.name) : p.roleId;
   return { date: formatShortSun(p.date), svc: (SERVICES[p.serviceIndex] || '') + ' service', role: roleName };
 }

@@ -1,6 +1,5 @@
-import { ROLES } from '../core/config.js';
 import { escapeHtml, formatLongDay, formatMonthTitle, formatShortSun } from '../core/format.js';
-import { getRoleById, getRosterDates, getRosterSlotKeys, getServicesForDate } from '../core/rules.js';
+import { getRoleById, getRoles, getRosterDates, getRosterSlotKeys, getServicesForDate } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
 import { calendarGridHtml, pickCalDate } from '../ui/calendar.js';
 import { fromTimeInput, toTimeInput } from '../ui/clock-picker.js';
@@ -44,7 +43,7 @@ function eventManagerHtml(date) {
   }).join('');
   var editing = ui.editEventId ? evs.find(function (e) { return e.id === ui.editEventId; }) : null;
   var draft = ui.eventDraft || (editing ? { name: editing.name, time: editing.time || '', counts: (editing.roles || []).reduce(function (o, x) { o[x.roleId] = x.count; return o; }, {}) } : null);
-  var roleVal = function (id) { return draft ? (draft.counts[id] || 0) : 1; };
+  var roleVal = function (id) { return draft ? (draft.counts[id] || 0) : (id.indexOf('c_') === 0 ? 0 : 1); };
   var draftTime = draft ? toTimeInput(draft.time) : '';
   var fieldMsg = function (f) { return ui.eventError && ui.eventErrorField === f ? '<span class="field-msg" role="alert">' + escapeHtml(ui.eventError) + '</span>' : ''; };
   var form = ui.eventFormOpen
@@ -58,7 +57,7 @@ function eventManagerHtml(date) {
             (draft && draft.time && !toTimeInput(draft.time) ? '<span class="form-note">Saved as "' + escapeHtml(draft.time) + '". Choose the time again, with am or pm.</span>' : '') + '</div>' +
         '</div>' +
         '<fieldset class="ev-roles"><legend>How many people for each role?</legend>' +
-          ROLES.map(function (r) {
+          getRoles().map(function (r) {
             return '<label class="ev-role"><span>' + escapeHtml(r.name) + '</span><input type="number" class="input" min="0" max="10" value="' + roleVal(r.id) + '" data-ev-role="' + r.id + '"></label>';
           }).join('') +
         '</fieldset>' +
@@ -68,7 +67,7 @@ function eventManagerHtml(date) {
     : '<div class="coord-actions">' +
         '<button type="button" class="btn btn-primary btn-sm" data-quick-service="' + date + '">Add a service on ' + escapeHtml(formatShortSun(date)) + '</button>' +
         '<button type="button" class="btn btn-secondary btn-sm" id="open-event-btn">Add a special event</button></div>' +
-      '<p class="panel-sub" style="margin:6px 0 0;">A service has the same 5 duties as Sunday: Liturgist, Praise team, Scripture reader, Usher and AV booth.</p>';
+      '<p class="panel-sub" style="margin:6px 0 0;">A service has the same duties as Sunday.</p>';
   return '<div class="event-manager">' + (list ? '<h3 class="feed-title">Added on this day</h3><ul class="event-list">' + list + '</ul>' : '') + form + '</div>';
 }
 

@@ -13,6 +13,7 @@ import { handleAuthClick } from '../screens/coordinators.js';
 import { membersClicks } from '../screens/members.js';
 import { submitNewCode, submitPassword, submitProfile } from '../screens/profile.js';
 import { rosterClicks } from '../screens/roster.js';
+import { isSaving, startSaving } from '../ui/feedback.js';
 import { closeSlotModal, slotEditorClicks } from '../ui/slot-editor.js';
 import { toggleTheme } from '../ui/theme.js';
 
@@ -162,6 +163,7 @@ export function init5() {
     if (form.id === 'add-member-form') {
       e.preventDefault();
       var name = (ui.memberFormName || '').trim();
+      if (!name && isSaving('member')) return; // a double tap: the first one is being saved
       // Every section except Serving interests must be filled before saving.
       var errs = {};
       if (!name) errs.name = 'Enter a name.';
@@ -194,6 +196,7 @@ export function init5() {
       ui.memberFormError = '';
       ui.memberFormErrors = {};
       saveState();
+      startSaving('member');
       render();
     } else if (form.id === 'add-pair-form') {
       e.preventDefault();

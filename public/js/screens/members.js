@@ -1,14 +1,43 @@
 import { onClick } from '../app/clicks.js';
 import { render } from '../app/render.js';
-import { ROLES, SERVICES, STAGES } from '../core/config.js';
+import { SERVICES, STAGES } from '../core/config.js';
 import { escapeHtml } from '../core/format.js';
-import { getMemberById, serviceLabel } from '../core/rules.js';
+import { getMemberById, getRosterSlotKeys, getRoles, serviceLabel } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
 import { saveState } from '../core/sync.js';
+import { customRolesOf, MAX_CUSTOM_ROLES, MAX_ROLE_NAME, MAX_ROLE_SLOTS } from '../shared/roster-rules.js';
 import { renderRoleIcon } from '../ui/church-year.js';
+import { isSaving, keepInView, savingButton, startSaving } from '../ui/feedback.js';
+
+function roleCountText(n) { return n ? n + (n === 1 ? ' role chosen' : ' roles chosen') : 'No role chosen yet'; }
+
+// "+ Add a role": a church can add the roles it uses beyond the 5 built-in ones
+function roleBoxHtml() {
+  if (!ui.roleBox) return '';
+  var box = ui.roleBox;
+  var own = customRolesOf(state).map(function (r) {
+    var sure = box.confirm === r.id;
+    return '<li class="own-role"><span><strong>' + escapeHtml(r.name) + '</strong> × ' + r.slotsPerService + '</span>' +
+      '<button type="button" class="btn btn-sm ' + (sure ? 'btn-warn-solid' : 'btn-quiet') + '" data-remove-role="' + r.id + '" aria-label="' + (sure ? 'Tap again to remove ' : 'Remove ') + escapeHtml(r.name) + '">' + (sure ? 'Tap again to remove' : 'Remove') + '</button>' +
+      (sure ? '<span class="panel-sub">This takes the role off all members and rosters.</span>' : '') + '</li>';
+  }).join('');
+  var nums = '';
+  for (var i = 1; i <= MAX_ROLE_SLOTS; i++) nums += '<option value="' + i + '"' + (box.slots === i ? ' selected' : '') + '>' + i + '</option>';
+  return '<div class="role-box" role="group" aria-label="Add a role">' +
+    '<div class="role-box-row">' +
+      '<div class="field"><label for="role-name-input">Role name</label><input id="role-name-input" class="input" type="text" autocomplete="off" maxlength="' + MAX_ROLE_NAME + '" placeholder="e.g. Sunday School" value="' + escapeHtml(box.name) + '" />' +
+        (box.error ? '<span class="field-msg" role="alert">' + escapeHtml(box.error) + '</span>' : '') + '</div>' +
+      '<div class="field"><label for="role-slots-input">People per service</label><select id="role-slots-input" class="input">' + nums + '</select></div>' +
+    '</div>' +
+    '<p class="form-note">The role joins every Sunday service. Assign people on the Roster page.</p>' +
+    '<div class="coord-actions">' + savingButton('role', 'button', 'id="save-role-btn"', 'Add role') +
+      '<button type="button" class="btn btn-secondary" id="close-role-btn">Close</button></div>' +
+    (own ? '<h3 class="feed-title">Roles you added</h3><ul class="own-roles">' + own + '</ul>' : '') +
+  '</div>';
+}
 
 export function renderMembersScreen() {
-  var roleChipsForm = ROLES.map(function (role) {
+  var roleChipsForm = getRoles().map(function (role) {
     var active = ui.memberFormRoles.indexOf(role.id) !== -1;
     return (
       '<button type="button" class="role-chip" data-add-role="' + role.id + '" aria-pressed="' + active + '">' +
@@ -50,7 +79,11 @@ export function renderMembersScreen() {
         '</div>' +
         '<div class="field">' +
           '<label>Serving roles</label>' +
-          '<div class="role-chips">' + roleChipsForm + '</div>' + fieldErr(addErr.roles) +
+          '<p class="form-note role-hint">Tap to choose one or more roles.</p>' +
+          '<div class="role-chips">' + roleChipsForm +
+            '<button type="button" class="role-chip role-chip--add" id="add-role-btn" aria-expanded="' + !!ui.roleBox + '">+ Add a role</button>' +
+          '</div>' +
+          '<p class="form-note role-count" aria-live="polite">' + roleCountText(ui.memberFormRoles.length) + '</p>' + fieldErr(addErr.roles) + roleBoxHtml() +
         '</div>' +
         '<div class="field">' +
           '<label>Usually available for</label>' +
@@ -62,7 +95,7 @@ export function renderMembersScreen() {
           '<input id="member-interests-input" class="input" type="text" maxlength="120" placeholder="e.g. Wants to learn AV, likes welcoming newcomers" value="' + escapeHtml(ui.memberFormInterests) + '" />' +
         '</div>' +
         '<div>' +
-          '<button type="submit" class="btn btn-primary">Add Member</button>' +
+          savingButton('member', 'submit', '', 'Add Member') +
         '</div>' +
         (ui.memberFormError ? '<div class="form-error" role="alert">' + escapeHtml(ui.memberFormError) + '</div>' : '') +
       '</form>' +
@@ -76,7 +109,7 @@ export function renderMembersScreen() {
   var listHtml = sorted.map(function (m) {
     var isConfirming = ui.confirmDeleteMemberId === m.id;
     var isEditing = ui.editRolesMemberId === m.id;
-    var tags = ROLES.filter(function (role) { return m.roles.indexOf(role.id) !== -1; }).map(function (role) {
+    var tags = getRoles().filter(function (role) { return m.roles.indexOf(role.id) !== -1; }).map(function (role) {
       return '<span class="role-tag">' + renderRoleIcon(role.icon) + '<span>' + escapeHtml(role.name) + '</span></span>';
     }).join('') || '<span class="role-tag role-tag--none">No roles ticked yet</span>';
     var infoTags = '';
@@ -84,7 +117,7 @@ export function renderMembersScreen() {
     tags = infoTags + tags;
     if (m.onBreak) tags = '<span class="break-tag">Paused, not scheduled</span>' + tags;
     var extraLine = m.interests ? 'Serving interests: ' + m.interests : '';
-    var chips = ROLES.map(function (role) {
+    var chips = getRoles().map(function (role) {
       var active = m.roles.indexOf(role.id) !== -1;
       return (
         '<button type="button" class="role-chip" data-member-id="' + escapeHtml(m.id) + '" data-toggle-role="' + role.id + '" aria-pressed="' + active + '">' +
@@ -108,7 +141,7 @@ export function renderMembersScreen() {
                 '<div class="field"><label for="edit-name-' + escapeHtml(m.id) + '">Full name</label><input id="edit-name-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="name" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.name) + '" />' + editErr(m, 'name') + '</div>' +
                 '<div class="field"><label for="edit-stage-' + escapeHtml(m.id) + '">Church group</label><select id="edit-stage-' + escapeHtml(m.id) + '" class="input" data-edit-field="stage" data-member-id="' + escapeHtml(m.id) + '">' + stageOptions(m.stage) + '</select>' + editErr(m, 'stage') + '</div>' +
               '</div>' +
-              '<div class="field"><label>Serving roles</label><div class="role-chips">' + chips + '</div>' + editErr(m, 'roles') + '</div>' +
+              '<div class="field"><label>Serving roles</label><p class="form-note role-hint">Tap to choose one or more roles.</p><div class="role-chips">' + chips + '</div>' + editErr(m, 'roles') + '</div>' +
               '<div class="field"><label>Usually available for</label><div class="role-chips">' + serviceChips(m.services, 'data-toggle-service', m.id) + '</div>' + editErr(m, 'services') +
               '</div>' +
               '<div class="form-row">' +
@@ -183,10 +216,83 @@ export function renderMembersScreen() {
   );
 }
 
+// Do something to every saved month of the roster, and to the copies volunteers see
+function eachRoster(fn) {
+  var seen = [];
+  Object.keys(state.rosters || {}).forEach(function (m) { if (state.rosters[m] && state.rosters[m].cells) { seen.push(state.rosters[m]); fn(state.rosters[m].cells, m, false); } });
+  if (state.roster && state.roster.cells && seen.indexOf(state.roster) === -1) fn(state.roster.cells, state.roster.month, false);
+  Object.keys(state.publishedCells || {}).forEach(function (m) { if (state.publishedCells[m]) fn(state.publishedCells[m], m, true); });
+}
+
+function addOwnRole() {
+  var box = ui.roleBox;
+  if (!box) return;
+  var name = box.name.trim().replace(/\s+/g, ' ');
+  if (!name && isSaving('role')) return; // a double tap: the first one is being saved
+  var own = customRolesOf(state);
+  box.confirm = null;
+  box.error = !name ? 'Enter a role name.'
+    : getRoles().some(function (r) { return r.name.toLowerCase() === name.toLowerCase(); }) ? 'This role is already in the list.'
+    : own.length >= MAX_CUSTOM_ROLES ? 'You can add up to 15 roles.' : '';
+  if (box.error) {
+    render();
+    var again = document.getElementById('role-name-input'); if (again) again.focus();
+    return;
+  }
+  state.customRoles = own.concat([{ id: 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name.slice(0, MAX_ROLE_NAME), slotsPerService: box.slots }]);
+  // Rosters already made get the new role's empty places
+  eachRoster(function (cells, month, published) {
+    if (published || !Object.keys(cells).length) return;
+    getRosterSlotKeys(month).forEach(function (k) { if (!(k in cells)) cells[k] = null; });
+  });
+  box.name = ''; box.slots = 1;
+  saveState();
+  startSaving('role');
+  render();
+}
+
+function removeOwnRole(id) {
+  state.customRoles = customRolesOf(state).filter(function (r) { return r.id !== id; });
+  state.members.forEach(function (m) { m.roles = (m.roles || []).filter(function (r) { return r !== id; }); });
+  (state.events || []).forEach(function (e) { e.roles = (e.roles || []).filter(function (x) { return x.roleId !== id; }); });
+  eachRoster(function (cells) { Object.keys(cells).forEach(function (k) { if (k.split('|')[2] === id) delete cells[k]; }); });
+  ui.memberFormRoles = ui.memberFormRoles.filter(function (r) { return r !== id; });
+  ui.roleBox.confirm = null;
+  saveState();
+  render();
+}
+
 var deleteTimer = null;
 
 // Members screen buttons
 export function membersClicks() {
+  // Members: the church's own roles
+  onClick('#add-role-btn', function () {
+    ui.roleBox = ui.roleBox ? null : { name: '', slots: 1, error: '', confirm: null };
+    render();
+    var n = document.getElementById('role-name-input'); if (n) n.focus();
+    keepInView(document.getElementById('save-role-btn'));
+  });
+  onClick('#close-role-btn', function () {
+    ui.roleBox = null;
+    render();
+    var b = document.getElementById('add-role-btn'); if (b) b.focus();
+  });
+  onClick('#save-role-btn', addOwnRole);
+  onClick('[data-remove-role]', function (btn) {
+    var id = btn.getAttribute('data-remove-role');
+    if (ui.roleBox.confirm === id) removeOwnRole(id);
+    else { ui.roleBox.confirm = id; render(); }
+  });
+  document.addEventListener('input', function (e) {
+    if (!ui.roleBox) return;
+    if (e.target.id === 'role-name-input') ui.roleBox.name = e.target.value;
+    if (e.target.id === 'role-slots-input') ui.roleBox.slots = Number(e.target.value);
+  });
+  // Enter in the role name adds the role, not the member
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.isComposing && e.target.id === 'role-name-input') { e.preventDefault(); addOwnRole(); }
+  });
   // Members: Add form role chip toggle
   onClick('[data-add-role]', function (addRoleBtn) {
     var rId = addRoleBtn.getAttribute('data-add-role');

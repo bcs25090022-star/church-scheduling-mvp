@@ -1,7 +1,7 @@
 import { render } from '../app/render.js';
 import { auth } from '../auth/session.js';
 import { api } from '../core/api.js';
-import { ROLES } from '../core/config.js';
+import { getRoles } from '../core/rules.js';
 import { escapeHtml, formatLongDay, formatMonthTitle, toIsoDate } from '../core/format.js';
 import { state, ui } from '../core/state.js';
 import { vol } from '../core/volunteer-data.js';
@@ -87,7 +87,7 @@ export function init10() {
       closeEventForm();
       ui.calDate = qd; ui.eventFormOpen = true; ui.eventKind = 'service';
       ui.eventDraft = { name: n0 ? 'Service ' + (n0 + 1) : 'Service', time: '',
-        counts: ROLES.reduce(function (o, r) { o[r.id] = r.slotsPerService; return o; }, {}) };
+        counts: getRoles().reduce(function (o, r) { o[r.id] = r.slotsPerService; return o; }, {}) };
       render();
       var qt = document.getElementById('ev-time'); if (qt) qt.focus();
       return;
