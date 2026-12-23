@@ -7,7 +7,7 @@ import { state, ui } from '../core/state.js';
 import { saveState } from '../core/sync.js';
 import { customRolesOf, MAX_CUSTOM_ROLES, MAX_ROLE_NAME, MAX_ROLE_SLOTS } from '../shared/roster-rules.js';
 import { renderRoleIcon } from '../ui/church-year.js';
-import { savingButton, startSaving } from '../ui/feedback.js';
+import { keepInView, savingButton, startSaving } from '../ui/feedback.js';
 
 function roleCountText(n) { return n ? n + (n === 1 ? ' role chosen' : ' roles chosen') : 'No role chosen yet'; }
 
@@ -270,6 +270,7 @@ export function membersClicks() {
     ui.roleBox = ui.roleBox ? null : { name: '', slots: 1, error: '', confirm: null };
     render();
     var n = document.getElementById('role-name-input'); if (n) n.focus();
+    keepInView(document.getElementById('save-role-btn'));
   });
   onClick('#close-role-btn', function () {
     ui.roleBox = null;

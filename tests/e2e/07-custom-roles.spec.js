@@ -62,6 +62,20 @@ test('add a role, give it to a member, and see it on the roster, public page and
   await vol.close();
 });
 
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 760 } });
+  test('Added is not hidden behind the save bar', async ({ page }) => {
+    await seedState(page, { members: MEMBERS });
+    await openAsAdmin(page, '#members');
+    await addRole(page, 'Sunday School', 2);
+    const btn = page.locator('#save-role-btn');
+    await expect(btn).toHaveText('Added');
+    const [b, bar] = [await btn.boundingBox(), await page.locator('#sync-bar').boundingBox()];
+    expect(b.y + b.height).toBeLessThanOrEqual(bar.y);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  });
+});
+
 test('empty and repeated role names are refused', async ({ page }) => {
   await seedState(page, { members: MEMBERS });
   await openAsAdmin(page, '#members');

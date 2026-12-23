@@ -49,6 +49,15 @@ function show(key, st) {
   btn.textContent = st === 'done' ? 'Added' : btn.getAttribute('data-label');
 }
 
+// The save bar covers the bottom of a phone screen: bring a button out from under it
+export function keepInView(btn) {
+  if (!btn) return;
+  var bar = document.getElementById('sync-bar');
+  var bottom = window.innerHeight - (bar && getComputedStyle(bar).position !== 'static' ? bar.offsetHeight : 0);
+  var box = btn.getBoundingClientRect();
+  if (box.bottom > bottom - 12 || box.top < 0) btn.scrollIntoView({ block: 'center' });
+}
+
 // Call right after saveState(). "Added" shows only when the server really has the change.
 export function startSaving(key) {
   clearTimeout(timers[key]);
@@ -59,7 +68,7 @@ export function startSaving(key) {
     show(key, 'done');
     timers[key] = setTimeout(function () { show(key, null); }, 1300);
   };
-  timers[key] = setTimeout(check, 100);
+  timers[key] = setTimeout(function () { keepInView(document.querySelector('[data-saving="' + key + '"]')); check(); }, 100);
 }
 
 export function initFeedback() {
