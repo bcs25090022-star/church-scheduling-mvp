@@ -9,7 +9,6 @@ import { state, ui } from '../core/state.js';
 import { saveState } from '../core/sync.js';
 import { pickCalDate } from '../ui/calendar.js';
 import { getLiturgicalInfo, renderAdventWreathSvg, renderDoveSvg, renderRoleIcon, renderTowerWatermarkSvg } from '../ui/church-year.js';
-import { roleNeedsClicks, roleNeedsHtml } from './role-needs.js';
 import { coordCalendarHtml, dayPanelHtml } from './roster-calendar.js';
 
 export function renderRosterScreen() {
@@ -36,7 +35,7 @@ export function renderRosterScreen() {
   var noMembersNote = state.members.length === 0
     ? '<div class="notice-bar" role="status">No members yet. Add members on the <a href="#members">Members</a> page, then generate the roster.</div>'
     : '';
-  controlsHtml = noMembersNote + controlsHtml + roleNeedsHtml();
+  controlsHtml = noMembersNote + controlsHtml;
 
   if (!activeRoster) {
     return (
@@ -288,7 +287,6 @@ function showCopyFallback(text) {
 
 // Roster buttons: generate, download PDF, copy WhatsApp text
 export function rosterClicks() {
-  roleNeedsClicks();
   // Generate roster
   onClick('#generate-btn, #empty-generate-btn', function () {
     state.roster = generateRosterForMonth(state.month);

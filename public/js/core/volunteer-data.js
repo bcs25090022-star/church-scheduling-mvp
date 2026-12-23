@@ -67,7 +67,7 @@ export function rosterDraftChanged() {
   var keys = Object.keys(Object.assign({}, eff, r.cells));
   return keys.some(function (k) {
     if ((eff[k] || null) !== (r.cells[k] || null)) return true;
-    return k.split('|')[1].indexOf('e:') !== 0 && (k in eff) !== (k in r.cells); // a role was added, or needs a different number of people
+    return k.split('|')[2].indexOf('c_') === 0 && (k in eff) !== (k in r.cells); // a role the church added, or its number of people, changed
   });
 }
 

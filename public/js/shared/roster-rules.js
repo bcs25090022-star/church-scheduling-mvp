@@ -44,14 +44,7 @@ export function customRolesOf(state) {
 }
 
 // Every role this church uses: the 5 built-in ones, then its own
-// (roleCounts holds the built-in roles that need more than one person: { pt: 5 })
-export function rolesOf(state) {
-  var counts = (state && state.roleCounts) || {};
-  return ROLES.map(function (r) {
-    var n = Math.floor(Number(counts[r.id])) || r.slotsPerService;
-    return Object.assign({}, r, { slotsPerService: Math.max(1, Math.min(MAX_ROLE_SLOTS, n)) });
-  }).concat(customRolesOf(state));
-}
+export function rolesOf(state) { return ROLES.concat(customRolesOf(state)); }
 
 export function roleById(roleId, state) {
   return rolesOf(state).find(function (r) { return r.id === roleId; }) || null;

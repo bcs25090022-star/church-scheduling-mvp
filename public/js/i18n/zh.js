@@ -171,10 +171,9 @@ var ZH2 = {
   'A one-page PDF of the whole month. Print it for the notice board or send it to volunteers on WhatsApp.': '整个月的一页 PDF。可打印贴在布告板，或用 WhatsApp 发给义工。',
   'A service has the same duties as Sunday.': '崇拜的岗位和主日一样。',
   'Tap to choose one or more roles.': '点选一个或多个岗位。', 'No role chosen yet': '还没选择岗位', '+ Add a role': '+ 添加岗位', 'Add a role': '添加岗位',
-  'People needed': '所需人数', 'New role name': '新岗位名称',
-  'Everyone in the church can be given this role. Set how many people it needs on the': '教会中每个人都可以担任此岗位。所需人数请到', 'page.': '页设定。', 'Change number': '更改人数', 'Save anyway': '仍要保存', 'One less': '减少一人', 'One more': '增加一人',
-  'Enter a number from 1 to 30.': '请输入 1 到 30 的数字。',
-  'Role name': '岗位名称', 'People per service': '每堂崇拜人数', 'Add role': '添加岗位', 'Added': '已添加', 'Roles you added': '您添加的岗位', 'Tap again to remove': '再点一次以移除',
+  'New role name': '新岗位名称',
+  'You can then give this role to any member.': '之后就可以把这个岗位分配给任何成员。', 
+  'Role name': '岗位名称', 'Add role': '添加岗位', 'Added': '已添加', 'Roles you added': '您添加的岗位', 'Tap again to remove': '再点一次以移除',
   'Enter a role name.': '请输入岗位名称。', 'This role is already in the list.': '这个岗位已在列表中。', 'You can add up to 15 roles.': '最多可添加 15 个岗位。',
   'This takes the role off all members and rosters.': '这会从所有成员和排班表中移除此岗位。',
   'Added on this day': '这天添加的', 'Add event': '添加活动', 'Event name': '活动名称', 'Christmas carol night': '圣诞报佳音之夜',
@@ -254,8 +253,6 @@ var ZH2 = {
 
 // Text with changing parts (counts, dates, names). Each part is translated too, so dates come out in Chinese.
 var ZH_RULES = [
-  [/^This takes (.+) off the roster for some services\. Tap Save anyway to confirm\.$/, function (n) { return '这会将 ' + n + ' 从部分崇拜的排班中移除。点“仍要保存”以确认。'; }],
-  [/^(\d+) people for each Sunday service$/, function (n) { return '每堂主日崇拜 ' + n + ' 人'; }],
   [/^(\d+) roles? chosen$/, function (n) { return '已选 ' + n + ' 个岗位'; }],
   [/^Signed in as (.+)$/, function (n) { return '登录身份：' + n; }],
   [/^Hi (.+)$/, function (n) { return '您好，' + n; }],

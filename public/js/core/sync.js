@@ -37,8 +37,7 @@ function normalizeState(parsed) {
     published: parsed.published && typeof parsed.published === 'object' ? parsed.published : {},
     publishedCells: parsed.publishedCells && typeof parsed.publishedCells === 'object' ? parsed.publishedCells : {},
     events: Array.isArray(parsed.events) ? parsed.events : [],
-    customRoles: customRolesOf(parsed),
-    roleCounts: parsed.roleCounts && typeof parsed.roleCounts === 'object' ? parsed.roleCounts : {}
+    customRoles: customRolesOf(parsed)
   }));
 }
 

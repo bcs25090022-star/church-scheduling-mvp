@@ -163,8 +163,9 @@ async function loadAll(db) {
     // Replies about a role, or a place in it, that the church has since removed no longer count
     slots: (slots.results || []).filter(function (s) {
       const p = parseKey(s.slot_key);
+      if (String(p.roleId).indexOf('c_') !== 0) return true;
       const role = roleById(p.roleId, state);
-      if (!role) return String(p.roleId).indexOf('c_') !== 0;
+      if (!role) return false;
       const snap = state.publishedCells && state.publishedCells[p.date.slice(0, 7)];
       return p.service.indexOf('e:') === 0 || p.slot < role.slotsPerService || !!(snap && s.slot_key in snap);
     }),
@@ -231,10 +232,7 @@ function sharedState(st, month) {
     const n = p.service.indexOf('e:') === 0 ? 0 : p.slot + 1;
     used[p.roleId] = Math.max(used[p.roleId] || 0, n);
   });
-  const counts = {};
-  Object.keys(used).forEach(function (id) { if (id.indexOf('c_') !== 0 && used[id] > 1) counts[id] = used[id]; });
   return Object.assign({}, st, {
-    roleCounts: counts,
     customRoles: customRolesOf(st).filter(function (r) { return r.id in used; })
       .map(function (r) { return Object.assign({}, r, { slotsPerService: used[r.id] || r.slotsPerService }); })
   });
