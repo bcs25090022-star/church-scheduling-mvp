@@ -1,6 +1,7 @@
 import { render } from '../app/render.js';
 import { auth, authLost, checkAuth } from '../auth/session.js';
 import { createEmptyState, currentMonth, linkRosters, migrateRoles, takeRoleMigrated } from './config.js';
+import { teamsFrom } from './teams.js';
 import { customRolesOf } from '../shared/roster-rules.js';
 import { clampCap, escapeHtml, fmtWhen } from './format.js';
 import { setState, state } from './state.js';
@@ -28,7 +29,7 @@ function normalizeState(parsed) {
   return linkRosters(migrateRoles({
     members: parsed.members,
     away: parsed.away,
-    pairs: Array.isArray(parsed.pairs) ? parsed.pairs : [],
+    pairs: Array.isArray(parsed.pairs) ? parsed.pairs.filter(function (p) { return p && p.type === 'apart'; }) : [],
     cap: clampCap(parsed.cap),
     month: typeof parsed.month === 'string' && /^\d{4}-\d{2}$/.test(parsed.month) ? parsed.month : currentMonth(),
     roster: parsed.roster && typeof parsed.roster === 'object' ? parsed.roster : null,
@@ -37,7 +38,9 @@ function normalizeState(parsed) {
     published: parsed.published && typeof parsed.published === 'object' ? parsed.published : {},
     publishedCells: parsed.publishedCells && typeof parsed.publishedCells === 'object' ? parsed.publishedCells : {},
     events: Array.isArray(parsed.events) ? parsed.events : [],
-    customRoles: customRolesOf(parsed)
+    customRoles: customRolesOf(parsed),
+    teams: teamsFrom(parsed),
+    roleCounts: parsed.roleCounts && typeof parsed.roleCounts === 'object' ? parsed.roleCounts : {}
   }));
 }
 

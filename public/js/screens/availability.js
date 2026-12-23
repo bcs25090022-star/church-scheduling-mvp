@@ -33,7 +33,7 @@ function renderRepliesScreen(monthArg) {
   return '<section class="summary-strip summary-simple" aria-label="Replies">' +
       '<div class="sum-head"><span class="sum-big">' + done.length + ' of ' + members.length + '</span> volunteers updated their availability for ' + escapeHtml(formatMonthTitle(month)) + '</div>' +
       '<div class="sum-bar" role="progressbar" aria-label="Replies" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%"></span></div>' +
-      '<ul class="sum-todo"><li>Dates people are not available count straight away, so <a href="#roster">Generate</a> never puts them on those days.</li></ul>' +
+      '<ul class="sum-todo"><li>Dates people are not available count straight away, so the <a href="#roster">Roster</a> never puts them on those days.</li></ul>' +
     '</section>' +
     '<div class="reply-cols">' +
       '<section class="panel"><h2 class="panel-title">Not replied yet (' + missing.length + ')</h2>' +

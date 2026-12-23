@@ -111,12 +111,6 @@ export function init5() {
         if (ui.memberEditError && ui.memberEditError.field === 'stage') { ui.memberEditError = null; var sme = target.parentNode.querySelector('.field-msg'); if (sme) sme.remove(); }
         saveState();
       }
-    } else if (target.id === 'pair-a-select') {
-      ui.pairA = target.value;
-    } else if (target.id === 'pair-b-select') {
-      ui.pairB = target.value;
-    } else if (target.id === 'pair-type-select') {
-      ui.pairType = target.value === 'apart' ? 'apart' : 'together';
     }
   });
   document.addEventListener('input', function (e) {
@@ -197,23 +191,6 @@ export function init5() {
       ui.memberFormErrors = {};
       saveState();
       startSaving('member');
-      render();
-    } else if (form.id === 'add-pair-form') {
-      e.preventDefault();
-      var pa = ui.pairA, pb = ui.pairB;
-      if (!pa || !pb) {
-        ui.pairError = 'Choose two members.';
-      } else if (pa === pb) {
-        ui.pairError = 'Choose two different members.';
-      } else if ((state.pairs || []).some(function (p) { return (p.a === pa && p.b === pb) || (p.a === pb && p.b === pa); })) {
-        ui.pairError = 'These two members already have an arrangement. Remove it first to change it.';
-      } else {
-        state.pairs = (state.pairs || []).concat([{ id: 'p' + Date.now(), a: pa, b: pb, type: ui.pairType }]);
-        ui.pairA = '';
-        ui.pairB = '';
-        ui.pairError = '';
-        saveState();
-      }
       render();
     } else if (form.id === 'add-away-form') {
       e.preventDefault();

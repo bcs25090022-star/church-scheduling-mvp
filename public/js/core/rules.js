@@ -12,13 +12,17 @@ export function getMemberById(memberId) {
   return state.members.find(function (m) { return m.id === memberId; }) || null;
 }
 
-// Special arrangements (US8): partners linked as 'together' or 'apart'
+// People linked to a member: 'together' = everyone in their teams; 'apart' = older "keep apart" links
 export function getPartners(memberId, type) {
-  return (state.pairs || []).filter(function (p) {
-    return p.type === type && (p.a === memberId || p.b === memberId);
-  }).map(function (p) {
-    return p.a === memberId ? p.b : p.a;
-  }).filter(function (id) { return !!getMemberById(id); });
+  var ids = [];
+  if (type === 'together') {
+    (state.teams || []).forEach(function (t) { if (t.members.indexOf(memberId) !== -1) ids = ids.concat(t.members); });
+  } else {
+    (state.pairs || []).forEach(function (p) {
+      if (p.type === type && (p.a === memberId || p.b === memberId)) ids.push(p.a === memberId ? p.b : p.a);
+    });
+  }
+  return ids.filter(function (id, i) { return id !== memberId && ids.indexOf(id) === i && !!getMemberById(id); });
 }
 
 // Which services a member can usually serve (0 = 7:30 am, 1 = 5:00 pm). Missing = both.
@@ -142,10 +146,9 @@ export function getSlotWarnings(slotKey, roster, dutyCounts, sundayCountsByDate)
       warnings.push('Should be kept apart from ' + getMemberById(pid).name);
     }
   });
-  getPartners(member.id, 'together').forEach(function (pid) {
-    if (!(sunMap[pid] || 0)) {
-      warnings.push('Should serve with ' + getMemberById(pid).name);
-    }
+  (state.teams || []).forEach(function (t) {
+    if (t.members.indexOf(member.id) === -1) return;
+    if (!t.members.some(function (id) { return id !== member.id && (sunMap[id] || 0); })) warnings.push('Nobody else from ' + t.name + ' this Sunday');
   });
   return warnings;
 }

@@ -2,14 +2,22 @@ import { onClick } from '../app/clicks.js';
 import { render } from '../app/render.js';
 import { SERVICES } from '../core/config.js';
 import { buildRosterPdf, buildWhatsAppText, getDownloads } from '../core/export.js';
-import { escapeHtml, formatMonthTitle, formatShortSun, getSundaysOfMonth } from '../core/format.js';
+import { escapeHtml, formatMonthTitle, formatShortSun, getSundaysOfMonth, toIsoDate } from '../core/format.js';
 import { generateRosterForMonth } from '../core/generate.js';
 import { computeDutyCounts, computeSundayCounts, getMemberById, getRosterDates, getRosterSlotKeys, getServicesForDate, getSlotWarnings, isSundayIso, makeSlotKey, getRoles } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
 import { saveState } from '../core/sync.js';
 import { pickCalDate } from '../ui/calendar.js';
 import { getLiturgicalInfo, renderAdventWreathSvg, renderDoveSvg, renderRoleIcon, renderTowerWatermarkSvg } from '../ui/church-year.js';
+import { roleNeedsClicks, roleNeedsHtml } from './role-needs.js';
 import { coordCalendarHtml, dayPanelHtml } from './roster-calendar.js';
+
+// Which team this person is in, shown under their name
+function teamTags(member) {
+  if (!member) return '';
+  return (state.teams || []).filter(function (t) { return t.members.indexOf(member.id) !== -1; })
+    .map(function (t) { return '<span class="team-tag" data-team-tag>' + escapeHtml(t.name) + '</span>'; }).join('');
+}
 
 export function renderRosterScreen() {
   var hasMatchingRoster = Boolean(state.roster && state.roster.month === state.month);
@@ -26,16 +34,17 @@ export function renderRosterScreen() {
         '</div>' +
         '<div>' +
           '<button type="button" id="generate-btn" class="btn btn-primary btn-generate' + (ui.justGenerated ? ' shine' : '') + '" style="width: 100%;">' +
-            (activeRoster && Object.keys(activeRoster.cells).some(function (k) { return activeRoster.cells[k]; }) ? 'Generate again' : 'Generate roster') +
+            (ui.confirmRoster ? 'Tap again to replace' : 'Confirm') +
           '</button>' +
         '</div>' +
       '</div>' +
+      (ui.confirmRoster ? '<div class="form-msg" role="alert" style="margin-top:14px;">This makes a new roster and replaces the names already on it, from today onwards.</div>' : '') +
     '</section>';
 
   var noMembersNote = state.members.length === 0
-    ? '<div class="notice-bar" role="status">No members yet. Add members on the <a href="#members">Members</a> page, then generate the roster.</div>'
+    ? '<div class="notice-bar" role="status">No members yet. Add members on the <a href="#members">Members</a> page, then make the roster.</div>'
     : '';
-  controlsHtml = noMembersNote + controlsHtml;
+  controlsHtml = noMembersNote + controlsHtml + roleNeedsHtml();
 
   if (!activeRoster) {
     return (
@@ -44,9 +53,9 @@ export function renderRosterScreen() {
         renderTowerWatermarkSvg(false) +
         '<h2 style="font-size:1.35rem;">No roster for ' + escapeHtml(formatMonthTitle(state.month)) + ' yet</h2>' +
         '<p style="color: var(--text-muted); max-width: 38ch;">' +
-          'Generate the roster to fill every Sunday service fairly. Absence dates and monthly limits are respected.' +
+          'Tap Confirm to fill every Sunday service fairly. Absence dates and monthly limits are respected.' +
         '</p>' +
-        '<p style="color: var(--text-muted);">Add any special events on the calendar first, then tap <strong>Generate roster</strong> above.</p>' +
+        '<p style="color: var(--text-muted);">Add any special events on the calendar first, then tap <strong>Confirm</strong> above.</p>' +
       '</section>' +
       coordCalendarHtml(null) +
       dayPanelHtml(calDate, '', false)
@@ -157,6 +166,7 @@ export function renderRosterScreen() {
                 '<div style="min-width:0;">' +
                   '<div class="slot-role">' + escapeHtml(roleLabel) + '</div>' +
                   '<div class="slot-person">' + personText + '</div>' +
+                  teamTags(member) +
                   warnNote +
                 '</div>' +
               '</div>' +
@@ -285,10 +295,24 @@ function showCopyFallback(text) {
   }
 }
 
+var confirmTimer = null;
+
 // Roster buttons: generate, download PDF, copy WhatsApp text
 export function rosterClicks() {
+  roleNeedsClicks();
   // Generate roster
   onClick('#generate-btn, #empty-generate-btn', function () {
+    // Names chosen by hand would be replaced: ask once more
+    clearTimeout(confirmTimer);
+    var today = toIsoDate(new Date());
+    var cells = (state.roster && state.roster.month === state.month && state.roster.cells) || {};
+    if (!ui.confirmRoster && Object.keys(cells).some(function (k) { return cells[k] && k.slice(0, 10) >= today; })) {
+      ui.confirmRoster = true;
+      confirmTimer = setTimeout(function () { ui.confirmRoster = false; render(); }, 8000);
+      render();
+      return;
+    }
+    ui.confirmRoster = false;
     state.roster = generateRosterForMonth(state.month);
     state.rosters[state.month] = state.roster;
     ui.justGenerated = true;
