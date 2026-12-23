@@ -93,6 +93,19 @@ test('Generate puts teams in the same service, without breaking the other rules'
   expect(spread / runs.length).toBeLessThan(2.5);
 });
 
+test('Confirm warns before it replaces names already on the roster', async ({ page }) => {
+  const key = sundaysOf(month)[0] + '|0|lit|0';
+  const cells = { [key]: 'm-5' };
+  await seedState(page, { members: people(10), month, roster: { month, cells }, rosters: { [month]: { month, cells } } });
+  await openAsAdmin(page, '#roster');
+  await page.click('#generate-btn');
+  await expect(page.getByText('replaces the names already on it')).toBeVisible();
+  expect((await stateOf(page)).rosters[month].cells).toEqual(cells); // nothing changed yet
+  await page.getByRole('button', { name: 'Tap again to replace' }).click();
+  await expect(page.getByText('replaces the names already on it')).toHaveCount(0);
+  await expect.poll(async () => Object.values((await stateOf(page)).rosters[month].cells).filter(Boolean).length).toBeGreaterThan(10);
+});
+
 test('older "Serve together" links become teams of two, and an old page cannot wipe teams', async ({ page }) => {
   await seedState(page, {}); // no teams saved yet, as in data from before teams
   await seedState(page, { members: people(4), month, teams: undefined, pairs: [{ id: 'p1', a: 'm-0', b: 'm-2', type: 'together' }, { id: 'p2', a: 'm-1', b: 'm-3', type: 'apart' }] });

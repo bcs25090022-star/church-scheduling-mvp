@@ -2,7 +2,7 @@ import { onClick } from '../app/clicks.js';
 import { render } from '../app/render.js';
 import { SERVICES } from '../core/config.js';
 import { buildRosterPdf, buildWhatsAppText, getDownloads } from '../core/export.js';
-import { escapeHtml, formatMonthTitle, formatShortSun, getSundaysOfMonth } from '../core/format.js';
+import { escapeHtml, formatMonthTitle, formatShortSun, getSundaysOfMonth, toIsoDate } from '../core/format.js';
 import { generateRosterForMonth } from '../core/generate.js';
 import { computeDutyCounts, computeSundayCounts, getMemberById, getRosterDates, getRosterSlotKeys, getServicesForDate, getSlotWarnings, isSundayIso, makeSlotKey, getRoles } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
@@ -34,10 +34,11 @@ export function renderRosterScreen() {
         '</div>' +
         '<div>' +
           '<button type="button" id="generate-btn" class="btn btn-primary btn-generate' + (ui.justGenerated ? ' shine' : '') + '" style="width: 100%;">' +
-            'Confirm' +
+            (ui.confirmRoster ? 'Tap again to replace' : 'Confirm') +
           '</button>' +
         '</div>' +
       '</div>' +
+      (ui.confirmRoster ? '<div class="form-msg" role="alert" style="margin-top:14px;">This makes a new roster and replaces the names already on it, from today onwards.</div>' : '') +
     '</section>';
 
   var noMembersNote = state.members.length === 0
@@ -294,11 +295,24 @@ function showCopyFallback(text) {
   }
 }
 
+var confirmTimer = null;
+
 // Roster buttons: generate, download PDF, copy WhatsApp text
 export function rosterClicks() {
   roleNeedsClicks();
   // Generate roster
   onClick('#generate-btn, #empty-generate-btn', function () {
+    // Names chosen by hand would be replaced: ask once more
+    clearTimeout(confirmTimer);
+    var today = toIsoDate(new Date());
+    var cells = (state.roster && state.roster.month === state.month && state.roster.cells) || {};
+    if (!ui.confirmRoster && Object.keys(cells).some(function (k) { return cells[k] && k.slice(0, 10) >= today; })) {
+      ui.confirmRoster = true;
+      confirmTimer = setTimeout(function () { ui.confirmRoster = false; render(); }, 8000);
+      render();
+      return;
+    }
+    ui.confirmRoster = false;
     state.roster = generateRosterForMonth(state.month);
     state.rosters[state.month] = state.roster;
     ui.justGenerated = true;

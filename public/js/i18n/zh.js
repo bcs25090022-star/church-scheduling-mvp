@@ -14,7 +14,7 @@ var ZH = {
   'Services you usually help plan': '您通常协助安排的崇拜', 'Edit profile': '编辑资料', 'Save': '保存', 'Cancel': '取消', 'Time': '时间', 'Tap to choose': '点击选择', 'Choose a time.': '请选择时间。', 'Tap the hour': '点选小时', 'Tap the minutes': '点选分钟', 'Tap AM or PM': '点选上午或下午', 'Tap Done': '点击完成', 'Done': '完成', 'Add service': '添加崇拜', 'Add a service': '添加崇拜', 'Close': '关闭',
   'Change password': '更改密码', 'Current password': '当前密码', 'New password': '新密码', 'Confirm new password': '确认新密码',
   'Show': '显示', 'Hide': '隐藏', 'Back to roster': '返回排班表', '‹ Back to roster': '‹ 返回排班表',
-  'Confirm': '确认', 'Publish roster': '发布排班', 'Hide from volunteers': '对义工隐藏',
+  'Confirm': '确认', 'Tap again to replace': '再点一次以替换', 'This makes a new roster and replaces the names already on it, from today onwards.': '这会重新排班，并替换今天起已排好的名字。', 'Publish roster': '发布排班', 'Hide from volunteers': '对义工隐藏',
   'Download PDF': '下载 PDF', 'Month': '月份', 'Max duties per person each month': '每人每月最多服事次数',
   'Liturgist': '主礼', 'Praise team': '敬拜团', 'Scripture reader': '读经', 'Usher': '招待', 'AV booth': '影音控制',
   '7:30 am service': '早上 7:30 崇拜', '5:00 pm service': '傍晚 5:00 崇拜', 'Not assigned': '未安排',
