@@ -8,6 +8,7 @@ import { saveState } from '../core/sync.js';
 import { customRolesOf, MAX_CUSTOM_ROLES, MAX_ROLE_NAME } from '../shared/roster-rules.js';
 import { renderRoleIcon } from '../ui/church-year.js';
 import { addEmptyPlaces, eachRoster } from './role-needs.js';
+import { teamsClicks, teamsHtml } from './teams.js';
 import { isSaving, keepInView, savingButton, startSaving } from '../ui/feedback.js';
 
 function roleCountText(n) { return n ? n + (n === 1 ? ' role chosen' : ' roles chosen') : 'No role chosen yet'; }
@@ -167,35 +168,21 @@ export function renderMembersScreen() {
     );
   }).join('');
 
-  var pairOptions = function (selected) {
-    return '<option value="">Choose a member</option>' + sorted.map(function (m) {
-      return '<option value="' + escapeHtml(m.id) + '"' + (selected === m.id ? ' selected' : '') + '>' + escapeHtml(m.name) + '</option>';
-    }).join('');
-  };
+  // Older data can hold "Keep apart" links: still used by Generate, and can be removed here
   var pairRows = (state.pairs || []).filter(function (p) {
-    return getMemberById(p.a) && getMemberById(p.b);
+    return p.type === 'apart' && getMemberById(p.a) && getMemberById(p.b);
   }).map(function (p) {
     return (
       '<div class="pair-row">' +
         '<span class="pair-names">' + escapeHtml(getMemberById(p.a).name) + ' and ' + escapeHtml(getMemberById(p.b).name) + '</span>' +
-        '<span class="pair-type' + (p.type === 'apart' ? ' pair-type--apart' : '') + '">' + (p.type === 'apart' ? 'Keep apart' : 'Serve together') + '</span>' +
+        '<span class="pair-type pair-type--apart">Keep apart</span>' +
         '<button type="button" class="btn btn-sm btn-quiet" data-remove-pair="' + escapeHtml(p.id) + '">Remove</button>' +
       '</div>'
     );
   }).join('');
-  var pairsHtml =
-    '<section class="panel" aria-labelledby="pairs-heading">' +
-      '<h2 id="pairs-heading" class="panel-title">Special arrangements</h2>' +
-      '<p class="panel-sub">Link two members who should serve on the same Sunday, such as married couples.</p>' +
-      (state.members.length < 2 ? '<p class="empty-note">Add at least two members first.</p>' : '<form id="add-pair-form" class="pair-form">' +
-        '<div class="field"><label for="pair-a-select">Member</label><select id="pair-a-select" class="input">' + pairOptions(ui.pairA) + '</select></div>' +
-        '<div class="field"><label for="pair-b-select">And member</label><select id="pair-b-select" class="input">' + pairOptions(ui.pairB) + '</select></div>' +
-        '<input type="hidden" id="pair-type-select" value="together" />' +
-        '<button type="submit" class="btn btn-primary">Serve together</button>' +
-      '</form>') +
-      (ui.pairError ? '<div class="form-error" role="alert" style="margin-top:10px;">' + escapeHtml(ui.pairError) + '</div>' : '') +
-      (state.members.length < 2 ? '' : '<div class="pair-list">' + (pairRows || '<p class="empty-note">No special arrangements. Add one only if two members must serve together or apart.</p>') + '</div>') +
-    '</section>';
+  var pairsHtml = teamsHtml() + (pairRows
+    ? '<section class="panel" aria-labelledby="pairs-heading"><h2 id="pairs-heading" class="panel-title">Special arrangements</h2><div class="pair-list">' + pairRows + '</div></section>'
+    : '');
 
   return (
     formHtml +
@@ -266,6 +253,7 @@ var deleteTimer = null;
 
 // Members screen buttons
 export function membersClicks() {
+  teamsClicks();
   // Members: the church's own roles
   onClick('#add-role-btn', function () { if (ui.roleBox) closeRoleBox(); else openRoleBox(); });
   onClick('#close-role-btn', closeRoleBox);
@@ -396,6 +384,9 @@ export function membersClicks() {
       state.members = state.members.filter(function (m) { return m.id !== delId; });
       state.away = state.away.filter(function (a) { return a.memberId !== delId; });
       state.pairs = (state.pairs || []).filter(function (p) { return p.a !== delId && p.b !== delId; });
+      state.teams = state.teams.map(function (t) { return { id: t.id, name: t.name, members: t.members.filter(function (id) { return id !== delId; }) }; })
+        .filter(function (t) { return t.members.length > 1; });
+      ui.teamBox = null;
       Object.keys(state.rosters || {}).forEach(function (rm) {
         var rr = state.rosters[rm];
         if (rr && rr.cells) Object.keys(rr.cells).forEach(function (k) { if (rr.cells[k] === delId) rr.cells[k] = null; });

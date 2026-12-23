@@ -93,6 +93,7 @@ export function createEmptyState() {
     publishedCells: {},
     events: [],
     customRoles: [],
-    roleCounts: {}
+    roleCounts: {},
+    teams: []
   });
 }

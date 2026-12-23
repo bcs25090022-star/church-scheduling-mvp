@@ -43,7 +43,7 @@ export async function seedState(page, data) {
   const month = data.month || thisMonth();
   const state = Object.assign({
     members: [], away: [], pairs: [], cap: 3, month,
-    rosters: {}, serviceDays: 'sun', published: {}, publishedCells: {}, events: [], customRoles: [], roleCounts: {}
+    rosters: {}, serviceDays: 'sun', published: {}, publishedCells: {}, events: [], customRoles: [], roleCounts: {}, teams: []
   }, data);
   const res = await req.put('/api/state', {
     data: { data: state, version },

@@ -991,6 +991,14 @@ html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
 .needs-row .field-msg { width: 100%; }
 .needs-rows + .form-msg { margin-top: 16px; }
 .needs-rows ~ .coord-actions { margin-top: 20px; gap: 12px; }
+.team-text { display: grid; gap: 2px; flex: 1 1 200px; }
+.team-text > span { color: var(--text-muted); }
+.team-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.team-people { margin-top: 16px; }
+.team-label { font-weight: 700; }
+#teams-panel .own-roles { margin: 14px 0; }
+#teams-panel .role-box { margin-top: 0; }
+#teams-panel #add-team-btn { margin-top: 10px; }
 .own-role-name { display: inline-flex; align-items: center; gap: 10px; }
 .own-roles { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .own-role { background: var(--surface); padding: 16px; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
@@ -1274,20 +1282,6 @@ html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
   color: var(--warn-text);
   font-size: 0.88rem;
   font-weight: 700;
-}
-
-.pair-form {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
-  gap: 12px;
-  align-items: end;
-  margin-top: 12px;
-}
-
-@media (max-width: 720px) {
-  .pair-form {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .pair-list {

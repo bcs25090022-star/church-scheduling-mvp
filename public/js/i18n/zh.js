@@ -31,6 +31,9 @@ var ZH = {
   'Away for several days?': '要离开几天？', 'From': '从', 'To': '到', 'Mark these days not available': '标记这些日子不能服事',
   'Sun': '日', 'Mon': '一', 'Tue': '二', 'Wed': '三', 'Thu': '四', 'Fri': '五', 'Sat': '六',
   'Add for someone who told you directly': '为直接告诉您的人添加', 'Add absence dates': '添加不在日期', 'Member': '成员', 'Reason (optional)': '原因（可选）',
+  'Teams': '团队', 'Team name': '团队名称', '+ Make a team': '+ 建立团队', 'Make a team': '建立团队', 'Make team': '建立团队', 'Edit team': '编辑团队', 'Save team': '保存团队',
+  'Generate roster tries to put a team on the same Sunday.': '生成排班时，会尽量让同一团队在同一个主日服事。', 'Tap everyone in this team.': '点选这个团队的所有成员。',
+  'Enter a team name.': '请输入团队名称。', 'This team name is already used.': '这个团队名称已被使用。', 'Choose at least two members.': '请至少选择两位成员。',
   'Special arrangements': '特别安排', 'Serve together': '一起服事', 'Download roster': '下载排班表', 'Account:': '账户：',
   'Someone not available': '有人不能服事', 'Not available but on the roster': '不能服事但已排班', 'Service day': '崇拜日',
   'Ready? Share it with volunteers': '准备好了？与义工分享', 'Shared with volunteers': '已与义工分享',
@@ -205,10 +208,8 @@ var ZH2 = {
   'Keep at least one serving role. Choose another role first.': '请保留至少一个服事岗位。请先选择另一个岗位。',
   'Keep at least one service. Choose the other one first.': '请保留至少一堂崇拜。请先选择另一堂。',
   'Link two members who should serve on the same Sunday, such as married couples.': '连结应在同一个主日服事的两位成员，例如夫妇。',
-  'No special arrangements. Add one only if two members must serve together or apart.': '没有特别安排。只有两位成员必须一起或分开服事时才添加。',
   'And member': '和成员', 'Choose a member': '选择成员', 'Keep apart': '分开服事', 'Add at least two members first.': '请先添加至少两位成员。',
   'Choose two members.': '请选择两位成员。', 'Choose two different members.': '请选择两位不同的成员。',
-  'These two members already have an arrangement. Remove it first to change it.': '这两位成员已有安排。要更改请先移除。',
   'That member was not found. Save your changes and try again.': '找不到这位成员。请保存更改后再试。',
   // availability (admin)
   'Volunteer replies': '义工回复', 'Replies': '回复', 'Reminder message': '提醒信息', 'Everyone has replied.': '大家都已回复。', 'No replies yet.': '还没有回复。',
@@ -256,6 +257,7 @@ var ZH2 = {
 var ZH_RULES = [
   [/^This takes (.+) off the roster for some services\. Tap Save anyway to confirm\.$/, function (n) { return '这会将 ' + n + ' 从部分崇拜的排班中移除。点“仍要保存”以确认。'; }],
   [/^(\d+) people for each Sunday service$/, function (n) { return '每堂主日崇拜 ' + n + ' 人'; }],
+  [/^(\d+) members? chosen$/, function (n) { return '已选 ' + n + ' 位成员'; }],
   [/^(\d+) roles? chosen$/, function (n) { return '已选 ' + n + ' 个岗位'; }],
   [/^Signed in as (.+)$/, function (n) { return '登录身份：' + n; }],
   [/^Hi (.+)$/, function (n) { return '您好，' + n; }],

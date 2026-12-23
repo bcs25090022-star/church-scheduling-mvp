@@ -1,6 +1,7 @@
 import { toIsoDate } from './format.js';
-import { getMemberById, getPartners, getRosterDates, getRosterSlotKeys, getServicesForDate, isMemberAwayOnDate, isOnBreak, isSundayIso, makeSlotKey, parseSlotKey, servesAt } from './rules.js';
+import { getMemberById, getPartners, getRosterDates, getRosterSlotKeys, getServicesForDate, isMemberAwayOnDate, isSundayIso, makeSlotKey, parseSlotKey, servesAt } from './rules.js';
 import { state } from './state.js';
+import { placeTeams } from './teams.js';
 
 // Core roster generation rules (Section 5)
 export function generateRosterForMonth(monthStr) {
@@ -29,8 +30,23 @@ export function generateRosterForMonth(monthStr) {
   var rank = function (d) { return isSundayIso(d) || hasEvent(d) ? 0 : 1; };
   var order = sundays.filter(function (d) { return d >= today; }).sort(function (a, b) { return (rank(a) - rank(b)) || a.localeCompare(b); });
 
+  // Whole teams first, then everyone else around them
+  var canServe = function (id, date) {
+    var m = getMemberById(id);
+    var here = daySoFar(cells, date);
+    return !!m && !m.onBreak && !here[id] && (dutyCounts[id] || 0) < state.cap && !isMemberAwayOnDate(id, date) &&
+      !getPartners(id, 'apart').some(function (pid) { return here[pid]; });
+  };
+  var openKeys = Object.keys(cells).filter(function (k) { return order.indexOf(parseSlotKey(k).date) !== -1; });
+  var active = state.members.filter(function (m) { return !m.onBreak; }).length || 1;
+  var share = Math.max(1, Math.min(state.cap, Math.round(openKeys.length / active)));
+  placeTeams(state.teams || [], order, share, canServe,
+    function (id, key) { var info = parseSlotKey(key); var m = getMemberById(id); return m.roles.indexOf(info.roleId) !== -1 && servesAt(m, info.serviceIndex); },
+    function (date) { return openKeys.filter(function (k) { return !cells[k] && k.indexOf(date + '|') === 0; }).sort(function () { return Math.random() - 0.5; }); },
+    function (id, key) { cells[key] = id; dutyCounts[id] = (dutyCounts[id] || 0) + 1; });
+
   order.forEach(function (date) {
-    var assignedThisSunday = {};
+    var assignedThisSunday = daySoFar(cells, date);
     // On weekdays, an event the coordinator added is filled before the regular services
     var svcs = getServicesForDate(date);
     if (!isSundayIso(date)) svcs = svcs.filter(function (x) { return x.isEvent; }).concat(svcs.filter(function (x) { return !x.isEvent; }));
@@ -40,6 +56,7 @@ export function generateRosterForMonth(monthStr) {
         var role = rc.role;
         for (var slotIdx = 0; slotIdx < rc.count; slotIdx++) {
           var key = makeSlotKey(date, sIdx, role.id, slotIdx);
+          if (cells[key]) continue; // a team member is on it
           var candidates = state.members.filter(function (m) {
             return (
               m.roles.indexOf(role.id) !== -1 &&
@@ -59,13 +76,12 @@ export function generateRosterForMonth(monthStr) {
 
           // Randomize order first so ties break at random, then sort by fewest duties
           candidates.sort(function () { return Math.random() - 0.5; });
-          // Members whose 'serve together' partner is already on this Sunday come first
+          // Members whose team is already on this Sunday come first
           var partnerHere = function (m) {
             var partners = getPartners(m.id, 'together');
             if (partners.some(function (pid) { return assignedThisSunday[pid]; })) return 0;
-            // Partner cannot serve this Sunday: pick this member only if nobody else fits
-            if (partners.some(function (pid) { return isMemberAwayOnDate(pid, date) || isOnBreak(pid) || (dutyCounts[pid] || 0) >= state.cap; })) return 2;
-            return 1;
+            // Nobody from their team is on: pick them only if nobody else fits
+            return partners.length ? 2 : 1;
           };
           candidates.sort(function (a, b) {
             return (partnerHere(a) - partnerHere(b)) || ((dutyCounts[a.id] || 0) - (dutyCounts[b.id] || 0));
@@ -81,7 +97,7 @@ export function generateRosterForMonth(monthStr) {
   });
 
   // Only days from today onwards: past days keep who served
-  repairTogetherPairs(order, cells, dutyCounts);
+  bringTeamsTogether(order, cells, dutyCounts);
 
   return {
     month: monthStr,
@@ -89,31 +105,36 @@ export function generateRosterForMonth(monthStr) {
   };
 }
 
-// After filling, try to bring 'serve together' partners onto the same Sunday
-// by giving the missing partner a slot held by someone with no arrangement.
-function repairTogetherPairs(sundays, cells, dutyCounts) {
-  (state.pairs || []).filter(function (p) { return p.type === 'together'; }).forEach(function (pair) {
-    sundays.forEach(function (date) {
-      var keys = Object.keys(cells).filter(function (k) { return k.indexOf(date + '|') === 0; });
-      var here = {};
-      keys.forEach(function (k) { if (cells[k]) here[cells[k]] = true; });
-      var missing = null;
-      if (here[pair.a] && !here[pair.b]) missing = pair.b;
-      if (here[pair.b] && !here[pair.a]) missing = pair.a;
-      var mm = missing ? getMemberById(missing) : null;
-      if (!mm || mm.onBreak || isMemberAwayOnDate(mm.id, date) || (dutyCounts[mm.id] || 0) >= state.cap) return;
-      if (getPartners(mm.id, 'apart').some(function (pid) { return here[pid]; })) return;
-      var linked = function (id) {
-        return (state.pairs || []).some(function (p) { return p.a === id || p.b === id; });
-      };
-      var slot = keys.find(function (k) {
-        var info = parseSlotKey(k);
-        return mm.roles.indexOf(info.roleId) !== -1 && servesAt(mm, info.serviceIndex) && (!cells[k] || !linked(cells[k]));
+// Who is on a day so far: { memberId: true }
+function daySoFar(cells, date) {
+  var here = {};
+  Object.keys(cells).forEach(function (k) { if (cells[k] && k.indexOf(date + '|') === 0) here[cells[k]] = true; });
+  return here;
+}
+
+// After filling, if some of a team are on a day, try to add the rest
+// by giving them an empty slot, or one held by someone who is in no team.
+function bringTeamsTogether(days, cells, dutyCounts) {
+  var linked = function (id) { return getPartners(id, 'together').length > 0 || getPartners(id, 'apart').length > 0; };
+  (state.teams || []).forEach(function (team) {
+    days.forEach(function (date) {
+      var here = daySoFar(cells, date);
+      if (!team.members.some(function (id) { return here[id]; })) return;
+      team.members.filter(function (id) { return !here[id]; }).forEach(function (id) {
+        var mm = getMemberById(id);
+        if (!mm || mm.onBreak || isMemberAwayOnDate(id, date) || (dutyCounts[id] || 0) >= state.cap) return;
+        if (getPartners(id, 'apart').some(function (pid) { return here[pid]; })) return;
+        var can = Object.keys(cells).filter(function (k) {
+          var info = parseSlotKey(k);
+          return info.date === date && mm.roles.indexOf(info.roleId) !== -1 && servesAt(mm, info.serviceIndex) && (!cells[k] || !linked(cells[k]));
+        });
+        var slot = can.find(function (k) { return !cells[k]; }) || can[0];
+        if (!slot) return;
+        if (cells[slot]) dutyCounts[cells[slot]] = (dutyCounts[cells[slot]] || 1) - 1;
+        cells[slot] = id;
+        here[id] = true;
+        dutyCounts[id] = (dutyCounts[id] || 0) + 1;
       });
-      if (!slot) return;
-      if (cells[slot]) dutyCounts[cells[slot]] = (dutyCounts[cells[slot]] || 1) - 1;
-      cells[slot] = mm.id;
-      dutyCounts[mm.id] = (dutyCounts[mm.id] || 0) + 1;
     });
   });
 }
