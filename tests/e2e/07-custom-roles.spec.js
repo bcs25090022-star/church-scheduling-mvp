@@ -213,8 +213,14 @@ test('a role added after publishing stays a draft; removing it frees a volunteer
 test('people needed: type it, step it, and refuse numbers outside 1 to 30; built-in roles too', async ({ page }) => {
   await seedState(page, { members: MEMBERS, month });
   await openAsAdmin(page, '#roster');
-  await expect(page.locator('.needs-list')).toContainText('Praise team 1');
-  await page.locator('#open-needs-btn').click();
+  const arrow = page.getByRole('button', { name: /People needed/ });
+  await expect(arrow).toContainText('5 people for each Sunday service');
+  await expect(page.locator('#need-pt')).toHaveCount(0);
+  await arrow.click();
+  await expect(page.locator('#need-pt')).toHaveValue('1');
+  await arrow.click(); // the arrow closes it again
+  await expect(page.locator('#need-pt')).toHaveCount(0);
+  await arrow.click();
   for (const bad of ['100', '0', '2.5', '']) {
     await page.fill('#need-pt', bad);
     await page.locator('#save-needs-btn').click();
@@ -223,7 +229,7 @@ test('people needed: type it, step it, and refuse numbers outside 1 to 30; built
   await page.fill('#need-pt', '4');
   await page.getByRole('button', { name: 'One more Praise team' }).click();
   await page.locator('#save-needs-btn').click();
-  await expect(page.locator('.needs-list')).toContainText('Praise team 5');
+  await expect(arrow).toContainText('9 people for each Sunday service');
   await saved(page);
   expect((await stateOf(page)).roleCounts).toEqual({ pt: 5 });
   await page.reload();

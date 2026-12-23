@@ -37,17 +37,14 @@ function peopleNumber(value) {
 
 export function roleNeedsHtml() {
   var open = ui.roleNeeds;
-  var head = '<h2 id="needs-heading" class="panel-title">People needed</h2>';
-  if (!open) {
-    return '<section class="panel" aria-labelledby="needs-heading">' +
-      '<div class="needs-top"><div>' + head + '<p class="panel-sub">For each Sunday service.</p></div>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="open-needs-btn" aria-label="Change people needed">Change</button></div>' +
-      '<ul class="needs-list">' + getRoles().map(function (r) {
-        return '<li>' + renderRoleIcon(r.icon) + '<span>' + escapeHtml(r.name) + '</span> <strong>' + r.slotsPerService + '</strong></li>';
-      }).join('') + '</ul></section>';
-  }
+  var total = getRoles().reduce(function (n, r) { return n + r.slotsPerService; }, 0);
+  // Closed until the arrow is tapped, so the calendar stays near the top
+  var head = '<h2 id="needs-heading" class="needs-head"><button type="button" id="open-needs-btn" aria-expanded="' + !!open + '">' +
+    '<span><span class="panel-title">People needed</span><span class="panel-sub">' + total + ' people for each Sunday service</span></span>' +
+    '<svg class="needs-arrow" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>' +
+  '</button></h2>';
+  if (!open) return '<section class="panel" aria-labelledby="needs-heading">' + head + '</section>';
   return '<section class="panel" aria-labelledby="needs-heading">' + head +
-    '<p class="panel-sub">For each Sunday service.</p>' +
     '<ul class="needs-rows">' + getRoles().map(function (r) {
       var id = 'need-' + r.id;
       return '<li class="needs-row"><label for="' + id + '">' + renderRoleIcon(r.icon) + '<span>' + escapeHtml(r.name) + '</span></label>' +
@@ -113,11 +110,12 @@ function saveNeeds() {
 
 export function roleNeedsClicks() {
   onClick('#open-needs-btn', function () {
+    if (ui.roleNeeds) { closeNeeds(); return; }
     var values = {};
     getRoles().forEach(function (r) { values[r.id] = String(r.slotsPerService); });
     ui.roleNeeds = { values: values, bad: null, warn: '', sure: null };
     render();
-    var h = document.querySelector('[data-need]'); if (h) h.focus();
+    var b = document.getElementById('open-needs-btn'); if (b) b.focus(); // not a number box: that would open the phone keyboard
   });
   onClick('#close-needs-btn', closeNeeds);
   onClick('#save-needs-btn', saveNeeds);
