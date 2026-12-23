@@ -97,6 +97,7 @@ test('removing a role takes it off members and rosters; built-in roles stay', as
     published: { [month]: 'x' }, publishedCells: { [month]: { [key]: 'm-joseph' } }
   });
   await openAsAdmin(page, '#members');
+  await page.locator('#add-role-btn').click();
   await expect(page.locator('[data-remove-role]')).toHaveCount(1); // only the added one
   await page.locator('[data-remove-role]').click();
   await expect(page.locator('[data-remove-role]')).toHaveText('Tap again to remove');
@@ -190,6 +191,7 @@ test('a role added after publishing stays a draft; removing it frees a volunteer
 
   // Remove the role: Joseph can take the liturgist place that same day
   await openAsAdmin(page, '#members');
+  await page.locator('#add-role-btn').click();
   await page.locator('[data-remove-role]').click();
   await page.locator('[data-remove-role]').click();
   await expect(page.locator('[data-add-role]')).toHaveCount(5);
@@ -203,7 +205,7 @@ test('a role added after publishing stays a draft; removing it frees a volunteer
 test('people per service: type it, step it, and refuse numbers outside 1 to 30', async ({ page }) => {
   await seedState(page, { members: MEMBERS });
   await openAsAdmin(page, '#members');
-  await page.getByRole('button', { name: 'Role not in the list? Add it above' }).click();
+  await page.locator('#add-role-btn').click();
   await page.fill('#role-name-input', 'Choir');
   for (const bad of ['100', '0', '2.5', '']) {
     await page.fill('#role-slots-input', bad);
@@ -229,6 +231,7 @@ test('change the number later: warns before taking someone off, and stays a draf
   });
   const pub = async () => (await (await page.request.get('/api/public/calendar?month=' + month)).json()).days.find((d) => d.date === sunday).services[0].roles.find((r) => r.name === 'Choir').total;
   await openAsAdmin(page, '#members');
+  await page.locator('#add-role-btn').click();
   await page.locator('[data-people-role="c_ch"]').click();
   await page.fill('#role-edit-input', '1');
   await page.locator('#save-people-btn').click();

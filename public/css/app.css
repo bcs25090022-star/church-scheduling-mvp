@@ -964,23 +964,23 @@ html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
   color: #FFFFFF;
 }
 
+.role-chip--add { border-style: dashed; }
 .role-hint { margin: 0 0 8px; }
 .role-count { margin: 8px 0 0; }
-.role-box { margin-top: 12px; padding: 14px; border: 2px solid var(--border-strong); border-radius: 12px; background: var(--surface-alt); }
-.role-box-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-.role-box .form-note { margin: 10px 0 12px; }
+.role-box { margin-top: 16px; padding: 20px; border: 2px solid var(--border-strong); border-radius: 14px; background: var(--surface-alt); }
+.role-box-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px 24px; }
+.role-box .form-note { margin: 0 0 16px; }
+.role-box .coord-actions { margin-top: 18px; gap: 12px; }
+.role-box .feed-title { margin: 28px 0 12px; }
 .stepper { display: grid; grid-template-columns: 52px minmax(64px, 110px) 52px; gap: 8px; }
 .stepper .btn { padding: 0; font-size: 1.4rem; line-height: 1; }
 .stepper .input { text-align: center; appearance: textfield; -moz-appearance: textfield; }
 .stepper .input::-webkit-inner-spin-button { appearance: none; margin: 0; }
-#roles-panel #add-role-btn { margin-top: 14px; }
-#roles-panel .feed-title { margin: 16px 0 8px; }
-#role-missing-btn { display: block; width: auto; margin: 8px 0 0; padding-left: 0; text-align: left; }
 .own-role-name { display: inline-flex; align-items: center; gap: 10px; }
 .own-role-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.role-edit { display: grid; gap: 8px; width: 100%; font-weight: 700; }
+.role-edit { display: grid; gap: 12px; width: 100%; font-weight: 700; }
 .own-roles { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.own-role { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.own-role { background: var(--surface); padding: 16px; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
 
 .role-tags {
   display: flex;
