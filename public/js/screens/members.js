@@ -2,11 +2,12 @@ import { onClick } from '../app/clicks.js';
 import { render } from '../app/render.js';
 import { SERVICES, STAGES } from '../core/config.js';
 import { escapeHtml } from '../core/format.js';
-import { getMemberById, getRosterSlotKeys, getRoles, serviceLabel } from '../core/rules.js';
+import { getMemberById, getRoles, serviceLabel } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
 import { saveState } from '../core/sync.js';
 import { customRolesOf, MAX_CUSTOM_ROLES, MAX_ROLE_NAME } from '../shared/roster-rules.js';
 import { renderRoleIcon } from '../ui/church-year.js';
+import { addEmptyPlaces, eachRoster } from './role-needs.js';
 import { isSaving, keepInView, savingButton, startSaving } from '../ui/feedback.js';
 
 function roleCountText(n) { return n ? n + (n === 1 ? ' role chosen' : ' roles chosen') : 'No role chosen yet'; }
@@ -27,7 +28,7 @@ function roleBoxHtml() {
   return '<div class="role-box" role="group" aria-label="Add a role">' +
     '<div class="field"><label for="role-name-input">New role name</label><input id="role-name-input" class="input" type="text" autocomplete="off" maxlength="' + MAX_ROLE_NAME + '" placeholder="e.g. Sunday School" value="' + escapeHtml(box.name) + '" />' +
       (box.error ? '<span class="field-msg" role="alert">' + escapeHtml(box.error) + '</span>' : '') + '</div>' +
-    '<p class="form-note">You can then give this role to any member.</p>' +
+    '<p class="form-note">Everyone in the church can be given this role. Set how many people it needs on the <a href="#roster">Roster</a> page.</p>' +
     '<div class="coord-actions">' + savingButton('role', 'button', 'id="save-role-btn"', 'Add role') +
       '<button type="button" class="btn btn-secondary" id="close-role-btn">Close</button></div>' +
     (own.length ? '<h3 class="feed-title">Roles you added</h3><ul class="own-roles">' + own.map(ownRoleHtml).join('') + '</ul>' : '') +
@@ -212,22 +213,6 @@ export function renderMembersScreen() {
     '</section>' +
     pairsHtml
   );
-}
-
-// Do something to every saved month of the roster, and to the copies volunteers see
-function eachRoster(fn) {
-  var seen = [];
-  Object.keys(state.rosters || {}).forEach(function (m) { if (state.rosters[m] && state.rosters[m].cells) { seen.push(state.rosters[m]); fn(state.rosters[m].cells, m, false); } });
-  if (state.roster && state.roster.cells && seen.indexOf(state.roster) === -1) fn(state.roster.cells, state.roster.month, false);
-  Object.keys(state.publishedCells || {}).forEach(function (m) { if (state.publishedCells[m]) fn(state.publishedCells[m], m, true); });
-}
-
-// Rosters already made get empty places for a new or bigger role
-function addEmptyPlaces() {
-  eachRoster(function (cells, month, published) {
-    if (published || !Object.keys(cells).length) return;
-    getRosterSlotKeys(month).forEach(function (k) { if (!(k in cells)) cells[k] = null; });
-  });
 }
 
 function openRoleBox() {

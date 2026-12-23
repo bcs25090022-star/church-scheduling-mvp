@@ -1,0 +1,135 @@
+import { onClick } from '../app/clicks.js';
+import { render } from '../app/render.js';
+import { escapeHtml } from '../core/format.js';
+import { getMemberById, getRoles, getRosterSlotKeys } from '../core/rules.js';
+import { state, ui } from '../core/state.js';
+import { saveState } from '../core/sync.js';
+import { customRolesOf, MAX_ROLE_SLOTS } from '../shared/roster-rules.js';
+import { renderRoleIcon } from '../ui/church-year.js';
+import { keepInView } from '../ui/feedback.js';
+
+// Roster page: how many people each role needs in a service (team testing, 23 Dec 2026).
+// It is here, not on Members, because the roster needs a number and a member does not.
+
+// ---------- every saved month ----------
+// Do something to every saved month of the roster, and to the copies volunteers see
+export function eachRoster(fn) {
+  var seen = [];
+  Object.keys(state.rosters || {}).forEach(function (m) { if (state.rosters[m] && state.rosters[m].cells) { seen.push(state.rosters[m]); fn(state.rosters[m].cells, m, false); } });
+  if (state.roster && state.roster.cells && seen.indexOf(state.roster) === -1) fn(state.roster.cells, state.roster.month, false);
+  Object.keys(state.publishedCells || {}).forEach(function (m) { if (state.publishedCells[m]) fn(state.publishedCells[m], m, true); });
+}
+
+// Rosters already made get empty places for a new or bigger role
+export function addEmptyPlaces() {
+  eachRoster(function (cells, month, published) {
+    if (published || !Object.keys(cells).length) return;
+    getRosterSlotKeys(month).forEach(function (k) { if (!(k in cells)) cells[k] = null; });
+  });
+}
+
+// ---------- the panel ----------
+function peopleNumber(value) {
+  var v = String(value).trim();
+  var n = /^\d+$/.test(v) ? Number(v) : 0;
+  return n >= 1 && n <= MAX_ROLE_SLOTS ? n : 0;
+}
+
+export function roleNeedsHtml() {
+  var open = ui.roleNeeds;
+  var total = getRoles().reduce(function (n, r) { return n + r.slotsPerService; }, 0);
+  // Closed until the arrow is tapped, so the calendar stays near the top
+  var head = '<h2 id="needs-heading" class="needs-head"><button type="button" id="open-needs-btn" aria-expanded="' + !!open + '">' +
+    '<span><span class="panel-title">People needed</span><span class="panel-sub">' + total + ' people for each Sunday service</span></span>' +
+    '<svg class="needs-arrow" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>' +
+  '</button></h2>';
+  if (!open) return '<section class="panel" aria-labelledby="needs-heading">' + head + '</section>';
+  return '<section class="panel" aria-labelledby="needs-heading">' + head +
+    '<ul class="needs-rows">' + getRoles().map(function (r) {
+      var id = 'need-' + r.id;
+      return '<li class="needs-row"><label for="' + id + '">' + renderRoleIcon(r.icon) + '<span>' + escapeHtml(r.name) + '</span></label>' +
+        '<div class="stepper">' +
+          '<button type="button" class="btn btn-secondary" data-step="-1" data-step-for="' + id + '" aria-label="One less ' + escapeHtml(r.name) + '">−</button>' +
+          '<input id="' + id + '" data-need="' + r.id + '" class="input" type="number" inputmode="numeric" min="1" max="' + MAX_ROLE_SLOTS + '" step="1" value="' + escapeHtml(open.values[r.id]) + '" />' +
+          '<button type="button" class="btn btn-secondary" data-step="1" data-step-for="' + id + '" aria-label="One more ' + escapeHtml(r.name) + '">+</button>' +
+        '</div>' +
+        (open.bad === r.id ? '<span class="field-msg" role="alert">Enter a number from 1 to ' + MAX_ROLE_SLOTS + '.</span>' : '') + '</li>';
+    }).join('') + '</ul>' +
+    (open.warn ? '<div class="form-msg" role="alert">' + escapeHtml(open.warn) + '</div>' : '') +
+    '<div class="coord-actions"><button type="button" class="btn btn-primary" id="save-needs-btn">' + (open.warn ? 'Save anyway' : 'Save') + '</button>' +
+    '<button type="button" class="btn btn-secondary" id="close-needs-btn">Cancel</button></div></section>';
+}
+
+function closeNeeds() {
+  ui.roleNeeds = null;
+  render();
+  var b = document.getElementById('open-needs-btn'); if (b) b.focus();
+}
+
+function saveNeeds() {
+  var open = ui.roleNeeds;
+  if (!open) return;
+  var counts = {};
+  var bad = getRoles().find(function (r) { counts[r.id] = peopleNumber(open.values[r.id]); return !counts[r.id]; });
+  open.bad = bad ? bad.id : null;
+  if (bad) {
+    open.warn = ''; open.sure = null;
+    render();
+    var inp = document.getElementById('need-' + bad.id); if (inp) inp.focus();
+    return;
+  }
+  // A smaller number warns first if it takes someone off a roster
+  var gone = function (k) { var p = k.split('|'); return p[1].indexOf('e:') !== 0 && counts[p[2]] && Number(p[3]) >= counts[p[2]]; };
+  var names = [];
+  eachRoster(function (cells, month, published) {
+    if (published) return;
+    Object.keys(cells).forEach(function (k) {
+      var m = cells[k] && gone(k) ? getMemberById(cells[k]) : null;
+      if (m && names.indexOf(m.name) === -1) names.push(m.name);
+    });
+  });
+  var key = JSON.stringify(counts);
+  if (names.length && open.sure !== key) {
+    open.sure = key;
+    open.warn = 'This takes ' + names.join(', ') + ' off the roster for some services. Tap Save anyway to confirm.';
+    render();
+    keepInView(document.getElementById('save-needs-btn'));
+    return;
+  }
+  state.roleCounts = {};
+  getRoles().forEach(function (r) { if (r.id.indexOf('c_') !== 0 && counts[r.id] !== 1) state.roleCounts[r.id] = counts[r.id]; });
+  state.customRoles = customRolesOf(state).map(function (r) { return Object.assign({}, r, { slotsPerService: counts[r.id] }); });
+  // Volunteers keep seeing the published copy until the coordinator publishes again
+  eachRoster(function (cells, month, published) {
+    if (!published) Object.keys(cells).forEach(function (k) { if (gone(k)) delete cells[k]; });
+  });
+  addEmptyPlaces();
+  saveState();
+  closeNeeds();
+}
+
+export function roleNeedsClicks() {
+  onClick('#open-needs-btn', function () {
+    if (ui.roleNeeds) { closeNeeds(); return; }
+    var values = {};
+    getRoles().forEach(function (r) { values[r.id] = String(r.slotsPerService); });
+    ui.roleNeeds = { values: values, bad: null, warn: '', sure: null };
+    render();
+    var b = document.getElementById('open-needs-btn'); if (b) b.focus(); // not a number box: that would open the phone keyboard
+  });
+  onClick('#close-needs-btn', closeNeeds);
+  onClick('#save-needs-btn', saveNeeds);
+  onClick('[data-step]', function (btn) {
+    var inp = document.getElementById(btn.getAttribute('data-step-for'));
+    if (!inp) return;
+    inp.value = Math.max(1, Math.min(MAX_ROLE_SLOTS, (parseInt(inp.value, 10) || 0) + Number(btn.getAttribute('data-step'))));
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  document.addEventListener('input', function (e) {
+    var id = e.target.getAttribute && e.target.getAttribute('data-need');
+    if (id && ui.roleNeeds) ui.roleNeeds.values[id] = e.target.value;
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.isComposing && e.target.getAttribute && e.target.getAttribute('data-need')) { e.preventDefault(); saveNeeds(); }
+  });
+}

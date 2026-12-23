@@ -41,3 +41,10 @@ test('a church can add its own roles: they join every Sunday service and events'
   assert.ok(keys.includes('2026-12-24|e:x|c_ss1|2'));
   assert.equal(rolesOf({}).length, 5);
 });
+
+test('built-in roles can need more people; nonsense numbers are kept in range', () => {
+  const state = { roleCounts: { pt: 5, us: 999, sr: 'x', av: -2 } };
+  assert.deepEqual(rolesOf(state).map((r) => r.slotsPerService), [1, 5, 1, 30, 1]);
+  assert.ok(slotKeysOf('2026-12', state).includes('2026-12-27|1|pt|4'));
+  assert.equal(ROLES[1].slotsPerService, 1);
+});
