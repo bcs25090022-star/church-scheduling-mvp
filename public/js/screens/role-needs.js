@@ -37,11 +37,14 @@ function peopleNumber(value) {
 
 export function roleNeedsHtml() {
   var open = ui.roleNeeds;
-  var head = '<h2 id="needs-heading" class="panel-title">People needed for each role</h2>';
+  var head = '<h2 id="needs-heading" class="panel-title">People needed</h2>';
   if (!open) {
-    return '<section class="panel" aria-labelledby="needs-heading"><div class="needs-top"><div>' + head +
-      '<p class="needs-list">' + getRoles().map(function (r) { return '<span><span>' + escapeHtml(r.name) + '</span> <strong>' + r.slotsPerService + '</strong></span>'; }).join('') + '</p></div>' +
-      '<button type="button" class="btn btn-secondary" id="open-needs-btn">Change</button></div></section>';
+    return '<section class="panel" aria-labelledby="needs-heading">' +
+      '<div class="needs-top"><div>' + head + '<p class="panel-sub">For each Sunday service.</p></div>' +
+        '<button type="button" class="btn btn-secondary btn-sm" id="open-needs-btn" aria-label="Change people needed">Change</button></div>' +
+      '<ul class="needs-list">' + getRoles().map(function (r) {
+        return '<li>' + renderRoleIcon(r.icon) + '<span>' + escapeHtml(r.name) + '</span> <strong>' + r.slotsPerService + '</strong></li>';
+      }).join('') + '</ul></section>';
   }
   return '<section class="panel" aria-labelledby="needs-heading">' + head +
     '<p class="panel-sub">For each Sunday service.</p>' +
