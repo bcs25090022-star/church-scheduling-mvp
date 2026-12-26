@@ -1949,6 +1949,7 @@ body.vol-mode .sync-bar, body.vol-mode .site-footer { display: none !important; 
 .pw-wrap { position: relative; display: block; }
 .pw-wrap .input { width: 100%; padding-right: 64px; box-sizing: border-box; }
 .pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 700; font-size: 0.88rem; padding: 6px 8px; cursor: pointer; border-radius: 8px; }
+[data-theme="dark"] .pw-eye { color: #9DB8F2; }
 .pw-eye:focus-visible { outline: 2px solid var(--accent); }
 .pw-match { display: block; margin-top: 4px; font-size: 0.9rem; font-weight: 700; }
 .pw-match.ok { color: var(--success-text); }
