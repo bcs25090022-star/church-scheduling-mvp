@@ -994,6 +994,7 @@ html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
 .stepper .input { text-align: center; appearance: textfield; -moz-appearance: textfield; }
 .stepper .input::-webkit-inner-spin-button { appearance: none; margin: 0; }
 .needs-head { margin: 0; }
+#open-needs-btn { scroll-margin-top: 24px; }
 .needs-head button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; letter-spacing: inherit; text-transform: none; cursor: pointer; }
 .needs-head .panel-title,
 .needs-head .panel-sub { display: block; margin: 0; }
@@ -1580,6 +1581,25 @@ html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
   font-size: 0.82rem;
   font-weight: 700;
 }
+
+/* Tick several people for one role */
+.pick-title { font-size: 1.02rem; margin-bottom: 4px; }
+.pick-row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pick-row .swap-btn > div { flex: 1; }
+.pick-row .swap-btn::before { content: ""; flex: none; width: 24px; height: 24px; border: 2px solid var(--border-strong); border-radius: 6px; background: var(--surface); }
+.pick-row .swap-btn[aria-pressed="true"] { border-color: var(--royal); background: var(--surface-alt); color: var(--text); }
+.pick-row .swap-btn[aria-pressed="true"]::before { border-color: var(--royal); background: var(--royal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E") center / 18px no-repeat; }
+.pick-foot { position: sticky; bottom: -22px; margin: 0 -18px -22px; padding: 12px 18px 16px; background: var(--surface); border-top: 2px solid var(--border); }
+.pick-foot p { margin: 0 0 10px; font-weight: 700; }
+.pick-foot .pick-full { color: var(--warn-text); }
+.pick-foot .coord-actions { margin: 0; }
+.link-btn { min-height: 44px; padding: 8px 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+[data-theme="dark"] .link-btn { color: var(--text); }
+.more-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 0; position: relative; }
+.more-line .link-btn { padding: 0; }
+.role-box .form-note a { color: inherit; }
+.card-body .more-line { margin-bottom: 8px; }
+.needs-rows ~ .role-chip--add { margin-top: 16px; }
 
 .swap-count {
   font-size: 0.9rem;
@@ -5769,8 +5789,7 @@ else if (typeof exports === 'object'){
         "page.": "页设定。",
         "Change number": "更改人数",
         "Save anyway": "仍要保存",
-        "One less": "减少一人",
-        "One more": "增加一人",
+        "e.g. Sunday School": "例如 儿童主日学",
         "Enter a number from 1 to 30.": "请输入 1 到 30 的数字。",
         "Role name": "岗位名称",
         "People per service": "每堂崇拜人数",
@@ -5805,6 +5824,11 @@ else if (typeof exports === 'object'){
         "Absent on this date": "这天不在",
         "Already serving this Sunday": "这个主日已在服事",
         "Paused from serving": "暂停服事",
+        "Choose person": "选择人员",
+        "Change": "更换",
+        "Need more roles or people?": "需要更多岗位或人手？",
+        "Change for all Sundays": "更改所有主日",
+        "Then choose who can do it on the": "谁可以担任，请到",
         "Swap with": "对调",
         "Every slot is filled.": "每个岗位都已安排。",
         "Roster clash": "排班冲突",
@@ -6121,6 +6145,24 @@ else if (typeof exports === 'object'){
         [/^No free (.+) this day\. Everyone below has a clash, so pick carefully or ask someone new\.$/, function(r) {
           return "这天没有空的" + zhRole(r) + "。下面每个人都有冲突，请小心选择或找新的人。";
         }],
+        [/^No volunteers have (.+) ticked yet\.$/, function(r) {
+          return "还没有义工选了" + zhRole(r) + "。";
+        }],
+        [/^One (less|more) (.+)$/, function(x, r) {
+          return zhRole(r) + (x === "less" ? "减少一人" : "增加一人");
+        }],
+        [/^Choose up to (\d+) people$/, function(n) {
+          return "最多选择 " + n + " 人";
+        }],
+        [/^(\d+) of (\d+) chosen$/, function(n, m) {
+          return "已选 " + n + " / " + m;
+        }],
+        [/^All (\d+) places are taken\. Tap a ticked name to remove it first\.$/, function(n) {
+          return n + " 个名额已满。请先点已勾选的名字取消。";
+        }],
+        [/^Mark (.+) absent this Sunday$/, function(n) {
+          return "标记 " + n + " 这个主日不在";
+        }],
         [/^No other volunteers have (.+) ticked yet\.$/, function(r) {
           return "还没有其他义工选了" + zhRole(r) + "。";
         }],
@@ -6431,9 +6473,409 @@ else if (typeof exports === 'object'){
     }
   });
 
+  // ../church-scheduling-mvp/public/js/ui/church-year.js
+  function getLiturgicalInfo(iso) {
+    var dt = parseIso(iso);
+    var year = dt.getFullYear();
+    var month = dt.getMonth() + 1;
+    var day = dt.getDate();
+    if (month === 12 && day >= 25 || month === 1 && day <= 5) {
+      return {
+        key: "christmas",
+        name: "Christmas season",
+        swatch: "#E3A92B",
+        adventNum: 0
+      };
+    }
+    var dec25 = new Date(year, 11, 25);
+    var dec25Dow = dec25.getDay();
+    var daysBefore = dec25Dow === 0 ? 7 : dec25Dow;
+    var adv4 = new Date(year, 11, 25 - daysBefore);
+    var diffDays = Math.round((adv4.getTime() - dt.getTime()) / 864e5);
+    if (diffDays === 21) {
+      return { key: "advent", name: "1st Sunday of Advent", swatch: "#6A3FA0", adventNum: 1 };
+    }
+    if (diffDays === 14) {
+      return { key: "advent", name: "2nd Sunday of Advent", swatch: "#6A3FA0", adventNum: 2 };
+    }
+    if (diffDays === 7) {
+      return { key: "advent", name: "3rd Sunday of Advent", swatch: "#6A3FA0", adventNum: 3 };
+    }
+    if (diffDays === 0) {
+      return { key: "advent", name: "4th Sunday of Advent", swatch: "#6A3FA0", adventNum: 4 };
+    }
+    return {
+      key: "ordinary",
+      name: "Sunday worship",
+      swatch: "#12805C",
+      adventNum: 0
+    };
+  }
+  function renderAdventWreathSvg(litCount) {
+    var cxPositions = [38, 66, 94, 122];
+    var candles = cxPositions.map(function(cx, idx) {
+      var isLit = idx < litCount;
+      var flame = isLit ? '<path d="M' + cx + ",6 C" + (cx - 5) + ",14 " + (cx - 4) + ",21 " + cx + ",21 C" + (cx + 4) + ",21 " + (cx + 5) + ",14 " + cx + ',6 Z" fill="#FDE047" stroke="#E3A92B" stroke-width="1.2" /><circle cx="' + cx + '" cy="16" r="2.5" fill="#FFFFFF" />' : '<line x1="' + cx + '" y1="18" x2="' + cx + '" y2="23" stroke="#1E1A2B" stroke-width="1.8" />';
+      return flame + '<rect x="' + (cx - 6) + '" y="23" width="12" height="22" rx="2.5" fill="' + (isLit ? "#9F7AEA" : "#D8D0E5") + '" stroke="#1E1A2B" stroke-width="1.8" />';
+    }).join("");
+    return '<svg width="160" height="58" viewBox="0 0 160 58" aria-label="Advent wreath with ' + litCount + ' of 4 candles lit" role="img"><ellipse cx="80" cy="46" rx="64" ry="9" fill="#12805C" stroke="#1E1A2B" stroke-width="2" /><ellipse cx="80" cy="46" rx="44" ry="4.5" fill="#0B533B" />' + candles + "</svg>";
+  }
+  function renderRoleIcon(iconId) {
+    var common = 'class="slot-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+    switch (iconId) {
+      case "lit":
+        return "<svg " + common + '><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v17H4.5A2.5 2.5 0 0 0 2 22V5.5z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H12v17h7.5A2.5 2.5 0 0 1 22 22V5.5z"/></svg>';
+      case "wl":
+        return "<svg " + common + '><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>';
+      case "sr":
+        return "<svg " + common + '><path d="M5 3h13a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><line x1="12" y1="7" x2="12" y2="15"/><line x1="9" y1="10" x2="15" y2="10"/><line x1="3" y1="18" x2="20" y2="18"/></svg>';
+      case "us":
+        return "<svg " + common + '><path d="M5 21V4a2 2 0 0 1 2-2h7l5 4v15"/><path d="M2 21h20"/><circle cx="15" cy="12" r="1"/></svg>';
+      case "pia":
+        return "<svg " + common + '><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><rect x="5.5" y="4" width="3" height="9" fill="currentColor"/><rect x="10.5" y="4" width="3" height="9" fill="currentColor"/><rect x="15.5" y="4" width="3" height="9" fill="currentColor"/></svg>';
+      case "pa":
+        return "<svg " + common + '><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+      case "pc":
+        return "<svg " + common + '><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
+      case "custom":
+        return "<svg " + common + '><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
+      default:
+        return "";
+    }
+  }
+  function renderDoveSvg() {
+    return '<svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17c4-7 10-8 14-3 2-5 6-8 10-8-1 5-3 9-7 11 3 1 5 3 6 6-4 1-8 0-11-2-3 2-8 2-12-4z"/><circle cx="21" cy="12" r="1" fill="currentColor"/></svg>';
+  }
+  function renderTowerWatermarkSvg(isCard) {
+    return '<div class="tower-watermark' + (isCard ? " tower-watermark--card" : "") + '" aria-hidden="true"><svg width="170" height="220" viewBox="0 0 170 220" fill="none"><path d="M42 182 V22 L62 66 V168 H108 V66 L128 22 V182" fill="var(--watermark-tower)" fill-opacity="0.35" stroke="var(--watermark-tower)" stroke-width="3" stroke-linejoin="round" /><path d="M42 182 L14 210 M128 182 L156 210" stroke="var(--watermark-tower)" stroke-width="6" stroke-linecap="round" /><rect x="79" y="20" width="12" height="170" fill="#C8202F" /><rect x="34" y="76" width="102" height="12" fill="#C8202F" /></svg></div>';
+  }
+  var init_church_year = __esm({
+    "../church-scheduling-mvp/public/js/ui/church-year.js"() {
+      init_resp();
+      init_format();
+    }
+  });
+
+  // ../church-scheduling-mvp/public/js/ui/feedback.js
+  function sameButton(btn) {
+    if (btn.isConnected) return btn;
+    if (btn.id) return document.getElementById(btn.id);
+    var data = Array.prototype.filter.call(btn.attributes, function(a) {
+      return a.name.indexOf("data-") === 0;
+    });
+    if (!data.length) return null;
+    return document.querySelector("button" + data.map(function(a) {
+      return "[" + a.name + '="' + CSS.escape(a.value) + '"]';
+    }).join(""));
+  }
+  function onTap(e) {
+    var btn = e.target.closest && e.target.closest("button, a.btn");
+    if (!btn || btn.disabled) return;
+    var wasOn = btn.getAttribute("aria-pressed") === "true";
+    setTimeout(function() {
+      var now = sameButton(btn);
+      if (!now) return;
+      now.classList.remove("tapped", "tapped-on");
+      void now.offsetWidth;
+      now.classList.add("tapped");
+      if (!wasOn && now.getAttribute("aria-pressed") === "true") now.classList.add("tapped-on");
+      setTimeout(function() {
+        now.classList.remove("tapped", "tapped-on");
+      }, 400);
+    }, 0);
+  }
+  function isSaving(key) {
+    return saving[key] === "saving";
+  }
+  function savingButton(key, type, attrs, label) {
+    var st = saving[key];
+    return '<button type="' + type + '" ' + attrs + ' class="btn btn-primary' + (st ? " is-" + st : "") + '" data-saving="' + key + '" data-label="' + escapeHtml(label) + '">' + (st === "done" ? "Added" : escapeHtml(label)) + "</button>";
+  }
+  function show(key, st) {
+    if (st) saving[key] = st;
+    else delete saving[key];
+    var btn = document.querySelector('[data-saving="' + key + '"]');
+    if (!btn) return;
+    btn.classList.toggle("is-saving", st === "saving");
+    btn.classList.toggle("is-done", st === "done");
+    btn.textContent = st === "done" ? "Added" : btn.getAttribute("data-label");
+  }
+  function keepInView(btn) {
+    if (!btn) return;
+    var bar = document.getElementById("sync-bar");
+    var bottom = window.innerHeight - (bar && getComputedStyle(bar).position !== "static" ? bar.offsetHeight : 0);
+    var box = btn.getBoundingClientRect();
+    if (box.bottom > bottom - 12 || box.top < 0) btn.scrollIntoView({ block: "center" });
+  }
+  function startSaving(key) {
+    clearTimeout(timers[key]);
+    saving[key] = "saving";
+    var mine = sync.change;
+    var check = function() {
+      if (sync.savedChange < mine) {
+        if (sync.status === "saving") timers[key] = setTimeout(check, 100);
+        else show(key, null);
+        return;
+      }
+      show(key, "done");
+      timers[key] = setTimeout(function() {
+        show(key, null);
+      }, 1300);
+    };
+    timers[key] = setTimeout(function() {
+      keepInView(document.querySelector('[data-saving="' + key + '"]'));
+      check();
+    }, 100);
+  }
+  function initFeedback() {
+    document.addEventListener("click", onTap, true);
+  }
+  var saving, timers;
+  var init_feedback = __esm({
+    "../church-scheduling-mvp/public/js/ui/feedback.js"() {
+      init_resp();
+      init_format();
+      init_sync();
+      saving = {};
+      timers = {};
+    }
+  });
+
+  // ../church-scheduling-mvp/public/js/screens/role-needs.js
+  function eachRoster(fn) {
+    var seen = [];
+    Object.keys(state.rosters || {}).forEach(function(m) {
+      if (state.rosters[m] && state.rosters[m].cells) {
+        seen.push(state.rosters[m]);
+        fn(state.rosters[m].cells, m, false);
+      }
+    });
+    if (state.roster && state.roster.cells && seen.indexOf(state.roster) === -1) fn(state.roster.cells, state.roster.month, false);
+    Object.keys(state.publishedCells || {}).forEach(function(m) {
+      if (state.publishedCells[m]) fn(state.publishedCells[m], m, true);
+    });
+  }
+  function addEmptyPlaces() {
+    eachRoster(function(cells, month, published) {
+      if (published || !Object.keys(cells).length) return;
+      getRosterSlotKeys(month).forEach(function(k) {
+        if (!(k in cells)) cells[k] = null;
+      });
+    });
+  }
+  function peopleNumber(value) {
+    var v = String(value).trim();
+    var n = /^\d+$/.test(v) ? Number(v) : 0;
+    return n >= 1 && n <= MAX_ROLE_SLOTS ? n : 0;
+  }
+  function roleNeedsHtml() {
+    var open = ui.roleNeeds;
+    var total = getRoles().reduce(function(n, r) {
+      return n + r.slotsPerService;
+    }, 0);
+    var head = '<h2 id="needs-heading" class="needs-head"><button type="button" id="open-needs-btn" aria-expanded="' + !!open + '"><span><span class="panel-title">People needed</span><span class="panel-sub">' + total + ' people for each Sunday service</span></span><svg class="needs-arrow" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>';
+    if (!open) return '<section class="panel" aria-labelledby="needs-heading">' + head + "</section>";
+    return '<section class="panel" aria-labelledby="needs-heading">' + head + '<ul class="needs-rows">' + getRoles().map(function(r) {
+      var id = "need-" + r.id;
+      return '<li class="needs-row"><label for="' + id + '">' + renderRoleIcon(r.icon) + "<span>" + escapeHtml(r.name) + '</span></label><div class="stepper"><button type="button" class="btn btn-secondary" data-step="-1" data-step-for="' + id + '" aria-label="One less ' + escapeHtml(r.name) + '">−</button><input id="' + id + '" data-need="' + r.id + '" class="input" type="number" inputmode="numeric" min="1" max="' + MAX_ROLE_SLOTS + '" step="1" value="' + escapeHtml(open.values[r.id]) + '" /><button type="button" class="btn btn-secondary" data-step="1" data-step-for="' + id + '" aria-label="One more ' + escapeHtml(r.name) + '">+</button></div>' + (open.bad === r.id ? '<span class="field-msg" role="alert">Enter a number from 1 to ' + MAX_ROLE_SLOTS + ".</span>" : "") + "</li>";
+    }).join("") + "</ul>" + addRoleHtml(open.add) + (open.warn ? '<div class="form-msg" role="alert">' + escapeHtml(open.warn) + "</div>" : "") + '<div class="coord-actions"><button type="button" class="btn btn-primary" id="save-needs-btn">' + (open.warn ? "Save anyway" : "Save") + '</button><button type="button" class="btn btn-secondary" id="close-needs-btn">Cancel</button></div></section>';
+  }
+  function addRoleHtml(add) {
+    if (!add) return '<button type="button" class="role-chip role-chip--add" id="needs-add-role-btn">+ Add a role</button>';
+    return '<div class="role-box" role="group" aria-label="Add a role"><div class="field"><label for="needs-role-name">New role name</label><input id="needs-role-name" class="input" type="text" autocomplete="off" maxlength="' + MAX_ROLE_NAME + '" placeholder="e.g. Sunday School" value="' + escapeHtml(add.name) + '" />' + (add.error ? '<span class="field-msg" role="alert">' + escapeHtml(add.error) + "</span>" : "") + '</div><p class="form-note">Then choose who can do it on the <a href="#members">Members</a> page.</p><div class="coord-actions">' + savingButton("role", "button", 'id="needs-save-role-btn"', "Add role") + '<button type="button" class="btn btn-secondary" id="needs-close-role-btn">Close</button></div></div>';
+  }
+  function addRole(typed) {
+    var name = typed.trim().replace(/\s+/g, " ");
+    var own = customRolesOf(state);
+    var error = !name ? "Enter a role name." : getRoles().some(function(r) {
+      return r.name.toLowerCase() === name.toLowerCase();
+    }) ? "This role is already in the list." : own.length >= MAX_CUSTOM_ROLES ? "You can add up to 15 roles." : "";
+    if (error) return error;
+    state.customRoles = own.concat([{ id: "c_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name.slice(0, MAX_ROLE_NAME), slotsPerService: 1 }]);
+    addEmptyPlaces();
+    saveState();
+    startSaving("role");
+    return "";
+  }
+  function addRoleHere() {
+    var open = ui.roleNeeds;
+    if (!open || !open.add) return;
+    if (!open.add.name.trim() && isSaving("role")) return;
+    open.add.error = addRole(open.add.name);
+    if (!open.add.error) {
+      open.add.name = "";
+      getRoles().forEach(function(r) {
+        if (!(r.id in open.values)) open.values[r.id] = String(r.slotsPerService);
+      });
+    }
+    render();
+    if (open.add.error) {
+      var n = document.getElementById("needs-role-name");
+      if (n) n.focus();
+    }
+  }
+  function openNeeds(scroll) {
+    if (!ui.roleNeeds) {
+      var values = {};
+      getRoles().forEach(function(r) {
+        values[r.id] = String(r.slotsPerService);
+      });
+      ui.roleNeeds = { values, bad: null, warn: "", sure: null, add: null };
+    }
+    render();
+    var b = document.getElementById("open-needs-btn");
+    if (b) {
+      b.focus({ preventScroll: true });
+      if (scroll) b.scrollIntoView({ block: "start" });
+    }
+  }
+  function closeNeeds() {
+    ui.roleNeeds = null;
+    render();
+    var b = document.getElementById("open-needs-btn");
+    if (b) b.focus();
+  }
+  function saveNeeds() {
+    var open = ui.roleNeeds;
+    if (!open) return;
+    var counts = {};
+    var bad = getRoles().find(function(r) {
+      counts[r.id] = peopleNumber(open.values[r.id]);
+      return !counts[r.id];
+    });
+    open.bad = bad ? bad.id : null;
+    if (bad) {
+      open.warn = "";
+      open.sure = null;
+      render();
+      var inp = document.getElementById("need-" + bad.id);
+      if (inp) inp.focus();
+      return;
+    }
+    var gone = function(k) {
+      var p = k.split("|");
+      return p[1].indexOf("e:") !== 0 && counts[p[2]] && Number(p[3]) >= counts[p[2]];
+    };
+    var names = [];
+    eachRoster(function(cells, month, published) {
+      if (published) return;
+      Object.keys(cells).forEach(function(k) {
+        var m = cells[k] && gone(k) ? getMemberById(cells[k]) : null;
+        if (m && names.indexOf(m.name) === -1) names.push(m.name);
+      });
+    });
+    var key = JSON.stringify(counts);
+    if (names.length && open.sure !== key) {
+      open.sure = key;
+      open.warn = "This takes " + names.join(", ") + " off the roster for some services. Tap Save anyway to confirm.";
+      render();
+      keepInView(document.getElementById("save-needs-btn"));
+      return;
+    }
+    state.roleCounts = {};
+    getRoles().forEach(function(r) {
+      if (r.id.indexOf("c_") !== 0 && counts[r.id] !== 1) state.roleCounts[r.id] = counts[r.id];
+    });
+    state.customRoles = customRolesOf(state).map(function(r) {
+      return Object.assign({}, r, { slotsPerService: counts[r.id] });
+    });
+    eachRoster(function(cells, month, published) {
+      if (!published) Object.keys(cells).forEach(function(k) {
+        if (gone(k)) delete cells[k];
+      });
+    });
+    addEmptyPlaces();
+    saveState();
+    closeNeeds();
+  }
+  function roleNeedsClicks() {
+    onClick("#open-needs-btn", function() {
+      if (ui.roleNeeds) closeNeeds();
+      else openNeeds();
+    });
+    onClick("#needs-add-role-btn", function() {
+      if (!ui.roleNeeds) return;
+      ui.roleNeeds.add = { name: "", error: "" };
+      render();
+      var n = document.getElementById("needs-role-name");
+      if (n) n.focus();
+      keepInView(document.getElementById("needs-save-role-btn"));
+    });
+    onClick("#needs-close-role-btn", function() {
+      if (!ui.roleNeeds) return;
+      ui.roleNeeds.add = null;
+      render();
+      var b = document.getElementById("needs-add-role-btn");
+      if (b) b.focus();
+    });
+    onClick("#needs-save-role-btn", addRoleHere);
+    onClick("#close-needs-btn", closeNeeds);
+    onClick("#save-needs-btn", saveNeeds);
+    onClick("[data-step]", function(btn) {
+      var inp = document.getElementById(btn.getAttribute("data-step-for"));
+      if (!inp) return;
+      inp.value = Math.max(1, Math.min(MAX_ROLE_SLOTS, (parseInt(inp.value, 10) || 0) + Number(btn.getAttribute("data-step"))));
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    document.addEventListener("input", function(e) {
+      var id = e.target.getAttribute && e.target.getAttribute("data-need");
+      if (id && ui.roleNeeds) ui.roleNeeds.values[id] = e.target.value;
+      if (e.target.id === "needs-role-name" && ui.roleNeeds && ui.roleNeeds.add) ui.roleNeeds.add.name = e.target.value;
+    });
+    document.addEventListener("keydown", function(e) {
+      if (e.key === "Enter" && !e.isComposing && e.target.getAttribute && e.target.getAttribute("data-need")) {
+        e.preventDefault();
+        saveNeeds();
+      }
+      if (e.key === "Enter" && !e.isComposing && e.target.id === "needs-role-name") {
+        e.preventDefault();
+        addRoleHere();
+      }
+    });
+  }
+  var init_role_needs = __esm({
+    "../church-scheduling-mvp/public/js/screens/role-needs.js"() {
+      init_resp();
+      init_clicks();
+      init_render();
+      init_format();
+      init_rules();
+      init_state();
+      init_sync();
+      init_roster_rules();
+      init_church_year();
+      init_feedback();
+    }
+  });
+
   // ../church-scheduling-mvp/public/js/ui/slot-editor.js
+  function placesOf(slotKey) {
+    var info = parseSlotKey(slotKey);
+    var svc = getServicesForDate(info.date).find(function(x) {
+      return x.sid === info.serviceIndex;
+    });
+    var rc = svc && svc.roles.find(function(r) {
+      return r.role && r.role.id === info.roleId;
+    });
+    var keys = [];
+    for (var i = 0; i < (rc ? rc.count : 1); i++) keys.push(makeSlotKey(info.date, info.serviceIndex, info.roleId, i));
+    return keys;
+  }
+  function peopleIn(keys) {
+    return keys.map(function(k) {
+      return state.roster.cells[k];
+    }).filter(function(id) {
+      return id && getMemberById(id);
+    });
+  }
+  function moreLinkHtml(info) {
+    if (typeof info.serviceIndex !== "number") return "";
+    return '<p class="more-line"><span>Need more roles or people?</span> <button type="button" class="link-btn" data-open-needs>Change for all Sundays</button></p>';
+  }
   function openSlotModal(slotKey, triggerEl) {
     ui.editingSlotKey = slotKey;
+    var places = placesOf(slotKey);
+    ui.slotPick = places.length > 1 && state.roster ? { chosen: peopleIn(places), full: false } : null;
     ui.lastFocusedElement = triggerEl || document.activeElement;
     var modal = document.getElementById("slot-modal");
     modal.classList.remove("hidden");
@@ -6443,6 +6885,7 @@ else if (typeof exports === 'object'){
   }
   function closeSlotModal() {
     ui.editingSlotKey = null;
+    ui.slotPick = null;
     var modal = document.getElementById("slot-modal");
     modal.classList.add("hidden");
     if (ui.lastFocusedElement && typeof ui.lastFocusedElement.focus === "function") {
@@ -6450,33 +6893,8 @@ else if (typeof exports === 'object'){
     }
     ui.lastFocusedElement = null;
   }
-  function renderSlotModal() {
-    var slotKey = ui.editingSlotKey;
-    if (!slotKey || !state.roster) return;
-    var info = parseSlotKey(slotKey);
-    var role = getRoleById(info.roleId);
-    var roleLabel = role.slotsPerService > 1 || info.slotIndex > 0 ? role.name + " #" + (info.slotIndex + 1) : role.name;
-    var svcLabel = serviceLabelFor(info.date, info.serviceIndex);
-    document.getElementById("modal-title").textContent = roleLabel;
-    document.getElementById("modal-sub").textContent = formatShortSun(info.date) + " · " + svcLabel;
-    var dutyCounts = computeDutyCounts(state.roster);
-    var sundayCounts = computeSundayCounts(state.roster, info.date);
-    var sundayCountsByDate = {};
-    sundayCountsByDate[info.date] = sundayCounts;
-    var currentMemberId = state.roster.cells[slotKey];
-    var currentMember = currentMemberId ? getMemberById(currentMemberId) : null;
-    var currentWarnings = currentMemberId ? getSlotWarnings(slotKey, state.roster, dutyCounts, sundayCountsByDate) : [];
-    var currentHtml = "";
-    if (currentMemberId) {
-      var warnText = currentWarnings.length > 0 ? '<div class="warn-note">' + escapeHtml(currentWarnings.join(" · ")) + "</div>" : "";
-      var markAwayBtn = currentMember ? '<button type="button" id="modal-mark-away-btn" class="btn btn-warn btn-sm">Mark absent this Sunday</button>' : "";
-      currentHtml = '<div class="current-box"><div><div style="font-size:0.86rem;font-weight:700;color:var(--text-muted);">Currently assigned</div><div style="font-size:1.1rem;font-weight:700;">' + (currentMember ? escapeHtml(currentMember.name) : "Deleted member") + "</div>" + warnText + '</div><div class="current-actions">' + markAwayBtn + '<button type="button" id="modal-clear-slot-btn" class="btn btn-secondary btn-sm">Clear this slot</button></div></div>';
-    } else {
-      currentHtml = '<div class="current-box"><div style="font-weight:700;color:var(--warn-text);">This slot needs someone. Choose a volunteer below.</div></div>';
-    }
-    var candidates = state.members.filter(function(m) {
-      return m.roles.indexOf(info.roleId) !== -1 && m.id !== currentMemberId;
-    }).map(function(m) {
+  function candidatesFor(info, members, dutyCounts, sundayCounts, here) {
+    var candidates = members.map(function(m) {
       var issues = [];
       var count = dutyCounts[m.id] || 0;
       var sunCount = sundayCounts[m.id] || 0;
@@ -6487,7 +6905,7 @@ else if (typeof exports === 'object'){
         issues.push(m.services[0] === 0 ? "Morning only" : "Evening only");
       }
       var soft = [];
-      if (count >= state.cap) {
+      if (count >= state.cap && here.indexOf(m.id) === -1) {
         soft.push("Will have " + (count + 1) + " duties this month");
       }
       if (sunCount > 0) {
@@ -6527,20 +6945,125 @@ else if (typeof exports === 'object'){
       }
       return a.member.name.localeCompare(b.member.name);
     });
+    return candidates;
+  }
+  function candidateHtml(c, isBest, attrs) {
+    var hasIssues = c.issues.length > 0;
+    var issueTags = (isBest ? '<span class="best-tag">Best choice</span>' : "") + c.soft.map(function(tag) {
+      return '<span class="soft-tag">' + escapeHtml(tag) + "</span>";
+    }).join("") + c.issues.map(function(tag) {
+      return '<span class="issue-tag">' + escapeHtml(tag) + "</span>";
+    }).join("");
+    return '<button type="button" class="swap-btn' + (hasIssues ? " swap-btn--has-issues" : "") + (isBest ? " swap-btn--best" : "") + '" ' + attrs + '><div style="min-width:0;"><div style="font-weight:700;font-size:1rem;">' + escapeHtml(c.member.name) + "</div>" + (isBest || hasIssues || c.soft.length || c.withPartner.length ? '<div class="swap-issues">' + (c.withPartner.length ? '<span class="good-tag">Serves with ' + escapeHtml(c.withPartner.join(", ")) + "</span>" : "") + issueTags + "</div>" : "") + '</div><span class="swap-count">' + c.count + " " + (c.count === 1 ? "duty" : "duties") + "</span></button>";
+  }
+  function renderPickSeveral(slotKey, info, role) {
+    var places = placesOf(slotKey);
+    var max = places.length;
+    var pick = ui.slotPick;
+    document.getElementById("modal-title").textContent = role.name;
+    document.getElementById("modal-sub").textContent = formatShortSun(info.date) + " · " + serviceLabelFor(info.date, info.serviceIndex);
+    var saved = peopleIn(places);
+    var sundayCounts = computeSundayCounts(state.roster, info.date);
+    saved.forEach(function(id) {
+      sundayCounts[id] -= 1;
+    });
+    var canServe = state.members.filter(function(m) {
+      return m.roles.indexOf(info.roleId) !== -1 || saved.indexOf(m.id) !== -1;
+    });
+    pick.chosen = pick.chosen.filter(function(id) {
+      return canServe.some(function(m) {
+        return m.id === id;
+      });
+    });
+    var list = candidatesFor(info, canServe, computeDutyCounts(state.roster), sundayCounts, saved);
+    list = list.filter(function(c) {
+      return saved.indexOf(c.member.id) !== -1;
+    }).concat(list.filter(function(c) {
+      return saved.indexOf(c.member.id) === -1;
+    }));
+    var best = list.find(function(c) {
+      return saved.indexOf(c.member.id) === -1;
+    });
+    var n = pick.chosen.length;
+    document.getElementById("modal-body").innerHTML = '<div><h3 class="pick-title">Choose up to ' + max + ' people</h3><p class="panel-sub" style="margin:0;">Best matches are at the top. Amber names are absent, paused or already serving this Sunday.</p>' + moreLinkHtml(info) + "</div>" + (list.length ? '<div class="swap-list">' + list.map(function(c) {
+      var id = c.member.id;
+      return '<div class="pick-row">' + candidateHtml(c, c === best && !c.issues.length, 'data-tick-member="' + escapeHtml(id) + '" aria-pressed="' + (pick.chosen.indexOf(id) !== -1) + '"') + (saved.indexOf(id) !== -1 ? '<button type="button" class="link-btn" data-absent-member="' + escapeHtml(id) + '" aria-label="Mark ' + escapeHtml(c.member.name) + ' absent this Sunday">Mark absent this Sunday</button>' : "") + "</div>";
+    }).join("") + "</div>" : '<p style="color:var(--text-muted);">No volunteers have ' + escapeHtml(role.name) + " ticked yet.</p>") + '<div class="pick-foot"><p role="status"' + (pick.full ? ' class="pick-full"' : "") + ">" + (pick.full ? "All " + max + " places are taken. Tap a ticked name to remove it first." : n + " of " + max + " chosen") + '</p><div class="coord-actions"><button type="button" class="btn btn-primary" id="save-pick-btn">Save</button><button type="button" class="btn btn-secondary" id="cancel-pick-btn">Cancel</button></div></div>';
+  }
+  function savePick() {
+    if (!ui.slotPick || !state.roster) return;
+    var places = placesOf(ui.editingSlotKey);
+    var left = ui.slotPick.chosen.slice(0, places.length);
+    places.forEach(function(k) {
+      var at = left.indexOf(state.roster.cells[k]);
+      if (at === -1) state.roster.cells[k] = null;
+      else left.splice(at, 1);
+    });
+    places.forEach(function(k) {
+      if (!state.roster.cells[k] && left.length) state.roster.cells[k] = left.shift();
+    });
+    ui.copyStatus = "";
+    ui.copyFallbackText = "";
+    saveState();
+    closeSlotModal();
+    render();
+  }
+  function markAbsent(personId, date) {
+    if (!isMemberAwayOnDate(personId, date)) {
+      state.away.push({
+        id: "a" + Date.now() + Math.random().toString(36).slice(2, 6),
+        memberId: personId,
+        from: date,
+        to: date,
+        note: "Marked absent on roster"
+      });
+    }
+    Object.keys(state.roster.cells).forEach(function(k) {
+      if (k.indexOf(date + "|") === 0 && state.roster.cells[k] === personId) state.roster.cells[k] = null;
+    });
+    ui.copyStatus = "";
+    ui.copyFallbackText = "";
+    saveState();
+    render();
+  }
+  function renderSlotModal() {
+    var slotKey = ui.editingSlotKey;
+    if (!slotKey || !state.roster) return;
+    var info = parseSlotKey(slotKey);
+    var role = getRoleById(info.roleId);
+    if (ui.slotPick) {
+      renderPickSeveral(slotKey, info, role);
+      return;
+    }
+    var roleLabel = role.slotsPerService > 1 || info.slotIndex > 0 ? role.name + " #" + (info.slotIndex + 1) : role.name;
+    var svcLabel = serviceLabelFor(info.date, info.serviceIndex);
+    document.getElementById("modal-title").textContent = roleLabel;
+    document.getElementById("modal-sub").textContent = formatShortSun(info.date) + " · " + svcLabel;
+    var dutyCounts = computeDutyCounts(state.roster);
+    var sundayCounts = computeSundayCounts(state.roster, info.date);
+    var sundayCountsByDate = {};
+    sundayCountsByDate[info.date] = sundayCounts;
+    var currentMemberId = state.roster.cells[slotKey];
+    var currentMember = currentMemberId ? getMemberById(currentMemberId) : null;
+    var currentWarnings = currentMemberId ? getSlotWarnings(slotKey, state.roster, dutyCounts, sundayCountsByDate) : [];
+    var currentHtml = "";
+    if (currentMemberId) {
+      var warnText = currentWarnings.length > 0 ? '<div class="warn-note">' + escapeHtml(currentWarnings.join(" · ")) + "</div>" : "";
+      var markAwayBtn = currentMember ? '<button type="button" id="modal-mark-away-btn" class="btn btn-warn btn-sm">Mark absent this Sunday</button>' : "";
+      currentHtml = '<div class="current-box"><div><div style="font-size:0.86rem;font-weight:700;color:var(--text-muted);">Currently assigned</div><div style="font-size:1.1rem;font-weight:700;">' + (currentMember ? escapeHtml(currentMember.name) : "Deleted member") + "</div>" + warnText + '</div><div class="current-actions">' + markAwayBtn + '<button type="button" id="modal-clear-slot-btn" class="btn btn-secondary btn-sm">Clear this slot</button></div></div>';
+    } else {
+      currentHtml = '<div class="current-box"><div style="font-weight:700;color:var(--warn-text);">This slot needs someone. Choose a volunteer below.</div></div>';
+    }
+    var candidates = candidatesFor(info, state.members.filter(function(m) {
+      return m.roles.indexOf(info.roleId) !== -1 && m.id !== currentMemberId;
+    }), dutyCounts, sundayCounts, []);
     var allClash = candidates.length > 0 && candidates.every(function(c) {
       return c.issues.length > 0;
     });
     var swapHtml = candidates.length === 0 ? '<p style="color:var(--text-muted);">No other volunteers have ' + escapeHtml(role.name) + " ticked yet.</p>" : candidates.map(function(c, idx) {
-      var hasIssues = c.issues.length > 0;
-      var isBest = idx === 0 && !hasIssues;
-      var issueTags = (isBest ? '<span class="best-tag">Best choice</span>' : "") + c.soft.map(function(tag) {
-        return '<span class="soft-tag">' + escapeHtml(tag) + "</span>";
-      }).join("") + c.issues.map(function(tag) {
-        return '<span class="issue-tag">' + escapeHtml(tag) + "</span>";
-      }).join("");
-      return '<button type="button" class="swap-btn' + (hasIssues ? " swap-btn--has-issues" : "") + (isBest ? " swap-btn--best" : "") + '" data-pick-member="' + escapeHtml(c.member.id) + '"><div style="min-width:0;"><div style="font-weight:700;font-size:1rem;">' + escapeHtml(c.member.name) + "</div>" + (isBest || hasIssues || c.soft.length || c.withPartner.length ? '<div class="swap-issues">' + (c.withPartner.length ? '<span class="good-tag">Serves with ' + escapeHtml(c.withPartner.join(", ")) + "</span>" : "") + issueTags + "</div>" : "") + '</div><span class="swap-count">' + c.count + " " + (c.count === 1 ? "duty" : "duties") + "</span></button>";
+      return candidateHtml(c, idx === 0 && !c.issues.length, 'data-pick-member="' + escapeHtml(c.member.id) + '"');
     }).join("");
-    document.getElementById("modal-body").innerHTML = currentHtml + '<div><h3 style="font-size:1.02rem;margin-bottom:4px;">Swap with</h3><p class="panel-sub" style="margin:0 0 10px;">Best matches are at the top. Amber names are absent, paused or already serving this Sunday.</p>' + (allClash ? '<p class="no-free">No free ' + escapeHtml(role.name.toLowerCase()) + " this day. Everyone below has a clash, so pick carefully or ask someone new.</p>" : "") + '<div class="swap-list">' + swapHtml + "</div></div>";
+    document.getElementById("modal-body").innerHTML = currentHtml + moreLinkHtml(info) + '<div><h3 style="font-size:1.02rem;margin-bottom:4px;">' + (currentMemberId ? "Swap with" : "Choose person") + '</h3><p class="panel-sub" style="margin:0 0 10px;">Best matches are at the top. Amber names are absent, paused or already serving this Sunday.</p>' + (allClash ? '<p class="no-free">No free ' + escapeHtml(role.name.toLowerCase()) + " this day. Everyone below has a clash, so pick carefully or ask someone new.</p>" : "") + '<div class="swap-list">' + swapHtml + "</div></div>";
   }
   function slotEditorClicks() {
     onClick("[data-slot-key]", function(slotBtn) {
@@ -6556,24 +7079,34 @@ else if (typeof exports === 'object'){
       var info = parseSlotKey(ui.editingSlotKey);
       var personId = state.roster.cells[ui.editingSlotKey];
       if (!personId) return;
-      if (!isMemberAwayOnDate(personId, info.date)) {
-        state.away.push({
-          id: "a" + Date.now() + Math.random().toString(36).slice(2, 6),
-          memberId: personId,
-          from: info.date,
-          to: info.date,
-          note: "Marked absent on roster"
-        });
-      }
-      Object.keys(state.roster.cells).forEach(function(k) {
-        if (k.indexOf(info.date + "|") === 0 && state.roster.cells[k] === personId) {
-          state.roster.cells[k] = null;
-        }
+      markAbsent(personId, info.date);
+    });
+    onClick("[data-tick-member]", function(btn) {
+      var pick = ui.slotPick;
+      if (!pick || !state.roster) return;
+      var id = btn.getAttribute("data-tick-member");
+      var at = pick.chosen.indexOf(id);
+      pick.full = at === -1 && pick.chosen.length >= placesOf(ui.editingSlotKey).length;
+      if (at !== -1) pick.chosen.splice(at, 1);
+      else if (!pick.full) pick.chosen.push(id);
+      renderSlotModal();
+      var again = document.querySelector('[data-tick-member="' + CSS.escape(id) + '"]');
+      if (again) again.focus({ preventScroll: true });
+    });
+    onClick("[data-absent-member]", function(btn) {
+      if (!ui.slotPick || !state.roster) return;
+      var id = btn.getAttribute("data-absent-member");
+      ui.slotPick.chosen = ui.slotPick.chosen.filter(function(x) {
+        return x !== id;
       });
-      ui.copyStatus = "";
-      ui.copyFallbackText = "";
-      saveState();
-      render();
+      ui.slotPick.full = false;
+      markAbsent(id, parseSlotKey(ui.editingSlotKey).date);
+    });
+    onClick("#save-pick-btn", savePick);
+    onClick("#cancel-pick-btn", closeSlotModal);
+    onClick("[data-open-needs]", function() {
+      if (ui.editingSlotKey) closeSlotModal();
+      openNeeds(true);
     });
     onClick("#modal-clear-slot-btn", function() {
       if (!ui.editingSlotKey || !state.roster) return;
@@ -6603,6 +7136,7 @@ else if (typeof exports === 'object'){
       init_rules();
       init_state();
       init_sync();
+      init_role_needs();
     }
   });
 
@@ -6775,6 +7309,8 @@ else if (typeof exports === 'object'){
       route: "roster",
       justGenerated: false,
       editingSlotKey: null,
+      slotPick: null,
+      // { chosen, full } while several people are being ticked for one role
       lastFocusedElement: null,
       confirmDeleteMemberId: null,
       editRolesMemberId: null,
@@ -7064,321 +7600,6 @@ else if (typeof exports === 'object'){
     }
   });
 
-  // ../church-scheduling-mvp/public/js/ui/church-year.js
-  function getLiturgicalInfo(iso) {
-    var dt = parseIso(iso);
-    var year = dt.getFullYear();
-    var month = dt.getMonth() + 1;
-    var day = dt.getDate();
-    if (month === 12 && day >= 25 || month === 1 && day <= 5) {
-      return {
-        key: "christmas",
-        name: "Christmas season",
-        swatch: "#E3A92B",
-        adventNum: 0
-      };
-    }
-    var dec25 = new Date(year, 11, 25);
-    var dec25Dow = dec25.getDay();
-    var daysBefore = dec25Dow === 0 ? 7 : dec25Dow;
-    var adv4 = new Date(year, 11, 25 - daysBefore);
-    var diffDays = Math.round((adv4.getTime() - dt.getTime()) / 864e5);
-    if (diffDays === 21) {
-      return { key: "advent", name: "1st Sunday of Advent", swatch: "#6A3FA0", adventNum: 1 };
-    }
-    if (diffDays === 14) {
-      return { key: "advent", name: "2nd Sunday of Advent", swatch: "#6A3FA0", adventNum: 2 };
-    }
-    if (diffDays === 7) {
-      return { key: "advent", name: "3rd Sunday of Advent", swatch: "#6A3FA0", adventNum: 3 };
-    }
-    if (diffDays === 0) {
-      return { key: "advent", name: "4th Sunday of Advent", swatch: "#6A3FA0", adventNum: 4 };
-    }
-    return {
-      key: "ordinary",
-      name: "Sunday worship",
-      swatch: "#12805C",
-      adventNum: 0
-    };
-  }
-  function renderAdventWreathSvg(litCount) {
-    var cxPositions = [38, 66, 94, 122];
-    var candles = cxPositions.map(function(cx, idx) {
-      var isLit = idx < litCount;
-      var flame = isLit ? '<path d="M' + cx + ",6 C" + (cx - 5) + ",14 " + (cx - 4) + ",21 " + cx + ",21 C" + (cx + 4) + ",21 " + (cx + 5) + ",14 " + cx + ',6 Z" fill="#FDE047" stroke="#E3A92B" stroke-width="1.2" /><circle cx="' + cx + '" cy="16" r="2.5" fill="#FFFFFF" />' : '<line x1="' + cx + '" y1="18" x2="' + cx + '" y2="23" stroke="#1E1A2B" stroke-width="1.8" />';
-      return flame + '<rect x="' + (cx - 6) + '" y="23" width="12" height="22" rx="2.5" fill="' + (isLit ? "#9F7AEA" : "#D8D0E5") + '" stroke="#1E1A2B" stroke-width="1.8" />';
-    }).join("");
-    return '<svg width="160" height="58" viewBox="0 0 160 58" aria-label="Advent wreath with ' + litCount + ' of 4 candles lit" role="img"><ellipse cx="80" cy="46" rx="64" ry="9" fill="#12805C" stroke="#1E1A2B" stroke-width="2" /><ellipse cx="80" cy="46" rx="44" ry="4.5" fill="#0B533B" />' + candles + "</svg>";
-  }
-  function renderRoleIcon(iconId) {
-    var common = 'class="slot-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
-    switch (iconId) {
-      case "lit":
-        return "<svg " + common + '><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v17H4.5A2.5 2.5 0 0 0 2 22V5.5z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H12v17h7.5A2.5 2.5 0 0 1 22 22V5.5z"/></svg>';
-      case "wl":
-        return "<svg " + common + '><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>';
-      case "sr":
-        return "<svg " + common + '><path d="M5 3h13a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><line x1="12" y1="7" x2="12" y2="15"/><line x1="9" y1="10" x2="15" y2="10"/><line x1="3" y1="18" x2="20" y2="18"/></svg>';
-      case "us":
-        return "<svg " + common + '><path d="M5 21V4a2 2 0 0 1 2-2h7l5 4v15"/><path d="M2 21h20"/><circle cx="15" cy="12" r="1"/></svg>';
-      case "pia":
-        return "<svg " + common + '><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><rect x="5.5" y="4" width="3" height="9" fill="currentColor"/><rect x="10.5" y="4" width="3" height="9" fill="currentColor"/><rect x="15.5" y="4" width="3" height="9" fill="currentColor"/></svg>';
-      case "pa":
-        return "<svg " + common + '><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
-      case "pc":
-        return "<svg " + common + '><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
-      case "custom":
-        return "<svg " + common + '><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
-      default:
-        return "";
-    }
-  }
-  function renderDoveSvg() {
-    return '<svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17c4-7 10-8 14-3 2-5 6-8 10-8-1 5-3 9-7 11 3 1 5 3 6 6-4 1-8 0-11-2-3 2-8 2-12-4z"/><circle cx="21" cy="12" r="1" fill="currentColor"/></svg>';
-  }
-  function renderTowerWatermarkSvg(isCard) {
-    return '<div class="tower-watermark' + (isCard ? " tower-watermark--card" : "") + '" aria-hidden="true"><svg width="170" height="220" viewBox="0 0 170 220" fill="none"><path d="M42 182 V22 L62 66 V168 H108 V66 L128 22 V182" fill="var(--watermark-tower)" fill-opacity="0.35" stroke="var(--watermark-tower)" stroke-width="3" stroke-linejoin="round" /><path d="M42 182 L14 210 M128 182 L156 210" stroke="var(--watermark-tower)" stroke-width="6" stroke-linecap="round" /><rect x="79" y="20" width="12" height="170" fill="#C8202F" /><rect x="34" y="76" width="102" height="12" fill="#C8202F" /></svg></div>';
-  }
-  var init_church_year = __esm({
-    "../church-scheduling-mvp/public/js/ui/church-year.js"() {
-      init_resp();
-      init_format();
-    }
-  });
-
-  // ../church-scheduling-mvp/public/js/ui/feedback.js
-  function sameButton(btn) {
-    if (btn.isConnected) return btn;
-    if (btn.id) return document.getElementById(btn.id);
-    var data = Array.prototype.filter.call(btn.attributes, function(a) {
-      return a.name.indexOf("data-") === 0;
-    });
-    if (!data.length) return null;
-    return document.querySelector("button" + data.map(function(a) {
-      return "[" + a.name + '="' + CSS.escape(a.value) + '"]';
-    }).join(""));
-  }
-  function onTap(e) {
-    var btn = e.target.closest && e.target.closest("button, a.btn");
-    if (!btn || btn.disabled) return;
-    var wasOn = btn.getAttribute("aria-pressed") === "true";
-    setTimeout(function() {
-      var now = sameButton(btn);
-      if (!now) return;
-      now.classList.remove("tapped", "tapped-on");
-      void now.offsetWidth;
-      now.classList.add("tapped");
-      if (!wasOn && now.getAttribute("aria-pressed") === "true") now.classList.add("tapped-on");
-      setTimeout(function() {
-        now.classList.remove("tapped", "tapped-on");
-      }, 400);
-    }, 0);
-  }
-  function isSaving(key) {
-    return saving[key] === "saving";
-  }
-  function savingButton(key, type, attrs, label) {
-    var st = saving[key];
-    return '<button type="' + type + '" ' + attrs + ' class="btn btn-primary' + (st ? " is-" + st : "") + '" data-saving="' + key + '" data-label="' + escapeHtml(label) + '">' + (st === "done" ? "Added" : escapeHtml(label)) + "</button>";
-  }
-  function show(key, st) {
-    if (st) saving[key] = st;
-    else delete saving[key];
-    var btn = document.querySelector('[data-saving="' + key + '"]');
-    if (!btn) return;
-    btn.classList.toggle("is-saving", st === "saving");
-    btn.classList.toggle("is-done", st === "done");
-    btn.textContent = st === "done" ? "Added" : btn.getAttribute("data-label");
-  }
-  function keepInView(btn) {
-    if (!btn) return;
-    var bar = document.getElementById("sync-bar");
-    var bottom = window.innerHeight - (bar && getComputedStyle(bar).position !== "static" ? bar.offsetHeight : 0);
-    var box = btn.getBoundingClientRect();
-    if (box.bottom > bottom - 12 || box.top < 0) btn.scrollIntoView({ block: "center" });
-  }
-  function startSaving(key) {
-    clearTimeout(timers[key]);
-    saving[key] = "saving";
-    var mine = sync.change;
-    var check = function() {
-      if (sync.savedChange < mine) {
-        if (sync.status === "saving") timers[key] = setTimeout(check, 100);
-        else show(key, null);
-        return;
-      }
-      show(key, "done");
-      timers[key] = setTimeout(function() {
-        show(key, null);
-      }, 1300);
-    };
-    timers[key] = setTimeout(function() {
-      keepInView(document.querySelector('[data-saving="' + key + '"]'));
-      check();
-    }, 100);
-  }
-  function initFeedback() {
-    document.addEventListener("click", onTap, true);
-  }
-  var saving, timers;
-  var init_feedback = __esm({
-    "../church-scheduling-mvp/public/js/ui/feedback.js"() {
-      init_resp();
-      init_format();
-      init_sync();
-      saving = {};
-      timers = {};
-    }
-  });
-
-  // ../church-scheduling-mvp/public/js/screens/role-needs.js
-  function eachRoster(fn) {
-    var seen = [];
-    Object.keys(state.rosters || {}).forEach(function(m) {
-      if (state.rosters[m] && state.rosters[m].cells) {
-        seen.push(state.rosters[m]);
-        fn(state.rosters[m].cells, m, false);
-      }
-    });
-    if (state.roster && state.roster.cells && seen.indexOf(state.roster) === -1) fn(state.roster.cells, state.roster.month, false);
-    Object.keys(state.publishedCells || {}).forEach(function(m) {
-      if (state.publishedCells[m]) fn(state.publishedCells[m], m, true);
-    });
-  }
-  function addEmptyPlaces() {
-    eachRoster(function(cells, month, published) {
-      if (published || !Object.keys(cells).length) return;
-      getRosterSlotKeys(month).forEach(function(k) {
-        if (!(k in cells)) cells[k] = null;
-      });
-    });
-  }
-  function peopleNumber(value) {
-    var v = String(value).trim();
-    var n = /^\d+$/.test(v) ? Number(v) : 0;
-    return n >= 1 && n <= MAX_ROLE_SLOTS ? n : 0;
-  }
-  function roleNeedsHtml() {
-    var open = ui.roleNeeds;
-    var total = getRoles().reduce(function(n, r) {
-      return n + r.slotsPerService;
-    }, 0);
-    var head = '<h2 id="needs-heading" class="needs-head"><button type="button" id="open-needs-btn" aria-expanded="' + !!open + '"><span><span class="panel-title">People needed</span><span class="panel-sub">' + total + ' people for each Sunday service</span></span><svg class="needs-arrow" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>';
-    if (!open) return '<section class="panel" aria-labelledby="needs-heading">' + head + "</section>";
-    return '<section class="panel" aria-labelledby="needs-heading">' + head + '<ul class="needs-rows">' + getRoles().map(function(r) {
-      var id = "need-" + r.id;
-      return '<li class="needs-row"><label for="' + id + '">' + renderRoleIcon(r.icon) + "<span>" + escapeHtml(r.name) + '</span></label><div class="stepper"><button type="button" class="btn btn-secondary" data-step="-1" data-step-for="' + id + '" aria-label="One less ' + escapeHtml(r.name) + '">−</button><input id="' + id + '" data-need="' + r.id + '" class="input" type="number" inputmode="numeric" min="1" max="' + MAX_ROLE_SLOTS + '" step="1" value="' + escapeHtml(open.values[r.id]) + '" /><button type="button" class="btn btn-secondary" data-step="1" data-step-for="' + id + '" aria-label="One more ' + escapeHtml(r.name) + '">+</button></div>' + (open.bad === r.id ? '<span class="field-msg" role="alert">Enter a number from 1 to ' + MAX_ROLE_SLOTS + ".</span>" : "") + "</li>";
-    }).join("") + "</ul>" + (open.warn ? '<div class="form-msg" role="alert">' + escapeHtml(open.warn) + "</div>" : "") + '<div class="coord-actions"><button type="button" class="btn btn-primary" id="save-needs-btn">' + (open.warn ? "Save anyway" : "Save") + '</button><button type="button" class="btn btn-secondary" id="close-needs-btn">Cancel</button></div></section>';
-  }
-  function closeNeeds() {
-    ui.roleNeeds = null;
-    render();
-    var b = document.getElementById("open-needs-btn");
-    if (b) b.focus();
-  }
-  function saveNeeds() {
-    var open = ui.roleNeeds;
-    if (!open) return;
-    var counts = {};
-    var bad = getRoles().find(function(r) {
-      counts[r.id] = peopleNumber(open.values[r.id]);
-      return !counts[r.id];
-    });
-    open.bad = bad ? bad.id : null;
-    if (bad) {
-      open.warn = "";
-      open.sure = null;
-      render();
-      var inp = document.getElementById("need-" + bad.id);
-      if (inp) inp.focus();
-      return;
-    }
-    var gone = function(k) {
-      var p = k.split("|");
-      return p[1].indexOf("e:") !== 0 && counts[p[2]] && Number(p[3]) >= counts[p[2]];
-    };
-    var names = [];
-    eachRoster(function(cells, month, published) {
-      if (published) return;
-      Object.keys(cells).forEach(function(k) {
-        var m = cells[k] && gone(k) ? getMemberById(cells[k]) : null;
-        if (m && names.indexOf(m.name) === -1) names.push(m.name);
-      });
-    });
-    var key = JSON.stringify(counts);
-    if (names.length && open.sure !== key) {
-      open.sure = key;
-      open.warn = "This takes " + names.join(", ") + " off the roster for some services. Tap Save anyway to confirm.";
-      render();
-      keepInView(document.getElementById("save-needs-btn"));
-      return;
-    }
-    state.roleCounts = {};
-    getRoles().forEach(function(r) {
-      if (r.id.indexOf("c_") !== 0 && counts[r.id] !== 1) state.roleCounts[r.id] = counts[r.id];
-    });
-    state.customRoles = customRolesOf(state).map(function(r) {
-      return Object.assign({}, r, { slotsPerService: counts[r.id] });
-    });
-    eachRoster(function(cells, month, published) {
-      if (!published) Object.keys(cells).forEach(function(k) {
-        if (gone(k)) delete cells[k];
-      });
-    });
-    addEmptyPlaces();
-    saveState();
-    closeNeeds();
-  }
-  function roleNeedsClicks() {
-    onClick("#open-needs-btn", function() {
-      if (ui.roleNeeds) {
-        closeNeeds();
-        return;
-      }
-      var values = {};
-      getRoles().forEach(function(r) {
-        values[r.id] = String(r.slotsPerService);
-      });
-      ui.roleNeeds = { values, bad: null, warn: "", sure: null };
-      render();
-      var b = document.getElementById("open-needs-btn");
-      if (b) b.focus();
-    });
-    onClick("#close-needs-btn", closeNeeds);
-    onClick("#save-needs-btn", saveNeeds);
-    onClick("[data-step]", function(btn) {
-      var inp = document.getElementById(btn.getAttribute("data-step-for"));
-      if (!inp) return;
-      inp.value = Math.max(1, Math.min(MAX_ROLE_SLOTS, (parseInt(inp.value, 10) || 0) + Number(btn.getAttribute("data-step"))));
-      inp.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    document.addEventListener("input", function(e) {
-      var id = e.target.getAttribute && e.target.getAttribute("data-need");
-      if (id && ui.roleNeeds) ui.roleNeeds.values[id] = e.target.value;
-    });
-    document.addEventListener("keydown", function(e) {
-      if (e.key === "Enter" && !e.isComposing && e.target.getAttribute && e.target.getAttribute("data-need")) {
-        e.preventDefault();
-        saveNeeds();
-      }
-    });
-  }
-  var init_role_needs = __esm({
-    "../church-scheduling-mvp/public/js/screens/role-needs.js"() {
-      init_resp();
-      init_clicks();
-      init_render();
-      init_format();
-      init_rules();
-      init_state();
-      init_sync();
-      init_roster_rules();
-      init_church_year();
-      init_feedback();
-    }
-  });
-
   // ../church-scheduling-mvp/public/js/screens/teams.js
   function byName(a, b) {
     return a.name.localeCompare(b.name);
@@ -7599,24 +7820,14 @@ else if (typeof exports === 'object'){
   function addOwnRole() {
     var box = ui.roleBox;
     if (!box) return;
-    var name = box.name.trim().replace(/\s+/g, " ");
-    if (!name && isSaving("role")) return;
-    var own = customRolesOf(state);
-    box.error = !name ? "Enter a role name." : getRoles().some(function(r) {
-      return r.name.toLowerCase() === name.toLowerCase();
-    }) ? "This role is already in the list." : own.length >= MAX_CUSTOM_ROLES ? "You can add up to 15 roles." : "";
+    if (!box.name.trim() && isSaving("role")) return;
+    box.error = addRole(box.name);
+    if (!box.error) box.name = "";
+    render();
     if (box.error) {
-      render();
       var again = document.getElementById("role-name-input");
       if (again) again.focus();
-      return;
     }
-    state.customRoles = own.concat([{ id: "c_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name.slice(0, MAX_ROLE_NAME), slotsPerService: 1 }]);
-    addEmptyPlaces();
-    box.name = "";
-    saveState();
-    startSaving("role");
-    render();
   }
   function removeOwnRole(id) {
     state.customRoles = customRolesOf(state).filter(function(r) {
@@ -8712,7 +8923,7 @@ else if (typeof exports === 'object'){
             else if (warnings.length > 0) btnClass += " slot-btn--warn";
             var personText = !memberId ? "Not assigned" : member ? escapeHtml(member.name) : "Deleted member";
             var warnNote = warnings.length > 0 ? '<div class="warn-note">' + escapeHtml(warnings.join(" · ")) + "</div>" : "";
-            var rightSide = !memberId ? '<span class="slot-right" style="font-weight:700;font-size:0.88rem;">Assign</span>' : warnings.length > 0 ? '<span class="slot-right"><span class="warn-badge" title="' + escapeHtml(warnings.join("; ")) + '">! Check</span></span>' : '<span class="slot-right" style="color:var(--text-muted);font-size:0.86rem;">Edit</span>';
+            var rightSide = !memberId ? '<span class="slot-right" style="font-weight:700;font-size:0.88rem;white-space:nowrap;">Choose person</span>' : warnings.length > 0 ? '<span class="slot-right"><span class="warn-badge" title="' + escapeHtml(warnings.join("; ")) + '">! Check</span></span>' : '<span class="slot-right" style="color:var(--text-muted);font-size:0.86rem;">Change</span>';
             out += '<button type="button" class="' + btnClass + '" data-slot-key="' + escapeHtml(key) + '" aria-label="' + escapeHtml(roleLabel + ", " + svcLabel + ", " + formatShortSun(date) + ": " + (member ? member.name : "Not assigned")) + '"><div class="slot-left">' + renderRoleIcon(role.icon) + '<div style="min-width:0;"><div class="slot-role">' + escapeHtml(roleLabel) + '</div><div class="slot-person">' + personText + "</div>" + teamTags(member) + warnNote + "</div></div>" + rightSide + "</button>";
           }
           return out;
@@ -8721,7 +8932,7 @@ else if (typeof exports === 'object'){
       }).join("");
       return '<article class="sunday-card' + (ui.justGenerated ? " animate-reveal" : "") + '" style="--card-index:' + idx + ';"><div class="liturgical-stripe" style="background:' + lit.swatch + ';" aria-hidden="true"></div><div class="card-header-blue"><div class="arch-date">' + escapeHtml(formatShortSun(date)) + '</div><div class="arch-season"><span class="season-swatch" style="background:' + lit.swatch + ';" aria-hidden="true"></span><span>' + escapeHtml(isSundayIso(date) ? lit.name : (state.events || []).some(function(e) {
         return e.date === date && !/^Service( \d+)?$/.test(e.name);
-      }) ? "Special event" : "Weekday services") + "</span></div>" + wreathHtml + '</div><div class="card-body">' + renderTowerWatermarkSvg(true) + '<div class="services-grid">' + servicesHtml + "</div></div></article>";
+      }) ? "Special event" : "Weekday services") + "</span></div>" + wreathHtml + '</div><div class="card-body">' + renderTowerWatermarkSvg(true) + (isSundayIso(date) ? '<p class="more-line"><span>Need more roles or people?</span> <button type="button" class="link-btn" data-open-needs>Change for all Sundays</button></p>' : "") + '<div class="services-grid">' + servicesHtml + "</div></div></article>";
     }).join("");
     var sortedMembers = state.members.slice().sort(function(a, b) {
       var diff = (dutyCounts[b.id] || 0) - (dutyCounts[a.id] || 0);
