@@ -262,7 +262,6 @@ var ZH2 = {
 // Text with changing parts (counts, dates, names). Each part is translated too, so dates come out in Chinese.
 var ZH_RULES = [
   [/^This takes (.+) off the roster for some services\. Tap Save anyway to confirm\.$/, function (n) { return '这会将 ' + n + ' 从部分崇拜的排班中移除。点“仍要保存”以确认。'; }],
-  [/^(\d+) people for each service$/, function (n) { return '每堂崇拜 ' + n + ' 人'; }],
   [/^All (\d+) places are taken\. Untick someone first\.$/, function (n) { return n + ' 个名额已满。请先取消一位。'; }],
   [/^Too many people ticked\. Untick (\d+)\.$/, function (n) { return '勾选的人太多，请取消 ' + n + ' 位。'; }],
   [/^(\d+) members? chosen$/, function (n) { return '已选 ' + n + ' 位成员'; }],

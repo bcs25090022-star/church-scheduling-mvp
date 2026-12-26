@@ -149,13 +149,12 @@ test('one day can need a different number: both services change, the other Sunda
   expect((await stateOf(page)).dayCounts).toEqual({ [`${sun}|0`]: { us: 3 }, [`${sun}|1`]: { us: 3 } });
   await expect(page.locator(slot('us'))).toContainText('3 people needed');
   await expect(page.locator(`[data-slot-key="${sun}|1|us|0"]`)).toContainText('3 people needed');
-  await expect(page.locator('#open-needs-btn')).toContainText('7 people for each service');
   await expect(page.locator('#open-needs-btn')).toContainText('Different from the usual Sunday');
   // Another date: the box closes and shows that day
   await page.click('#open-needs-btn');
   await page.click(`[data-cal-date="${other}"]`);
   await expect(page.locator('#need-us')).toHaveCount(0);
-  await expect(page.locator('#open-needs-btn')).toContainText('5 people for each service');
+  await expect(page.locator('#open-needs-btn')).not.toContainText('Different');
 
   // Survives a reload, and Confirm fills the extra places
   await page.reload();
