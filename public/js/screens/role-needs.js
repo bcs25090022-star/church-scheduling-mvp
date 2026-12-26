@@ -42,11 +42,10 @@ export function roleNeedsHtml(date) {
   if (!isSunday(date)) return '';
   if (ui.roleNeeds && ui.roleNeeds.date !== date) ui.roleNeeds = null; // another day was tapped
   var open = ui.roleNeeds;
-  var total = getRoles().reduce(function (n, r) { return n + neededOn(state, date, 0, r.id); }, 0);
   var own = getRoles().some(function (r) { return dayCountOf(state, date, 0, r.id) !== null; });
   // Closed until the arrow is tapped, so the roster stays easy to see
   var head = '<h3 id="needs-heading" class="needs-head"><button type="button" id="open-needs-btn" aria-expanded="' + !!open + '">' +
-    '<span><span class="panel-title">People needed</span><span class="panel-sub">' + total + ' people for each service</span>' +
+    '<span><span class="panel-title">People needed</span>' +
       (own ? '<span class="panel-sub">Different from the usual Sunday</span>' : '') + '</span>' +
     '<svg class="needs-arrow" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>' +
   '</button></h3>';
