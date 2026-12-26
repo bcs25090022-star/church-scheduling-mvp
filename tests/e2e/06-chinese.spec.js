@@ -118,7 +118,8 @@ test.describe('admin', () => {
     found.dayWarn = await leftoverEnglish(page); // it asks before taking people off
     await page.click('#save-day-btn');
     await page.click('#open-needs-btn');
-    await page.click('#save-needs-btn'); // 0 is refused for every Sunday
+    await page.fill('#need-us', '31');
+    await page.click('#save-day-btn'); // too many: refused
     found.day = await leftoverEnglish(page);
     await page.fill('#need-us', '2');
     await page.click('#needs-add-role-btn');
