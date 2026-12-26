@@ -18,7 +18,7 @@ async function setNeed(page, id, n) {
   await page.click('a[data-route=roster]');
   await page.locator('#open-needs-btn').click();
   await page.fill('#need-' + id, String(n));
-  await page.locator('#save-needs-btn').click();
+  await page.locator('#save-day-btn').click();
 }
 
 test('add a role, give it to a member, and see it on the roster, public page and volunteer view', async ({ page }) => {
@@ -210,7 +210,7 @@ test('a role added after publishing stays a draft; removing it frees a volunteer
   await vol.close();
 });
 
-test('people needed: type it, step it, and refuse numbers outside 1 to 30; built-in roles too', async ({ page }) => {
+test('people needed: type it, step it, and refuse numbers outside 0 to 30; built-in roles too', async ({ page }) => {
   await seedState(page, { members: MEMBERS, month });
   await openAsAdmin(page, '#roster');
   const arrow = page.getByRole('button', { name: /People needed/ });
@@ -223,16 +223,17 @@ test('people needed: type it, step it, and refuse numbers outside 1 to 30; built
   await press(); // the arrow closes it again
   await expect(page.locator('#need-pt')).toHaveCount(0);
   await press();
-  for (const bad of ['100', '0', '2.5', '']) {
+  for (const bad of ['100', '2.5', '']) {
     await page.fill('#need-pt', bad);
-    await page.locator('#save-needs-btn').click();
-    await expect(page.getByText(bad === '0' ? 'Every Sunday needs at least 1.' : 'Enter a number from 1 to 30.')).toBeVisible();
+    await page.locator('#save-day-btn').click();
+    await expect(page.getByText('Enter a number from 0 to 30.')).toBeVisible();
   }
   await page.fill('#need-pt', '4');
   await page.getByRole('button', { name: 'One more Praise team' }).click();
-  await page.locator('#save-needs-btn').click();
+  await page.locator('#save-day-btn').click();
   await saved(page);
-  expect((await stateOf(page)).roleCounts).toEqual({ pt: 5 });
+  expect((await stateOf(page)).dayCounts).toEqual({ [sunday + '|0']: { pt: 5 }, [sunday + '|1']: { pt: 5 } });
+  await expect(page.getByRole('button', { name: 'Save for every Sunday' })).toHaveCount(0);
   await page.reload();
   await page.click('#generate-btn');
   await page.click('[data-cal-date="' + sunday + '"]');
@@ -252,12 +253,12 @@ test('change the number later: warns before taking someone off, and stays a draf
       published: { [month]: new Date().toISOString() }, publishedCells: { [month]: { ...cells } }
     });
     const pub = async () => (await (await page.request.get('/api/public/calendar?month=' + month)).json()).days.find((d) => d.date === sunday).services[0].roles.find((r) => r.name === name).total;
-    const count = async () => { const s = await stateOf(page); return own ? s.customRoles[0].slotsPerService : s.roleCounts.pt || 1; };
+    const count = async () => { const d = (await stateOf(page)).dayCounts[sunday + '|0']; return d && id in d ? d[id] : 2; };
     await page.goto('about:blank');
     await openAsAdmin(page, '#roster');
     await page.locator('#open-needs-btn').click();
     await page.fill('#need-' + id, '1');
-    await page.locator('#save-needs-btn').click();
+    await page.locator('#save-day-btn').click();
     await expect(page.getByText('This takes Joseph Wong off the roster for some services.')).toBeVisible();
     expect(await count()).toBe(2);
     await page.getByRole('button', { name: 'Save anyway' }).click();

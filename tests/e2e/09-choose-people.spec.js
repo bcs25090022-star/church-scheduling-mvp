@@ -89,7 +89,7 @@ test('add a role in People needed, under the date', async ({ page }) => {
   await expect(page.locator('#needs-save-role-btn')).toHaveText('Added');
   await expect(page.locator('#need-lit')).toHaveValue('2');
   await page.locator('.needs-row', { hasText: 'Sunday School' }).getByRole('button', { name: /One more/ }).click();
-  await page.click('#save-needs-btn');
+  await page.click('#save-day-btn');
   await saved(page);
   await expect(page.locator('.sunday-card')).toContainText('Sunday School');
   await expect(page.locator('.sunday-card')).toContainText('2 people needed');
@@ -134,10 +134,10 @@ const publicUs = async (page, date) => {
   return r ? r.total : 0;
 };
 
-const setDay = async (page, n, btn = '#save-day-btn') => {
+const setDay = async (page, n) => {
   await page.click('#open-needs-btn');
   await page.fill('#need-us', String(n));
-  await page.click(btn);
+  await page.click('#save-day-btn');
 };
 const usKeys = (c, date, sid) => Object.keys(c).filter((k) => k.startsWith(`${date}|${sid}|us|`)).sort();
 
@@ -163,17 +163,18 @@ test('one day can need a different number: both services change, the other Sunda
   let c = await cellsOf(page);
   expect([usKeys(c, sun, 0).length, usKeys(c, sun, 1).length, usKeys(c, other, 0).length]).toEqual([3, 3, 1]);
 
-  // "Every Sunday", saved from another date, leaves that day alone
+  // Another Sunday gets its own number; the first one keeps its own
   await page.click(`[data-cal-date="${other}"]`);
-  await setDay(page, 2, '#save-needs-btn');
+  await setDay(page, 2);
   await saved(page);
   c = await cellsOf(page);
   expect([usKeys(c, sun, 0).length, usKeys(c, other, 0).length]).toEqual([3, 2]);
-  // Saved from the day itself, it goes back to being a usual Sunday
+  // Back to the usual number
   await page.click(`[data-cal-date="${sun}"]`);
-  await setDay(page, 4, '#save-needs-btn');
+  await setDay(page, 1);
+  if (await page.getByRole('button', { name: 'Save anyway' }).isVisible()) await page.getByRole('button', { name: 'Save anyway' }).click();
   await saved(page);
-  expect((await stateOf(page)).dayCounts).toEqual({});
+  expect(Object.keys((await stateOf(page)).dayCounts)).toEqual([`${other}|0`, `${other}|1`]);
   await expect(page.locator('#open-needs-btn')).not.toContainText('Different');
 
   // The PDF still downloads
