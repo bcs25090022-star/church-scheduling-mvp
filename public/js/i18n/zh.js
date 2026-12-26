@@ -168,7 +168,7 @@ var ZH2 = {
   'Who is serving': '谁在服事', 'On the roster:': '在排班表上：', 'You serve:': '您服事：',
   // admin roster
   'Roster settings': '排班设置', 'Share with volunteers': '与义工分享',
-  'Tap Confirm to fill every Sunday service fairly. Absence dates and monthly limits are respected.': '生成排班会公平地安排每个主日崇拜，并遵守不在日期和每月上限。',
+  'Tap Generate roster to fill every Sunday service fairly. Absence dates and monthly limits are respected.': '生成排班会公平地安排每个主日崇拜，并遵守不在日期和每月上限。',
   'Make the roster to fill this day.': '请生成排班来安排这一天。',
   'Tap a day to see its duties. Tap any other day to add a service or event.': '点选一天查看岗位。点选其他日子可添加崇拜或活动。',
   'A one-page PDF of the whole month. Print it for the notice board or send it to volunteers on WhatsApp.': '整个月的一页 PDF。可打印贴在布告板，或用 WhatsApp 发给义工。',
@@ -189,7 +189,7 @@ var ZH2 = {
   'Absent': '不在', 'Absent on this date': '这天不在', 'Already serving this Sunday': '这个主日已在服事', 'Paused from serving': '暂停服事',
   'Choose person': '选择人员', 'Choose people': '选择人员', 'Change': '更换', 'Not needed': '不需要', 'Different from the usual Sunday': '和平常主日不同', 'Save for this day': '只保存这一天', 'Save for every Sunday': '保存为每个主日',
   'Both services on a day need the same number. A Sunday with its own number keeps it.': '同一天的两堂崇拜人数相同。已单独设定人数的主日不变。',
-  'Before you confirm, tap a date to set how many people you need.': '确认前，请先点选日期设定所需人数。', 'Enter a number from 0 to 30.': '请输入 0 到 30 的数字。',
+  'Tap a date to set how many people you need, then generate the roster.': '先点选日期设定所需人数，再生成排班表。', 'Generate roster': '生成排班表', 'Enter a number from 0 to 30.': '请输入 0 到 30 的数字。',
   'Every Sunday needs at least 1. For 0, use Save for this day.': '每个主日至少需要 1 人。若要设为 0，请点“只保存这一天”。',
   'Then choose who can do it on the': '谁可以担任，请到',
   'Swap with': '对调', 'Every slot is filled.': '每个岗位都已安排。', 'Roster clash': '排班冲突', 'Look for "! Check": the person may be away or already serving that Sunday.': '留意“! 检查”：此人可能不在或那个主日已在服事。',

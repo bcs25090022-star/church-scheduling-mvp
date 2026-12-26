@@ -81,3 +81,27 @@ test('download the month as a PDF', async ({ page }) => {
   const { readFileSync } = await import('node:fs');
   expect(readFileSync(file).subarray(0, 5).toString()).toBe('%PDF-');
 });
+
+test('Confirm saves the max duties and leaves the roster alone; Generate roster is always there', async ({ page }) => {
+  await seedState(page, { members: MEMBERS, month });
+  await openAsAdmin(page, '#roster');
+  const data = async () => (await (await page.request.get('/api/state')).json()).data;
+  await expect(page.locator('#generate-btn')).toHaveText('Generate roster');
+  await page.fill('#cap-input', '2');
+  await page.click('#save-cap-btn'); // one tap, straight from the number box
+  await expect(page.locator('#save-cap-btn')).toHaveText('Saved');
+  await expect(page.locator('#generate-btn')).toHaveText('Generate roster');
+  let d = await data();
+  expect(d.cap).toBe(2);
+  expect(Object.values(d.rosters[month].cells).filter(Boolean)).toHaveLength(0);
+  // Typing a number and tapping Generate roster straight away uses the new number
+  await page.fill('#cap-input', '1');
+  await page.click('#generate-btn');
+  await saved(page);
+  d = await data();
+  expect(d.cap).toBe(1);
+  const per = {};
+  Object.values(d.rosters[month].cells).filter(Boolean).forEach((id) => { per[id] = (per[id] || 0) + 1; });
+  expect(Object.keys(per).length).toBeGreaterThan(0);
+  expect(Math.max(...Object.values(per))).toBe(1);
+});

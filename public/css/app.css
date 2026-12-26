@@ -386,7 +386,9 @@ button:not(.pw-eye):active {
 }
 @keyframes spin { to { rotate: 360deg; } }
 .btn-primary.is-done,
-.btn-primary.is-done:hover { background: #12805C; border-color: #0C5C41; }
+.btn-primary.is-done:hover,
+.btn-secondary.is-done,
+.btn-secondary.is-done:hover { background: #12805C; border-color: #0C5C41; color: #FFFFFF; }
 .is-done::before,
 .role-chip[aria-pressed="true"]::before {
   content: "";
@@ -986,7 +988,10 @@ html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
 .stepper .input::-webkit-inner-spin-button { appearance: none; margin: 0; }
 .needs-head { margin: 0; }
 .needs-panel { margin: 0 0 16px; }
-.needs-panel .coord-actions + .form-note, .controls-grid + .form-note { margin: 14px 0 0; }
+.needs-panel .coord-actions + .form-note { margin: 14px 0 0; }
+.cap-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+.form-note.gen-note { margin: 18px 0 12px; }
+#generate-btn { width: 100%; }
 #open-needs-btn { scroll-margin-top: 24px; }
 .needs-head button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; letter-spacing: inherit; text-transform: none; cursor: pointer; }
 .needs-head .panel-title,
