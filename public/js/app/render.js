@@ -3,6 +3,7 @@ import { renderSyncBar, sync } from '../core/sync.js';
 import { vol, volData } from '../core/volunteer-data.js';
 import { decorateMembers, decorateRoster, renderAvailabilityPage } from '../screens/availability.js';
 import { renderVolunteer } from '../screens/volunteer.js';
+import { updateApprovalBox } from '../ui/approval-box.js';
 import { updateMenu } from '../ui/menu.js';
 import { renderSlotModal } from '../ui/slot-editor.js';
 import { screenFor } from './router.js';
@@ -35,6 +36,7 @@ export function render() {
   document.body.classList.toggle('page-profile', !vol.active && window.location.hash === '#profile');
   if (vol.active) { renderVolunteer(); return; }
   updateMenu();
+  updateApprovalBox();
   if (window.location.hash === '#replies' || window.location.hash === '#availability') {
     ui.route = 'availability';
     syncNavTabs();
