@@ -5884,11 +5884,12 @@ else if (typeof exports === 'object'){
         "Change": "更换",
         "Tap a role to choose people or change how many you need.": "点选岗位来选择人员或更改所需人数。",
         "Add a new role": "添加新岗位",
-        "Only for this service on this day.": "只适用于这天的这堂崇拜。",
+        "For both services on this day.": "适用于这天的两堂崇拜。",
+        "Only for this event.": "只适用于这个活动。",
         "To change one day only, tap the role on that day.": "若只更改某一天，请点选那天的岗位。",
         "Choose 1 person": "选择 1 人",
         "Not needed": "不需要",
-        "Not needed in this service": "这堂崇拜不需要",
+        "Not needed on this day": "这天不需要",
         "One less person": "减少一人",
         "One more person": "增加一人",
         "All places are taken. Tap + to add a place, or untick someone.": "名额已满。点 + 增加名额，或取消一位。",
@@ -6052,6 +6053,9 @@ else if (typeof exports === 'object'){
         }],
         [/^Usual number: (\d+)$/, function(n) {
           return "平常人数：" + n;
+        }],
+        [/^This also takes (.+) off the (.+)\. Tap Save anyway to confirm\.$/, function(n, s) {
+          return "这也会把 " + n + " 从" + (/7:30/.test(s) ? "早上 7:30" : "傍晚 5:00") + "崇拜中移除。点“仍要保存”确认。";
         }],
         [/^Too many people ticked\. Untick (\d+)\.$/, function(n) {
           return "勾选的人太多，请取消 " + n + " 位。";
@@ -6952,7 +6956,7 @@ else if (typeof exports === 'object'){
   }
   function needHtml(info, role, need) {
     var regular = typeof info.serviceIndex === "number";
-    return '<div class="need-box"><div><strong id="need-label">People needed</strong><p class="panel-sub">Only for this service on this day.</p>' + (regular && need !== role.slotsPerService ? '<p class="panel-sub">Usual number: ' + role.slotsPerService + "</p>" : "") + '</div><div class="stepper" role="group" aria-labelledby="need-label"><button type="button" class="btn btn-secondary" id="need-less-btn" aria-label="One less person"' + (need <= (regular ? 0 : 1) ? " disabled" : "") + '>−</button><output id="need-now" class="need-now">' + need + '</output><button type="button" class="btn btn-secondary" id="need-more-btn" aria-label="One more person"' + (need >= MAX_ROLE_SLOTS ? " disabled" : "") + ">+</button></div></div>";
+    return '<div class="need-box"><div><strong id="need-label">People needed</strong><p class="panel-sub">' + (regular ? "For both services on this day." : "Only for this event.") + "</p>" + (regular && need !== role.slotsPerService ? '<p class="panel-sub">Usual number: ' + role.slotsPerService + "</p>" : "") + '</div><div class="stepper" role="group" aria-labelledby="need-label"><button type="button" class="btn btn-secondary" id="need-less-btn" aria-label="One less person"' + (need <= (regular ? 0 : 1) ? " disabled" : "") + '>−</button><output id="need-now" class="need-now">' + need + '</output><button type="button" class="btn btn-secondary" id="need-more-btn" aria-label="One more person"' + (need >= MAX_ROLE_SLOTS ? " disabled" : "") + ">+</button></div></div>";
   }
   function openSlotModal(slotKey, triggerEl) {
     ui.editingSlotKey = slotKey;
@@ -7070,7 +7074,7 @@ else if (typeof exports === 'object'){
     document.getElementById("modal-body").innerHTML = needHtml(info, role, max) + (max || n ? '<div><h3 class="pick-title">' + (max === 1 ? "Choose 1 person" : "Choose up to " + max + " people") + '</h3><p class="panel-sub" style="margin:0;">Best matches are at the top. Amber names are absent, paused or already serving this Sunday.</p></div>' : "") + (!max && !n ? "" : list.length ? '<div class="swap-list">' + list.map(function(c) {
       var id = c.member.id;
       return '<div class="pick-row">' + candidateHtml(c, c === best && !c.issues.length, 'data-tick-member="' + escapeHtml(id) + '" aria-pressed="' + (pick.chosen.indexOf(id) !== -1) + '"') + (saved.indexOf(id) !== -1 ? '<button type="button" class="link-btn" data-absent-member="' + escapeHtml(id) + '" aria-label="Mark ' + escapeHtml(c.member.name) + ' absent this Sunday">Mark absent this Sunday</button>' : "") + "</div>";
-    }).join("") + "</div>" : '<p style="color:var(--text-muted);">No volunteers have ' + escapeHtml(role.name) + " ticked yet.</p>") + '<div class="pick-foot"><p role="status"' + (pick.full || n > max ? ' class="pick-full"' : "") + ">" + (n > max ? "Too many people ticked. Untick " + (n - max) + "." : !max ? "Not needed in this service" : pick.full ? "All places are taken. Tap + to add a place, or untick someone." : n + " of " + max + " chosen") + '</p><div class="coord-actions"><button type="button" class="btn btn-primary" id="save-pick-btn">Save</button><button type="button" class="btn btn-secondary" id="cancel-pick-btn">Cancel</button></div></div>';
+    }).join("") + "</div>" : '<p style="color:var(--text-muted);">No volunteers have ' + escapeHtml(role.name) + " ticked yet.</p>") + '<div class="pick-foot"><p role="status"' + (pick.full || pick.sure || n > max ? ' class="pick-full"' : "") + ">" + (n > max ? "Too many people ticked. Untick " + (n - max) + "." : pick.sure ? escapeHtml(pick.sure) + " Tap Save anyway to confirm." : !max ? "Not needed on this day" : pick.full ? "All places are taken. Tap + to add a place, or untick someone." : n + " of " + max + " chosen") + '</p><div class="coord-actions"><button type="button" class="btn btn-primary" id="save-pick-btn">' + (pick.sure && n <= max ? "Save anyway" : "Save") + '</button><button type="button" class="btn btn-secondary" id="cancel-pick-btn">Cancel</button></div></div>';
   }
   function saveNeed(info, role, need) {
     if (typeof info.serviceIndex !== "number") {
@@ -7082,27 +7086,66 @@ else if (typeof exports === 'object'){
       });
       return;
     }
-    var key = info.date + "|" + info.serviceIndex;
     state.dayCounts = state.dayCounts || {};
-    var day = Object.assign({}, state.dayCounts[key]);
-    if (need === role.slotsPerService) delete day[role.id];
-    else day[role.id] = need;
-    if (Object.keys(day).length) state.dayCounts[key] = day;
-    else delete state.dayCounts[key];
+    SERVICES.forEach(function(_, sIdx) {
+      var key = info.date + "|" + sIdx;
+      var day = Object.assign({}, state.dayCounts[key]);
+      if (need === role.slotsPerService) delete day[role.id];
+      else day[role.id] = need;
+      if (Object.keys(day).length) state.dayCounts[key] = day;
+      else delete state.dayCounts[key];
+    });
   }
   function savePick() {
     var pick = ui.slotPick;
     if (!pick || !state.roster || pick.chosen.length > pick.need) return;
     var info = parseSlotKey(ui.editingSlotKey);
     var cells = state.roster.cells;
-    var old = placesOf(ui.editingSlotKey);
-    if (pick.need !== old.length) saveNeed(info, getRoleById(info.roleId), pick.need);
-    var places = placesOf(ui.editingSlotKey);
+    var others = typeof info.serviceIndex !== "number" ? [] : SERVICES.map(function(_, i) {
+      return i;
+    }).filter(function(i) {
+      return i !== info.serviceIndex;
+    }).map(function(i) {
+      var k0 = makeSlotKey(info.date, i, info.roleId, 0);
+      var people = peopleIn(placesOf(k0));
+      return { key: k0, keep: people.slice(0, pick.need), off: people.slice(pick.need), label: serviceLabelFor(info.date, i) };
+    });
+    var losing = others.filter(function(o) {
+      return o.off.length;
+    });
+    if (losing.length && !pick.sure) {
+      pick.sure = losing.map(function(o) {
+        return "This also takes " + o.off.map(function(id) {
+          return getMemberById(id).name;
+        }).join(", ") + " off the " + o.label + ".";
+      }).join(" ");
+      renderSlotModal();
+      var again = document.getElementById("save-pick-btn");
+      if (again) again.focus({ preventScroll: true });
+      return;
+    }
+    var groups = [{ key: ui.editingSlotKey, people: pick.chosen }].concat(others.map(function(o) {
+      return { key: o.key, people: o.keep };
+    }));
+    groups.forEach(function(g) {
+      g.old = placesOf(g.key);
+    });
+    saveNeed(info, getRoleById(info.roleId), pick.need);
+    groups.forEach(function(g) {
+      putPeople(cells, g.old, placesOf(g.key), g.people);
+    });
+    ui.copyStatus = "";
+    ui.copyFallbackText = "";
+    saveState();
+    closeSlotModal();
+    render();
+  }
+  function putPeople(cells, old, places, people) {
     var all = places.length > old.length ? places : old;
     var before = all.map(function(k) {
       return cells[k] || null;
     });
-    var left = pick.chosen.slice();
+    var left = people.slice();
     all.forEach(function(k) {
       var at = places.indexOf(k) === -1 ? -1 : left.indexOf(cells[k]);
       if (at !== -1) left.splice(at, 1);
@@ -7115,11 +7158,6 @@ else if (typeof exports === 'object'){
     clearSlotReplies(all.filter(function(k, i) {
       return (cells[k] || null) !== before[i];
     }));
-    ui.copyStatus = "";
-    ui.copyFallbackText = "";
-    saveState();
-    closeSlotModal();
-    render();
   }
   function markAbsent(personId, date) {
     if (!isMemberAwayOnDate(personId, date)) {
@@ -7199,6 +7237,7 @@ else if (typeof exports === 'object'){
       var id = btn.getAttribute("data-tick-member");
       var at = pick.chosen.indexOf(id);
       pick.full = false;
+      pick.sure = "";
       if (at !== -1) pick.chosen.splice(at, 1);
       else if (pick.chosen.length < pick.need) pick.chosen.push(id);
       else if (pick.need === 1) pick.chosen = [id];
@@ -7229,6 +7268,7 @@ else if (typeof exports === 'object'){
       var least = typeof info.serviceIndex === "number" ? 0 : 1;
       ui.slotPick.need = Math.max(least, Math.min(MAX_ROLE_SLOTS, ui.slotPick.need + by));
       ui.slotPick.full = false;
+      ui.slotPick.sure = "";
       renderSlotModal();
       var b = document.getElementById(by > 0 ? "need-more-btn" : "need-less-btn");
       if (b && b.disabled) b = document.getElementById(by > 0 ? "need-less-btn" : "need-more-btn");
