@@ -4956,9 +4956,11 @@ else if (typeof exports === 'object'){
     api("POST", "/api/auth/reset", { token: auth.resetToken, password: pw }).then(function(r) {
       if (r.ok) {
         auth.resetToken = "";
-        auth.user = r.body.user;
+        auth.user = null;
         resetAppData();
-        routeForUser();
+        showAuth("login", "Your new password is saved. Please log in with it.", true);
+        var email = document.getElementById("login-email");
+        if (email) email.value = r.body.email || "";
       } else if (r.body.error === "bad_link") {
         showAuth("forgot", r.body.message);
       } else {
@@ -5850,6 +5852,7 @@ else if (typeof exports === 'object'){
         "Send it again": "再发一次",
         "No email?": "没有收到？",
         "You may not have an account yet.": "您可能还没有账户。",
+        "Your new password is saved. Please log in with it.": "新密码已保存。请用新密码登录。",
         "is waiting for approval.": "等待批准。",
         "Review": "查看",
         "If this email has an account, we have sent a link. Open the email and tap the link to choose a new password.": "如果这个电邮有账户，我们已寄出链接。请打开电邮，点链接设定新密码。",
@@ -10749,14 +10752,12 @@ else if (typeof exports === 'object'){
     if (!user || user.status === "disabled") return bad;
     const salt = randomBytes(16);
     await env.DB.batch([
-      env.DB.prepare("UPDATE coordinators SET pw_hash = ?, pw_salt = ?, must_change_pw = 0, last_login_at = ? WHERE id = ?").bind(await hashPassword(password, salt), toB64(salt), now, user.id),
+      env.DB.prepare("UPDATE coordinators SET pw_hash = ?, pw_salt = ?, must_change_pw = 0 WHERE id = ?").bind(await hashPassword(password, salt), toB64(salt), user.id),
       env.DB.prepare("DELETE FROM sessions WHERE coordinator_id = ?").bind(user.id),
       env.DB.prepare("DELETE FROM login_attempts WHERE email = ?").bind(user.email)
     ]);
     await log(env.DB, user.id, "password_reset", "by email link");
-    const cookie = await startSession(env.DB, user.id, request);
-    const fresh = await env.DB.prepare("SELECT * FROM coordinators WHERE id = ?").bind(user.id).first();
-    return json({ user: publicProfile(fresh) }, 200, { "set-cookie": cookie });
+    return json({ ok: true, email: user.email }, 200, { "set-cookie": sessionCookie("", 0, request) });
   }
   async function newRecoveryCode(request, env) {
     const g = await requireActive(request, env);
