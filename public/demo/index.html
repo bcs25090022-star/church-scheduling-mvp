@@ -10156,7 +10156,7 @@ else if (typeof exports === 'object'){
 
   // ../church-scheduling-mvp/src/mail.js
   function mailReady(env) {
-    return env.DEV_MAIL === "1" || !!(env.SMTP_USER && env.SMTP_PASS);
+    return env.DEV_MAIL === "1" || !!env.MAIL_URL || !!(env.SMTP_USER && env.SMTP_PASS);
   }
   function b64(s) {
     return btoa(String.fromCharCode.apply(null, new TextEncoder().encode(s)));
@@ -10169,6 +10169,15 @@ else if (typeof exports === 'object'){
     if (env.DEV_MAIL === "1") {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS dev_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, to_addr TEXT, subject TEXT, body TEXT)").run();
       await env.DB.prepare("INSERT INTO dev_outbox (at, to_addr, subject, body) VALUES (?, ?, ?, ?)").bind((/* @__PURE__ */ new Date()).toISOString(), to, subject, text).run();
+      return;
+    }
+    if (env.MAIL_URL) {
+      const link = (text.match(/https?:\/\/\S+#reset=[0-9a-f]{64}/) || [""])[0];
+      const res = await fetch(env.MAIL_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to, link }), redirect: "follow" });
+      const out = await res.json().catch(function() {
+        return {};
+      });
+      if (!res.ok || !out.ok) throw new Error("mail script answered " + res.status);
       return;
     }
     const host = env.SMTP_HOST || "smtp.gmail.com";
