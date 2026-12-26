@@ -1,6 +1,6 @@
 import { handleClick, onClick, onClickWhen } from '../app/clicks.js';
 import { render } from '../app/render.js';
-import { submitForcedChange, submitForgot, submitForgotMail, submitLogin, submitReset, submitSignup } from '../auth/forms.js';
+import { submitForcedChange, submitForgot, submitLogin, submitSignup } from '../auth/forms.js';
 import { auth } from '../auth/session.js';
 import { linkRosters } from '../core/config.js';
 import { clampCap } from '../core/format.js';
@@ -36,8 +36,6 @@ export function init5() {
       'signup-form': submitSignup,
       'change-form': submitForcedChange,
       'forgot-form': submitForgot,
-      'forgot-mail-form': submitForgotMail,
-      'reset-form': submitReset,
       'profile-form': submitProfile,
       'password-form': submitPassword,
       'code-form': submitNewCode
