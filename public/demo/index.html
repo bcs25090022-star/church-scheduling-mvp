@@ -2079,6 +2079,9 @@ body.page-profile .nav-tabs { display: none !important; }
 .start-upcoming .pub-svc { padding: 6px 0; }
 .start-day { font-weight: 800; margin: 2px 0 4px; }
 .notice-banner { border: 2px solid var(--warn-border); background: var(--warn-bg); color: var(--text); border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; }
+.approval-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; border: 2px solid var(--warn-border); background: var(--warn-bg); color: var(--text); border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; }
+.approval-box p { margin: 0; flex: 1 1 200px; overflow-wrap: anywhere; }
+.approval-box[hidden], body.auth-mode .approval-box { display: none; }
 .notice-banner b { display: block; margin-bottom: 2px; }
 .start-back { margin: 14px 2px 0; }
 .signin-back { align-self: flex-start; }
@@ -2164,6 +2167,7 @@ body.vol-limited .nav-tab.vtab:not([data-route="my-dates"]) { display: none !imp
   <main class="main-wrap">
 
     <div id="auth-view"></div>
+    <div id="approval-box" class="approval-box" role="status" hidden></div>
     <div id="app-view"></div>
   </main>
 
@@ -5186,6 +5190,63 @@ else if (typeof exports === 'object'){
     }
   });
 
+  // ../church-scheduling-mvp/public/js/ui/approval-box.js
+  function isCoordinator() {
+    return !!(auth.user && auth.user.isAdmin) && !vol.active && !document.body.classList.contains("auth-mode");
+  }
+  function setWaiting(list) {
+    checkedAt = Date.now();
+    waiting = (list || []).filter(function(c) {
+      return c.status === "pending";
+    });
+    draw();
+  }
+  function draw() {
+    var box = document.getElementById("approval-box");
+    if (!box) return;
+    var show2 = isCoordinator() && waiting.length > 0 && window.location.hash !== "#coordinators";
+    box.hidden = !show2;
+    var html = !show2 ? "" : "<p>" + (waiting.length === 1 ? "<strong>" + escapeHtml(waiting[0].fullName) + "</strong> <span>is waiting for approval.</span>" : "<strong>" + waiting.length + " people are waiting for approval.</strong>") + '</p><a href="#coordinators" class="btn btn-primary btn-sm">Review</a>';
+    if (box.getAttribute("data-shown") === html) return;
+    box.setAttribute("data-shown", html);
+    box.innerHTML = html;
+  }
+  function resetApprovalBox() {
+    waiting = [];
+    checkedAt = 0;
+  }
+  function updateApprovalBox() {
+    var id = auth.user ? auth.user.id : null;
+    draw();
+    if (!isCoordinator() || Date.now() - checkedAt < CHECK_MS) return;
+    checkedAt = Date.now();
+    api("GET", "/api/coordinators").then(function(r) {
+      if (r.ok && auth.user && auth.user.id === id) setWaiting(r.body.coordinators);
+    }).catch(function() {
+    });
+  }
+  function init14() {
+    setInterval(function() {
+      if (!document.hidden) updateApprovalBox();
+    }, CHECK_MS);
+    document.addEventListener("visibilitychange", function() {
+      if (!document.hidden) updateApprovalBox();
+    });
+  }
+  var CHECK_MS, waiting, checkedAt;
+  var init_approval_box = __esm({
+    "../church-scheduling-mvp/public/js/ui/approval-box.js"() {
+      init_resp();
+      init_session();
+      init_api();
+      init_format();
+      init_volunteer_data();
+      CHECK_MS = 6e4;
+      waiting = [];
+      checkedAt = 0;
+    }
+  });
+
   // ../church-scheduling-mvp/public/js/screens/coordinators.js
   function loadAdminData() {
     if (auth.loadingAdmin) return;
@@ -5204,6 +5265,7 @@ else if (typeof exports === 'object'){
         return;
       }
       auth.coordinators = rs[0].body.coordinators || [];
+      setWaiting(auth.coordinators);
       auth.activity = rs[1].ok ? rs[1].body.activity || [] : [];
       if (ui.route === "coordinators") render();
     }).catch(function() {
@@ -5330,6 +5392,7 @@ else if (typeof exports === 'object'){
       init_api();
       init_format();
       init_state();
+      init_approval_box();
       init_start();
       ACTION_WORDS = {
         signup: "created an account",
@@ -5787,6 +5850,8 @@ else if (typeof exports === 'object'){
         "Send it again": "再发一次",
         "No email?": "没有收到？",
         "You may not have an account yet.": "您可能还没有账户。",
+        "is waiting for approval.": "等待批准。",
+        "Review": "查看",
         "If this email has an account, we have sent a link. Open the email and tap the link to choose a new password.": "如果这个电邮有账户，我们已寄出链接。请打开电邮，点链接设定新密码。",
         "Nothing there? Look in Spam, and check that the email above is spelled correctly. The link works once, for 30 minutes.": "没有收到？请查看垃圾邮件，并检查上面的电邮是否正确。链接只能用一次，30 分钟内有效。",
         "We could not send the email right now. Please try again later.": "现在无法寄出电邮。请稍后再试。",
@@ -5958,8 +6023,7 @@ else if (typeof exports === 'object'){
         "Not needed": "不需要",
         "Different from the usual Sunday": "和平常主日不同",
         "Save for this day": "只保存这一天",
-        "Save for every Sunday": "保存为每个主日",
-        "Both services on a day need the same number. A Sunday with its own number keeps it.": "同一天的两堂崇拜人数相同。已单独设定人数的主日不变。",
+        "Both services on this day need the same number.": "这一天的两堂崇拜人数相同。",
         "Before you confirm, tap a date to set how many people you need.": "确认前，请先点选日期设定所需人数。",
         "Enter a number from 0 to 30.": "请输入 0 到 30 的数字。",
         "Every Sunday needs at least 1. For 0, use Save for this day.": "每个主日至少需要 1 人。若要设为 0，请点“只保存这一天”。",
@@ -6141,6 +6205,9 @@ else if (typeof exports === 'object'){
         }],
         [/^(\d+) of (\d+) roles filled(, .*)?$/, function(a, b, c) {
           return "已安排 " + a + " / " + b + " 个岗位" + (c ? "，" + zhOf(c.slice(2)) : "");
+        }],
+        [/^(\d+) people are waiting for approval\.$/, function(n) {
+          return "有 " + n + " 人等待批准。";
         }],
         [/^(\d+) away$/, function(n) {
           return n + " 人不在";
@@ -6972,6 +7039,7 @@ else if (typeof exports === 'object'){
     clearTimeout(sync.timer);
     setState(createEmptyState());
     auth.coordinators = null;
+    resetApprovalBox();
     auth.activity = null;
     auth.newCode = null;
     auth.profileMsg = null;
@@ -7019,6 +7087,7 @@ else if (typeof exports === 'object'){
       init_state();
       init_sync();
       init_start();
+      init_approval_box();
       init_slot_editor();
       auth = {
         user: null,
@@ -7570,13 +7639,10 @@ else if (typeof exports === 'object'){
     });
     var head = '<h3 id="needs-heading" class="needs-head"><button type="button" id="open-needs-btn" aria-expanded="' + !!open + '"><span><span class="panel-title">People needed</span>' + (own ? '<span class="panel-sub">Different from the usual Sunday</span>' : "") + '</span><svg class="needs-arrow" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>';
     if (!open) return '<section class="panel needs-panel" aria-labelledby="needs-heading">' + head + "</section>";
-    var btn = function(id, cls, forWhat, label) {
-      return '<button type="button" class="btn ' + cls + '" id="' + id + '">' + (open.warn && open.warnFor === forWhat ? "Save anyway" : label) + "</button>";
-    };
     return '<section class="panel needs-panel" aria-labelledby="needs-heading">' + head + '<ul class="needs-rows">' + getRoles().map(function(r) {
       var id = "need-" + r.id;
       return '<li class="needs-row"><label for="' + id + '">' + renderRoleIcon(r.icon) + "<span>" + escapeHtml(r.name) + '</span></label><div class="stepper"><button type="button" class="btn btn-secondary" data-step="-1" data-step-for="' + id + '" aria-label="One less ' + escapeHtml(r.name) + '">−</button><input id="' + id + '" data-need="' + r.id + '" class="input" type="number" inputmode="numeric" min="0" max="' + MAX_ROLE_SLOTS + '" step="1" value="' + escapeHtml(open.values[r.id]) + '" /><button type="button" class="btn btn-secondary" data-step="1" data-step-for="' + id + '" aria-label="One more ' + escapeHtml(r.name) + '">+</button></div>' + (open.bad === r.id ? '<span class="field-msg" role="alert">' + open.badText + "</span>" : "") + "</li>";
-    }).join("") + "</ul>" + addRoleHtml(open.add) + (open.warn ? '<div class="form-msg" role="alert">' + escapeHtml(open.warn) + "</div>" : "") + '<div class="coord-actions">' + btn("save-day-btn", "btn-primary", "day", "Save for this day") + btn("save-needs-btn", "btn-secondary", "all", "Save for every Sunday") + '<button type="button" class="btn btn-quiet" id="close-needs-btn">Cancel</button></div><p class="form-note">Both services on a day need the same number. A Sunday with its own number keeps it.</p></section>';
+    }).join("") + "</ul>" + addRoleHtml(open.add) + (open.warn ? '<div class="form-msg" role="alert">' + escapeHtml(open.warn) + "</div>" : "") + '<div class="coord-actions"><button type="button" class="btn btn-primary" id="save-day-btn">' + (open.warn ? "Save anyway" : "Save for this day") + '</button><button type="button" class="btn btn-quiet" id="close-needs-btn">Cancel</button></div><p class="form-note">Both services on this day need the same number.</p></section>';
   }
   function addRoleHtml(add) {
     if (!add) return '<button type="button" class="role-chip role-chip--add" id="needs-add-role-btn">+ Add a role</button>';
@@ -7613,7 +7679,7 @@ else if (typeof exports === 'object'){
     }
   }
   function openNeeds(roleId) {
-    if (!ui.roleNeeds) ui.roleNeeds = { date: ui.calDate, values: valuesFor(ui.calDate), bad: null, badText: "", warn: "", warnFor: "", sure: null, add: null };
+    if (!ui.roleNeeds) ui.roleNeeds = { date: ui.calDate, values: valuesFor(ui.calDate), bad: null, badText: "", warn: "", sure: null, add: null };
     render();
     var b = document.getElementById("open-needs-btn");
     if (b) b.focus({ preventScroll: true });
@@ -7626,19 +7692,18 @@ else if (typeof exports === 'object'){
     var b = document.getElementById("open-needs-btn");
     if (b) b.focus();
   }
-  function saveNeeds(forWhat) {
+  function saveNeeds() {
     var open = ui.roleNeeds;
     if (!open) return;
-    var least = forWhat === "day" ? 0 : 1;
     var counts = {};
     var bad = getRoles().find(function(r) {
       var v = String(open.values[r.id]).trim();
       counts[r.id] = /^\d+$/.test(v) ? Number(v) : -1;
-      return counts[r.id] < least || counts[r.id] > MAX_ROLE_SLOTS;
+      return counts[r.id] < 0 || counts[r.id] > MAX_ROLE_SLOTS;
     });
     open.bad = bad ? bad.id : null;
     if (bad) {
-      open.badText = counts[bad.id] === 0 ? "Every Sunday needs at least 1. For 0, use Save for this day." : "Enter a number from " + least + " to " + MAX_ROLE_SLOTS + ".";
+      open.badText = "Enter a number from 0 to " + MAX_ROLE_SLOTS + ".";
       open.warn = "";
       open.sure = null;
       render();
@@ -7648,8 +7713,7 @@ else if (typeof exports === 'object'){
     }
     var newNeed = function(date, sid, roleId) {
       if (sid.indexOf("e:") === 0 || !(roleId in counts)) return null;
-      if (date === open.date) return counts[roleId];
-      return forWhat === "all" && dayCountOf(state, date, sid, roleId) === null ? counts[roleId] : null;
+      return date === open.date ? counts[roleId] : null;
     };
     var smaller = [];
     eachRoster(function(cells, month, published) {
@@ -7684,23 +7748,13 @@ else if (typeof exports === 'object'){
         if (names.indexOf(n) === -1) names.push(n);
       });
     });
-    var key = forWhat + JSON.stringify(counts);
+    var key = JSON.stringify(counts);
     if (names.length && open.sure !== key) {
       open.sure = key;
-      open.warnFor = forWhat;
       open.warn = "This takes " + names.join(", ") + " off the roster for some services. Tap Save anyway to confirm.";
       render();
-      keepInView(document.getElementById(forWhat === "day" ? "save-day-btn" : "save-needs-btn"));
+      keepInView(document.getElementById("save-day-btn"));
       return;
-    }
-    if (forWhat === "all") {
-      state.roleCounts = {};
-      getRoles().forEach(function(r) {
-        if (r.id.indexOf("c_") !== 0 && counts[r.id] !== 1) state.roleCounts[r.id] = counts[r.id];
-      });
-      state.customRoles = customRolesOf(state).map(function(r) {
-        return Object.assign({}, r, { slotsPerService: counts[r.id] });
-      });
     }
     var day = {};
     getRoles().forEach(function(r) {
@@ -7740,12 +7794,7 @@ else if (typeof exports === 'object'){
     });
     onClick("#needs-save-role-btn", addRoleHere);
     onClick("#close-needs-btn", closeNeeds);
-    onClick("#save-day-btn", function() {
-      saveNeeds("day");
-    });
-    onClick("#save-needs-btn", function() {
-      saveNeeds("all");
-    });
+    onClick("#save-day-btn", saveNeeds);
     onClick("[data-change-need]", function(btn) {
       openNeeds(btn.getAttribute("data-change-need"));
     });
@@ -7763,7 +7812,7 @@ else if (typeof exports === 'object'){
     document.addEventListener("keydown", function(e) {
       if (e.key === "Enter" && !e.isComposing && e.target.getAttribute && e.target.getAttribute("data-need")) {
         e.preventDefault();
-        saveNeeds("day");
+        saveNeeds();
       }
       if (e.key === "Enter" && !e.isComposing && e.target.id === "needs-role-name") {
         e.preventDefault();
@@ -9322,6 +9371,7 @@ else if (typeof exports === 'object'){
       return;
     }
     updateMenu();
+    updateApprovalBox();
     if (window.location.hash === "#replies" || window.location.hash === "#availability") {
       ui.route = "availability";
       syncNavTabs();
@@ -9349,6 +9399,7 @@ else if (typeof exports === 'object'){
       init_volunteer_data();
       init_availability();
       init_volunteer();
+      init_approval_box();
       init_menu();
       init_slot_editor();
       init_router();
@@ -9949,6 +10000,7 @@ else if (typeof exports === 'object'){
       init_roster();
       init_start();
       init_volunteer();
+      init_approval_box();
       init_calendar();
       init_church_year();
       init_clock_picker();
@@ -9971,6 +10023,7 @@ else if (typeof exports === 'object'){
       init11();
       init12();
       init13();
+      init14();
       initFeedback();
       startApp();
       if (curLang === "zh") translateNode(document.body);
@@ -11663,7 +11716,7 @@ else if (typeof exports === 'object'){
   };
 
   // shim_demo.js
-  var KEY = "css-demo-v1";
+  var KEY = "css-demo-v2";
   var load = () => {
     try {
       return JSON.parse(localStorage.getItem(KEY));
@@ -11790,6 +11843,10 @@ else if (typeof exports === 'object'){
     if (load()) return;
     const post = (p, b, m) => call(p, { method: m || "POST", body: JSON.stringify(b) });
     await post("/api/auth/signup", { fullName: "Test Coordinator", email: "test@example.com", phone: "012-345 6789", churchRole: "Coordinator", services: [0, 1], password: "test12345" });
+    const mine = { ...jar };
+    jar = {};
+    await post("/api/auth/signup", { fullName: "Sarah Lim", email: "sarah@example.com", phone: "011-2345 6789", churchRole: "Church helper", services: [0], password: "test12345" });
+    jar = mine;
     const R = ["lit", "pt", "sr", "us", "av"];
     const G = ["Youth", "Young adults", "Young parents", "Adults", "Senior adults"];
     const N = ["Joseph Wong", "Mary Tan", "Peter Lau", "Grace Ling", "David Ngu", "Ruth Lee", "Daniel Ting", "Hannah Sia", "Susan Lim", "Aaron Hii", "Lydia Kong", "Caleb Yii", "Naomi Chan", "Joel Tiong", "Rachel Wee", "Simon Ling", "Eunice Lau", "Philip Ting", "Joanna Ngu", "Mark Sia"];

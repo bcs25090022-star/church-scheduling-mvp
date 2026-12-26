@@ -9,8 +9,8 @@ import { customRolesOf, dayCountOf, isSunday, MAX_CUSTOM_ROLES, MAX_ROLE_NAME, M
 import { renderRoleIcon } from '../ui/church-year.js';
 import { isSaving, keepInView, savingButton, startSaving } from '../ui/feedback.js';
 
-// Roster page: how many people each role needs, for the Sunday that was tapped or for every Sunday
-// (team testing, 23 and 26 Dec 2026).
+// Roster page: how many people each role needs, for the Sunday that was tapped
+// (team testing, 23 to 27 Dec 2026).
 // It is here, not on Members, because the roster needs a number and a member does not.
 
 // ---------- every saved month ----------
@@ -50,9 +50,6 @@ export function roleNeedsHtml(date) {
     '<svg class="needs-arrow" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>' +
   '</button></h3>';
   if (!open) return '<section class="panel needs-panel" aria-labelledby="needs-heading">' + head + '</section>';
-  var btn = function (id, cls, forWhat, label) {
-    return '<button type="button" class="btn ' + cls + '" id="' + id + '">' + (open.warn && open.warnFor === forWhat ? 'Save anyway' : label) + '</button>';
-  };
   return '<section class="panel needs-panel" aria-labelledby="needs-heading">' + head +
     '<ul class="needs-rows">' + getRoles().map(function (r) {
       var id = 'need-' + r.id;
@@ -65,9 +62,9 @@ export function roleNeedsHtml(date) {
         (open.bad === r.id ? '<span class="field-msg" role="alert">' + open.badText + '</span>' : '') + '</li>';
     }).join('') + '</ul>' + addRoleHtml(open.add) +
     (open.warn ? '<div class="form-msg" role="alert">' + escapeHtml(open.warn) + '</div>' : '') +
-    '<div class="coord-actions">' + btn('save-day-btn', 'btn-primary', 'day', 'Save for this day') + btn('save-needs-btn', 'btn-secondary', 'all', 'Save for every Sunday') +
+    '<div class="coord-actions">' + '<button type="button" class="btn btn-primary" id="save-day-btn">' + (open.warn ? 'Save anyway' : 'Save for this day') + '</button>' +
     '<button type="button" class="btn btn-quiet" id="close-needs-btn">Cancel</button></div>' +
-    '<p class="form-note">Both services on a day need the same number. A Sunday with its own number keeps it.</p></section>';
+    '<p class="form-note">Both services on this day need the same number.</p></section>';
 }
 
 // "+ Add a role" under the numbers: the same roles as on Members
@@ -112,7 +109,7 @@ function addRoleHere() {
 }
 
 function openNeeds(roleId) {
-  if (!ui.roleNeeds) ui.roleNeeds = { date: ui.calDate, values: valuesFor(ui.calDate), bad: null, badText: '', warn: '', warnFor: '', sure: null, add: null };
+  if (!ui.roleNeeds) ui.roleNeeds = { date: ui.calDate, values: valuesFor(ui.calDate), bad: null, badText: '', warn: '', sure: null, add: null };
   render();
   var b = document.getElementById('open-needs-btn');
   if (b) b.focus({ preventScroll: true }); // not a number box: that would open the phone keyboard
@@ -126,20 +123,18 @@ function closeNeeds() {
   var b = document.getElementById('open-needs-btn'); if (b) b.focus();
 }
 
-// forWhat: 'day' (this date only) or 'all' (the usual number for every Sunday)
-function saveNeeds(forWhat) {
+function saveNeeds() {
   var open = ui.roleNeeds;
   if (!open) return;
-  var least = forWhat === 'day' ? 0 : 1;
   var counts = {};
   var bad = getRoles().find(function (r) {
     var v = String(open.values[r.id]).trim();
     counts[r.id] = /^\d+$/.test(v) ? Number(v) : -1;
-    return counts[r.id] < least || counts[r.id] > MAX_ROLE_SLOTS;
+    return counts[r.id] < 0 || counts[r.id] > MAX_ROLE_SLOTS;
   });
   open.bad = bad ? bad.id : null;
   if (bad) {
-    open.badText = counts[bad.id] === 0 ? 'Every Sunday needs at least 1. For 0, use Save for this day.' : 'Enter a number from ' + least + ' to ' + MAX_ROLE_SLOTS + '.';
+    open.badText = 'Enter a number from 0 to ' + MAX_ROLE_SLOTS + '.';
     open.warn = ''; open.sure = null;
     render();
     var inp = document.getElementById('need-' + bad.id); if (inp) inp.focus();
@@ -148,8 +143,7 @@ function saveNeeds(forWhat) {
   // The new number for a role in a regular service, or null when it does not change
   var newNeed = function (date, sid, roleId) {
     if (sid.indexOf('e:') === 0 || !(roleId in counts)) return null;
-    if (date === open.date) return counts[roleId];
-    return forWhat === 'all' && dayCountOf(state, date, sid, roleId) === null ? counts[roleId] : null;
+    return date === open.date ? counts[roleId] : null;
   };
   // Every role with more places than it will need: who stays, and who comes off
   var smaller = [];
@@ -168,18 +162,13 @@ function saveNeeds(forWhat) {
   });
   var names = [];
   smaller.forEach(function (x) { x.off.forEach(function (id) { var n = getMemberById(id).name; if (names.indexOf(n) === -1) names.push(n); }); });
-  var key = forWhat + JSON.stringify(counts);
+  var key = JSON.stringify(counts);
   if (names.length && open.sure !== key) {
-    open.sure = key; open.warnFor = forWhat;
+    open.sure = key;
     open.warn = 'This takes ' + names.join(', ') + ' off the roster for some services. Tap Save anyway to confirm.';
     render();
-    keepInView(document.getElementById(forWhat === 'day' ? 'save-day-btn' : 'save-needs-btn'));
+    keepInView(document.getElementById('save-day-btn'));
     return;
-  }
-  if (forWhat === 'all') {
-    state.roleCounts = {};
-    getRoles().forEach(function (r) { if (r.id.indexOf('c_') !== 0 && counts[r.id] !== 1) state.roleCounts[r.id] = counts[r.id]; });
-    state.customRoles = customRolesOf(state).map(function (r) { return Object.assign({}, r, { slotsPerService: counts[r.id] }); });
   }
   // Only a number that differs from the usual one is kept for the day; morning and evening are the same
   var day = {};
@@ -214,8 +203,7 @@ export function roleNeedsClicks() {
   });
   onClick('#needs-save-role-btn', addRoleHere);
   onClick('#close-needs-btn', closeNeeds);
-  onClick('#save-day-btn', function () { saveNeeds('day'); });
-  onClick('#save-needs-btn', function () { saveNeeds('all'); });
+  onClick('#save-day-btn', saveNeeds);
   // A role that is not needed that day: tap it to change the number
   onClick('[data-change-need]', function (btn) { openNeeds(btn.getAttribute('data-change-need')); });
   onClick('[data-step]', function (btn) {
@@ -230,7 +218,7 @@ export function roleNeedsClicks() {
     if (e.target.id === 'needs-role-name' && ui.roleNeeds && ui.roleNeeds.add) ui.roleNeeds.add.name = e.target.value;
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && !e.isComposing && e.target.getAttribute && e.target.getAttribute('data-need')) { e.preventDefault(); saveNeeds('day'); }
+    if (e.key === 'Enter' && !e.isComposing && e.target.getAttribute && e.target.getAttribute('data-need')) { e.preventDefault(); saveNeeds(); }
     if (e.key === 'Enter' && !e.isComposing && e.target.id === 'needs-role-name') { e.preventDefault(); addRoleHere(); }
   });
 }
