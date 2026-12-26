@@ -59,7 +59,46 @@ export function renderAuthForms() {
           '<button type="button" class="btn btn-secondary" id="logout-btn">Log out</button>' +
         '</div>' +
       '</section>';
-  } else if (m === 'forgot') {
+  } else if (m === 'forgot' && auth.emailReset) {
+    // Keep the email already typed on the log in page
+    var typed = document.getElementById('login-email');
+    if (typed && typed.value) auth.forgotEmail = typed.value.trim();
+    html =
+      '<section class="panel" aria-labelledby="auth-title">' +
+        '<h2 id="auth-title" class="panel-title">Forgot password</h2>' +
+        '<p class="panel-sub">Type the email you log in with. We will send you a link to choose a new password.</p>' +
+        '<form id="forgot-mail-form" class="auth-form" novalidate>' +
+          msgHtml(auth.message, auth.messageOk) +
+          '<div class="field"><label for="fm-email">Email</label><input id="fm-email" name="email" type="email" class="input" autocomplete="email" maxlength="120" value="' + escapeHtml(auth.forgotEmail) + '" required></div>' +
+          '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Sending…' : 'Email me a reset link') + '</button>' +
+          '<p class="form-note"><button type="button" class="link-btn" data-auth-mode="forgot-code">Use my recovery code</button></p>' +
+        '</form>' +
+      '</section>' +
+      '<button type="button" class="btn btn-secondary back-box" data-auth-mode="login">Back</button>';
+  } else if (m === 'forgot-sent') {
+    html =
+      '<section class="panel" aria-labelledby="auth-title">' +
+        '<h2 id="auth-title" class="panel-title">Check your email</h2>' +
+        '<p><strong>' + escapeHtml(auth.forgotEmail) + '</strong></p>' +
+        '<p>If this email has an account, we have sent a link. Open the email and tap the link to choose a new password.</p>' +
+        '<p class="panel-sub">Nothing there? Look in Spam, and check that the email above is spelled correctly. The link works once, for 30 minutes.</p>' +
+        '<p class="signup-hint" style="margin:12px 0;"><strong>No email?</strong> <span>You may not have an account yet.</span> <button type="button" class="link-btn" data-auth-mode="signup">Create an account</button></p>' +
+        '<button type="button" class="btn btn-secondary" data-auth-mode="forgot">Send it again</button>' +
+      '</section>' +
+      '<button type="button" class="btn btn-secondary back-box" data-auth-mode="login">Back to log in</button>';
+  } else if (m === 'reset') {
+    html =
+      '<section class="panel" aria-labelledby="auth-title">' +
+        '<h2 id="auth-title" class="panel-title">Choose a new password</h2>' +
+        '<form id="reset-form" class="auth-form" novalidate>' +
+          msgHtml(auth.message, auth.messageOk) +
+          '<div class="field"><label for="rs-new">New password</label><input id="rs-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8" required><span class="form-note">At least 8 characters.</span></div>' +
+          '<div class="field"><label for="rs-new2">Confirm new password</label><input id="rs-new2" name="newPassword2" type="password" class="input" autocomplete="new-password" required></div>' +
+          '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Saving…' : 'Save new password') + '</button>' +
+        '</form>' +
+      '</section>' +
+      '<button type="button" class="btn btn-secondary back-box" data-auth-mode="login">Back to log in</button>';
+  } else if (m === 'forgot' || m === 'forgot-code') {
     html =
       '<section class="panel" aria-labelledby="auth-title">' +
         '<h2 id="auth-title" class="panel-title">Forgot password</h2>' +
@@ -110,12 +149,44 @@ export function renderAuthForms() {
   box.innerHTML = '<div class="auth-wrap">' + html + '</div>';
 }
 
+// Forgot password by email: ask for the link
+export function submitForgotMail(form) {
+  auth.forgotEmail = form.email.value.trim();
+  if (auth.forgotEmail.indexOf('@') < 1) { showAuth('forgot', 'Please type your email.'); return; }
+  auth.busy = true; renderAuth();
+  api('POST', '/api/auth/forgot', { email: auth.forgotEmail }).then(function (r) {
+    if (r.ok) showAuth('forgot-sent');
+    else showAuth('forgot', r.body.message || 'Could not send. Please try again.');
+  }).catch(function () { showAuth('forgot', 'Could not reach the app. Check your internet connection.'); });
+}
+
+// The page opened by the link in the email
+export function submitReset(form) {
+  var pw = form.newPassword.value;
+  if (pw.length < 8) { showAuth('reset', 'Password must be at least 8 characters.'); return; }
+  if (pw !== form.newPassword2.value) { showAuth('reset', 'The two passwords do not match.'); return; }
+  auth.busy = true; renderAuth();
+  api('POST', '/api/auth/reset', { token: auth.resetToken, password: pw }).then(function (r) {
+    if (r.ok) {
+      auth.resetToken = '';
+      auth.user = r.body.user;
+      resetAppData();
+      routeForUser();
+    } else if (r.body.error === 'bad_link') {
+      showAuth('forgot', r.body.message);
+    } else {
+      showAuth('reset', r.body.message || 'Could not save. Please try again.');
+    }
+  }).catch(function () { showAuth('reset', 'Could not reach the app. Check your internet connection.'); });
+}
+
 export function submitForgot(form) {
   var data = { email: form.email.value.trim(), code: form.code.value.trim(), password: form.newPassword.value };
   var p2 = form.newPassword2.value;
   // Keep what was typed (except the passwords when they were the problem)
+  var mode = auth.mode;
   var keep = function (msg, keepPw) {
-    showAuth('forgot', msg);
+    showAuth(mode, msg);
     var f = document.getElementById('forgot-form');
     if (!f) return;
     f.email.value = data.email; f.code.value = data.code;
@@ -157,7 +228,7 @@ export function submitLogin(form) {
     if (r.ok) {
       auth.user = r.body.user;
       resetAppData();
-      if (!auth.user.hasRecoveryCode && !auth.user.mustChangePassword && auth.user.status === 'active') {
+      if (!auth.emailReset && !auth.user.hasRecoveryCode && !auth.user.mustChangePassword && auth.user.status === 'active') {
         // Accounts made before recovery codes: make one now and ask them to save it
         api('POST', '/api/profile/recovery-code', { currentPassword: password }).then(function (c) {
           if (c.ok) showCode(c.body.recoveryCode, 'Your account has no recovery code yet, so we made one for you.');

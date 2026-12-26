@@ -20,6 +20,9 @@ export var auth = {
   activity: null,
   loadingAdmin: false,
   adminMsg: null,
+  emailReset: false,    // the server can email reset links
+  resetToken: '',       // from the link in the email
+  forgotEmail: '',
   newCode: null,        // recovery code to show once, then forget
   confirmKey: null
 };
@@ -51,6 +54,7 @@ export function msgHtml(text, ok) {
 // --- moving between the sign-in screens and the app ---
 export function checkAuth() {
   return api('GET', '/api/auth/me').then(function (r) {
+    auth.emailReset = !!r.body.emailReset;
     if (r.status === 401) {
       auth.user = null;
       return volOrWelcome();
@@ -61,6 +65,11 @@ export function checkAuth() {
   }).catch(function () {
     showAuth('offline');
   });
+}
+
+// Opened from a personal link: find out only whether reset emails are on
+export function checkEmailReset() {
+  api('GET', '/api/auth/me').then(function (r) { auth.emailReset = !!r.body.emailReset; }).catch(function () {});
 }
 
 export function routeForUser() {
