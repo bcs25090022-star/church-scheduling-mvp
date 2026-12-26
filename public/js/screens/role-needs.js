@@ -4,9 +4,9 @@ import { escapeHtml } from '../core/format.js';
 import { getMemberById, getRoles, getRosterSlotKeys } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
 import { saveState } from '../core/sync.js';
-import { customRolesOf, MAX_ROLE_SLOTS } from '../shared/roster-rules.js';
+import { customRolesOf, MAX_CUSTOM_ROLES, MAX_ROLE_NAME, MAX_ROLE_SLOTS } from '../shared/roster-rules.js';
 import { renderRoleIcon } from '../ui/church-year.js';
-import { keepInView } from '../ui/feedback.js';
+import { isSaving, keepInView, savingButton, startSaving } from '../ui/feedback.js';
 
 // Roster page: how many people each role needs in a service (team testing, 23 Dec 2026).
 // It is here, not on Members, because the roster needs a number and a member does not.
@@ -54,10 +54,63 @@ export function roleNeedsHtml() {
           '<button type="button" class="btn btn-secondary" data-step="1" data-step-for="' + id + '" aria-label="One more ' + escapeHtml(r.name) + '">+</button>' +
         '</div>' +
         (open.bad === r.id ? '<span class="field-msg" role="alert">Enter a number from 1 to ' + MAX_ROLE_SLOTS + '.</span>' : '') + '</li>';
-    }).join('') + '</ul>' +
+    }).join('') + '</ul>' + addRoleHtml(open.add) +
     (open.warn ? '<div class="form-msg" role="alert">' + escapeHtml(open.warn) + '</div>' : '') +
     '<div class="coord-actions"><button type="button" class="btn btn-primary" id="save-needs-btn">' + (open.warn ? 'Save anyway' : 'Save') + '</button>' +
     '<button type="button" class="btn btn-secondary" id="close-needs-btn">Cancel</button></div></section>';
+}
+
+// "+ Add a role" under the numbers: the same roles as on Members
+function addRoleHtml(add) {
+  if (!add) return '<button type="button" class="role-chip role-chip--add" id="needs-add-role-btn">+ Add a role</button>';
+  return '<div class="role-box" role="group" aria-label="Add a role">' +
+    '<div class="field"><label for="needs-role-name">New role name</label><input id="needs-role-name" class="input" type="text" autocomplete="off" maxlength="' + MAX_ROLE_NAME + '" placeholder="e.g. Sunday School" value="' + escapeHtml(add.name) + '" />' +
+      (add.error ? '<span class="field-msg" role="alert">' + escapeHtml(add.error) + '</span>' : '') + '</div>' +
+    '<p class="form-note">Then choose who can do it on the <a href="#members">Members</a> page.</p>' +
+    '<div class="coord-actions">' + savingButton('role', 'button', 'id="needs-save-role-btn"', 'Add role') +
+      '<button type="button" class="btn btn-secondary" id="needs-close-role-btn">Close</button></div>' +
+  '</div>';
+}
+
+// Used here and on Members. Returns what is wrong, or '' once the role is added.
+export function addRole(typed) {
+  var name = typed.trim().replace(/\s+/g, ' ');
+  var own = customRolesOf(state);
+  var error = !name ? 'Enter a role name.'
+    : getRoles().some(function (r) { return r.name.toLowerCase() === name.toLowerCase(); }) ? 'This role is already in the list.'
+    : own.length >= MAX_CUSTOM_ROLES ? 'You can add up to 15 roles.' : '';
+  if (error) return error;
+  state.customRoles = own.concat([{ id: 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name.slice(0, MAX_ROLE_NAME), slotsPerService: 1 }]);
+  addEmptyPlaces();
+  saveState();
+  startSaving('role');
+  return '';
+}
+
+function addRoleHere() {
+  var open = ui.roleNeeds;
+  if (!open || !open.add) return;
+  if (!open.add.name.trim() && isSaving('role')) return; // a double tap: the first one is being saved
+  open.add.error = addRole(open.add.name);
+  if (!open.add.error) {
+    open.add.name = '';
+    // Numbers typed but not saved yet stay as they are
+    getRoles().forEach(function (r) { if (!(r.id in open.values)) open.values[r.id] = String(r.slotsPerService); });
+  }
+  render();
+  if (open.add.error) { var n = document.getElementById('needs-role-name'); if (n) n.focus(); }
+}
+
+// Opens the box and brings it into view (from the Sunday card or the popup)
+export function openNeeds(scroll) {
+  if (!ui.roleNeeds) {
+    var values = {};
+    getRoles().forEach(function (r) { values[r.id] = String(r.slotsPerService); });
+    ui.roleNeeds = { values: values, bad: null, warn: '', sure: null, add: null };
+  }
+  render();
+  var b = document.getElementById('open-needs-btn');
+  if (b) { b.focus({ preventScroll: true }); if (scroll) b.scrollIntoView({ block: 'start' }); } // not a number box: that would open the phone keyboard
 }
 
 function closeNeeds() {
@@ -110,13 +163,22 @@ function saveNeeds() {
 
 export function roleNeedsClicks() {
   onClick('#open-needs-btn', function () {
-    if (ui.roleNeeds) { closeNeeds(); return; }
-    var values = {};
-    getRoles().forEach(function (r) { values[r.id] = String(r.slotsPerService); });
-    ui.roleNeeds = { values: values, bad: null, warn: '', sure: null };
-    render();
-    var b = document.getElementById('open-needs-btn'); if (b) b.focus(); // not a number box: that would open the phone keyboard
+    if (ui.roleNeeds) closeNeeds(); else openNeeds();
   });
+  onClick('#needs-add-role-btn', function () {
+    if (!ui.roleNeeds) return;
+    ui.roleNeeds.add = { name: '', error: '' };
+    render();
+    var n = document.getElementById('needs-role-name'); if (n) n.focus();
+    keepInView(document.getElementById('needs-save-role-btn'));
+  });
+  onClick('#needs-close-role-btn', function () {
+    if (!ui.roleNeeds) return;
+    ui.roleNeeds.add = null;
+    render();
+    var b = document.getElementById('needs-add-role-btn'); if (b) b.focus();
+  });
+  onClick('#needs-save-role-btn', addRoleHere);
   onClick('#close-needs-btn', closeNeeds);
   onClick('#save-needs-btn', saveNeeds);
   onClick('[data-step]', function (btn) {
@@ -128,8 +190,10 @@ export function roleNeedsClicks() {
   document.addEventListener('input', function (e) {
     var id = e.target.getAttribute && e.target.getAttribute('data-need');
     if (id && ui.roleNeeds) ui.roleNeeds.values[id] = e.target.value;
+    if (e.target.id === 'needs-role-name' && ui.roleNeeds && ui.roleNeeds.add) ui.roleNeeds.add.name = e.target.value;
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.isComposing && e.target.getAttribute && e.target.getAttribute('data-need')) { e.preventDefault(); saveNeeds(); }
+    if (e.key === 'Enter' && !e.isComposing && e.target.id === 'needs-role-name') { e.preventDefault(); addRoleHere(); }
   });
 }

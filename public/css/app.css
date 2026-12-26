@@ -977,6 +977,7 @@ html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
 .stepper .input { text-align: center; appearance: textfield; -moz-appearance: textfield; }
 .stepper .input::-webkit-inner-spin-button { appearance: none; margin: 0; }
 .needs-head { margin: 0; }
+#open-needs-btn { scroll-margin-top: 24px; }
 .needs-head button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; letter-spacing: inherit; text-transform: none; cursor: pointer; }
 .needs-head .panel-title,
 .needs-head .panel-sub { display: block; margin: 0; }
@@ -1563,6 +1564,25 @@ html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
   font-size: 0.82rem;
   font-weight: 700;
 }
+
+/* Tick several people for one role */
+.pick-title { font-size: 1.02rem; margin-bottom: 4px; }
+.pick-row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pick-row .swap-btn > div { flex: 1; }
+.pick-row .swap-btn::before { content: ""; flex: none; width: 24px; height: 24px; border: 2px solid var(--border-strong); border-radius: 6px; background: var(--surface); }
+.pick-row .swap-btn[aria-pressed="true"] { border-color: var(--royal); background: var(--surface-alt); color: var(--text); }
+.pick-row .swap-btn[aria-pressed="true"]::before { border-color: var(--royal); background: var(--royal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E") center / 18px no-repeat; }
+.pick-foot { position: sticky; bottom: -22px; margin: 0 -18px -22px; padding: 12px 18px 16px; background: var(--surface); border-top: 2px solid var(--border); }
+.pick-foot p { margin: 0 0 10px; font-weight: 700; }
+.pick-foot .pick-full { color: var(--warn-text); }
+.pick-foot .coord-actions { margin: 0; }
+.link-btn { min-height: 44px; padding: 8px 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+[data-theme="dark"] .link-btn { color: var(--text); }
+.more-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 0; position: relative; }
+.more-line .link-btn { padding: 0; }
+.role-box .form-note a { color: inherit; }
+.card-body .more-line { margin-bottom: 8px; }
+.needs-rows ~ .role-chip--add { margin-top: 16px; }
 
 .swap-count {
   font-size: 0.9rem;

@@ -154,10 +154,10 @@ export function renderRosterScreen() {
             : '';
 
           var rightSide = !memberId
-            ? '<span class="slot-right" style="font-weight:700;font-size:0.88rem;">Assign</span>'
+            ? '<span class="slot-right" style="font-weight:700;font-size:0.88rem;white-space:nowrap;">Choose person</span>'
             : (warnings.length > 0
               ? '<span class="slot-right"><span class="warn-badge" title="' + escapeHtml(warnings.join('; ')) + '">! Check</span></span>'
-              : '<span class="slot-right" style="color:var(--text-muted);font-size:0.86rem;">Edit</span>');
+              : '<span class="slot-right" style="color:var(--text-muted);font-size:0.86rem;">Change</span>');
 
           out +=
             '<button type="button" class="' + btnClass + '" data-slot-key="' + escapeHtml(key) + '" aria-label="' + escapeHtml(roleLabel + ', ' + svcLabel + ', ' + formatShortSun(date) + ': ' + (member ? member.name : 'Not assigned')) + '">' +
@@ -200,6 +200,7 @@ export function renderRosterScreen() {
         '</div>' +
         '<div class="card-body">' +
           renderTowerWatermarkSvg(true) +
+          (isSundayIso(date) ? '<p class="more-line"><span>Need more roles or people?</span> <button type="button" class="link-btn" data-open-needs>Change for all Sundays</button></p>' : '') +
           '<div class="services-grid">' + servicesHtml + '</div>' +
         '</div>' +
       '</article>'
