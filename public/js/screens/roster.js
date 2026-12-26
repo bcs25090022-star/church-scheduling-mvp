@@ -1,3 +1,4 @@
+import { neededOn } from '../shared/roster-rules.js';
 import { onClick } from '../app/clicks.js';
 import { render } from '../app/render.js';
 import { SERVICES } from '../core/config.js';
@@ -172,7 +173,13 @@ export function renderRosterScreen() {
             '</div>' +
             rightSide +
           '</button>';
-      }).join('');
+      }).join('') + (svc.isEvent ? '' : getRoles().filter(function (r) { return neededOn(state, date, sIdx, r.id) === 0; }).map(function (r) {
+        // Set to 0 for this day: stays visible, so it can be changed back
+        return '<button type="button" class="slot-btn slot-btn--off" data-slot-key="' + escapeHtml(makeSlotKey(date, sIdx, r.id, 0)) + '" aria-label="' + escapeHtml(r.name + ', ' + svcLabel + ', ' + formatShortSun(date) + ': Not needed') + '">' +
+            '<div class="slot-left">' + renderRoleIcon(r.icon) + '<div><div class="slot-role">' + escapeHtml(r.name) + '</div><div class="slot-person">Not needed</div></div></div>' +
+            '<span class="slot-right"><span style="color:var(--text-muted);font-size:0.86rem;">Change</span></span>' +
+          '</button>';
+      }).join(''));
 
       return (
         '<div class="service-block">' +
@@ -198,7 +205,7 @@ export function renderRosterScreen() {
         '</div>' +
         '<div class="card-body">' +
           renderTowerWatermarkSvg(true) +
-          (isSundayIso(date) ? '<p class="more-line"><span>Need more roles or people?</span> <button type="button" class="link-btn" data-open-needs>Change for all Sundays</button></p>' : '') +
+          (isSundayIso(date) ? '<p class="more-line"><span>Tap a role to choose people or change how many you need.</span> <button type="button" class="link-btn" data-open-needs>Add a new role</button></p>' : '') +
           '<div class="services-grid">' + servicesHtml + '</div>' +
         '</div>' +
       '</article>'
@@ -250,8 +257,9 @@ export function renderRosterScreen() {
         ppSundays.map(function (d) {
           var lines = '';
           getRoles().forEach(function (role) {
-            for (var i = 0; i < role.slotsPerService; i++) {
-              var filled = SERVICES.every(function (_, sIdx) { return !!activeRoster.cells[makeSlotKey(d, sIdx, role.id, i)]; });
+            var most = Math.max.apply(null, SERVICES.map(function (_, sIdx) { return neededOn(state, d, sIdx, role.id); }));
+            for (var i = 0; i < most; i++) {
+              var filled = SERVICES.every(function (_, sIdx) { return i >= neededOn(state, d, sIdx, role.id) || !!activeRoster.cells[makeSlotKey(d, sIdx, role.id, i)]; });
               lines += '<span' + (filled ? '' : ' class="tbc"') + '></span>';
             }
           });

@@ -5,6 +5,7 @@ import { computeDutyCounts, computeSundayCounts, getMemberById, getPartners, get
 import { state, ui } from '../core/state.js';
 import { saveState } from '../core/sync.js';
 import { clearSlotReplies } from '../core/volunteer-data.js';
+import { MAX_ROLE_SLOTS } from '../shared/roster-rules.js';
 import { openNeeds } from '../screens/role-needs.js';
 
 // All the places of one role in one service, e.g. Usher 1 to Usher 3
@@ -13,7 +14,7 @@ function placesOf(slotKey) {
   var svc = getServicesForDate(info.date).find(function (x) { return x.sid === info.serviceIndex; });
   var rc = svc && svc.roles.find(function (r) { return r.role && r.role.id === info.roleId; });
   var keys = [];
-  for (var i = 0; i < (rc ? rc.count : 1); i++) keys.push(makeSlotKey(info.date, info.serviceIndex, info.roleId, i));
+  for (var i = 0; i < (rc ? rc.count : 0); i++) keys.push(makeSlotKey(info.date, info.serviceIndex, info.roleId, i));
   return keys;
 }
 
@@ -21,18 +22,25 @@ function peopleIn(keys) {
   return keys.map(function (k) { return state.roster.cells[k]; }).filter(function (id) { return id && getMemberById(id); });
 }
 
-// "Need more people?" opens the People needed box. Added services and events have their own numbers.
-function moreLinkHtml(info) {
-  if (typeof info.serviceIndex !== 'number') return '';
-  return '<p class="more-line"><span>Need more roles or people?</span> <button type="button" class="link-btn" data-open-needs>Change for all Sundays</button></p>';
+// How many people this role needs in this service, on this day only
+function needHtml(info, role, need) {
+  var regular = typeof info.serviceIndex === 'number';
+  return '<div class="need-box"><div><strong id="need-label">People needed</strong>' +
+      '<p class="panel-sub">Only for this service on this day.</p>' +
+      (regular && need !== role.slotsPerService ? '<p class="panel-sub">Usual number: ' + role.slotsPerService + '</p>' : '') + '</div>' +
+    '<div class="stepper" role="group" aria-labelledby="need-label">' +
+      '<button type="button" class="btn btn-secondary" id="need-less-btn" aria-label="One less person"' + (need <= (regular ? 0 : 1) ? ' disabled' : '') + '>−</button>' +
+      '<output id="need-now" class="need-now">' + need + '</output>' +
+      '<button type="button" class="btn btn-secondary" id="need-more-btn" aria-label="One more person"' + (need >= MAX_ROLE_SLOTS ? ' disabled' : '') + '>+</button>' +
+    '</div></div>';
 }
 
 // Slot Editor Modal
 export function openSlotModal(slotKey, triggerEl) {
   ui.editingSlotKey = slotKey;
   var places = placesOf(slotKey);
-  // More than one place: tick several people at once
-  ui.slotPick = places.length > 1 && state.roster ? { chosen: peopleIn(places), full: false } : null;
+  // One place: one tap picks the person. Any other number: tick people, then Save.
+  ui.slotPick = places.length !== 1 && state.roster ? { chosen: peopleIn(places), need: places.length, full: false } : null;
   ui.lastFocusedElement = triggerEl || document.activeElement;
   var modal = document.getElementById('slot-modal');
   modal.classList.remove('hidden');
@@ -134,8 +142,8 @@ function candidateHtml(c, isBest, attrs) {
 // A role with more than one place: tick everyone, then Save once
 function renderPickSeveral(slotKey, info, role) {
   var places = placesOf(slotKey);
-  var max = places.length;
   var pick = ui.slotPick;
+  var max = pick.need;
   document.getElementById('modal-title').textContent = role.name;
   document.getElementById('modal-sub').textContent = formatShortSun(info.date) + ' · ' + serviceLabelFor(info.date, info.serviceIndex);
 
@@ -152,10 +160,10 @@ function renderPickSeveral(slotKey, info, role) {
   var n = pick.chosen.length;
 
   document.getElementById('modal-body').innerHTML =
-    '<div><h3 class="pick-title">Choose up to ' + max + ' people</h3>' +
-      '<p class="panel-sub" style="margin:0;">Best matches are at the top. Amber names are absent, paused or already serving this Sunday.</p>' +
-      moreLinkHtml(info) + '</div>' +
-    (list.length ? '<div class="swap-list">' + list.map(function (c) {
+    needHtml(info, role, max) +
+    (max || n ? '<div><h3 class="pick-title">' + (max === 1 ? 'Choose 1 person' : 'Choose up to ' + max + ' people') + '</h3>' +
+      '<p class="panel-sub" style="margin:0;">Best matches are at the top. Amber names are absent, paused or already serving this Sunday.</p></div>' : '') +
+    (!max && !n ? '' : list.length ? '<div class="swap-list">' + list.map(function (c) {
       var id = c.member.id;
       return '<div class="pick-row">' +
         candidateHtml(c, c === best && !c.issues.length, 'data-tick-member="' + escapeHtml(id) + '" aria-pressed="' + (pick.chosen.indexOf(id) !== -1) + '"') +
@@ -163,24 +171,52 @@ function renderPickSeveral(slotKey, info, role) {
       '</div>';
     }).join('') + '</div>' : '<p style="color:var(--text-muted);">No volunteers have ' + escapeHtml(role.name) + ' ticked yet.</p>') +
     '<div class="pick-foot">' +
-      '<p role="status"' + (pick.full ? ' class="pick-full"' : '') + '>' + (pick.full ? 'All ' + max + ' places are taken. Tap a ticked name to remove it first.' : n + ' of ' + max + ' chosen') + '</p>' +
+      '<p role="status"' + (pick.full || n > max ? ' class="pick-full"' : '') + '>' +
+        (n > max ? 'Too many people ticked. Untick ' + (n - max) + '.'
+          : !max ? 'Not needed in this service'
+          : pick.full ? 'All places are taken. Tap + to add a place, or untick someone.'
+          : n + ' of ' + max + ' chosen') + '</p>' +
       '<div class="coord-actions"><button type="button" class="btn btn-primary" id="save-pick-btn">Save</button>' +
       '<button type="button" class="btn btn-secondary" id="cancel-pick-btn">Cancel</button></div>' +
     '</div>';
 }
 
+// Remember the number for this service on this day. The usual number is not saved twice.
+function saveNeed(info, role, need) {
+  if (typeof info.serviceIndex !== 'number') {
+    (state.events || []).forEach(function (e) {
+      if ('e:' + e.id !== info.serviceIndex) return;
+      (e.roles || []).forEach(function (x) { if (x.roleId === role.id) x.count = need; });
+    });
+    return;
+  }
+  var key = info.date + '|' + info.serviceIndex;
+  state.dayCounts = state.dayCounts || {};
+  var day = Object.assign({}, state.dayCounts[key]);
+  if (need === role.slotsPerService) delete day[role.id]; else day[role.id] = need;
+  if (Object.keys(day).length) state.dayCounts[key] = day; else delete state.dayCounts[key];
+}
+
 // People who stay keep their own place; new people fill the empty ones
 function savePick() {
-  if (!ui.slotPick || !state.roster) return;
+  var pick = ui.slotPick;
+  if (!pick || !state.roster || pick.chosen.length > pick.need) return;
+  var info = parseSlotKey(ui.editingSlotKey);
+  var cells = state.roster.cells;
+  var old = placesOf(ui.editingSlotKey);
+  if (pick.need !== old.length) saveNeed(info, getRoleById(info.roleId), pick.need);
   var places = placesOf(ui.editingSlotKey);
-  var left = ui.slotPick.chosen.slice(0, places.length);
-  var before = places.map(function (k) { return state.roster.cells[k] || null; });
-  places.forEach(function (k) {
-    var at = left.indexOf(state.roster.cells[k]);
-    if (at === -1) state.roster.cells[k] = null; else left.splice(at, 1);
+  var all = places.length > old.length ? places : old;
+  var before = all.map(function (k) { return cells[k] || null; });
+  var left = pick.chosen.slice();
+  all.forEach(function (k) {
+    var at = places.indexOf(k) === -1 ? -1 : left.indexOf(cells[k]);
+    if (at !== -1) left.splice(at, 1);
+    else if (places.indexOf(k) === -1) delete cells[k];
+    else cells[k] = null;
   });
-  places.forEach(function (k) { if (!state.roster.cells[k] && left.length) state.roster.cells[k] = left.shift(); });
-  clearSlotReplies(places.filter(function (k, i) { return (state.roster.cells[k] || null) !== before[i]; }));
+  places.forEach(function (k) { if (!cells[k] && left.length) cells[k] = left.shift(); });
+  clearSlotReplies(all.filter(function (k, i) { return (cells[k] || null) !== before[i]; }));
   ui.copyStatus = '';
   ui.copyFallbackText = '';
   saveState();
@@ -215,10 +251,9 @@ export function renderSlotModal() {
   var info = parseSlotKey(slotKey);
   var role = getRoleById(info.roleId);
   if (ui.slotPick) { renderPickSeveral(slotKey, info, role); return; }
-  var roleLabel = (role.slotsPerService > 1 || info.slotIndex > 0) ? role.name + ' #' + (info.slotIndex + 1) : role.name;
   var svcLabel = serviceLabelFor(info.date, info.serviceIndex);
 
-  document.getElementById('modal-title').textContent = roleLabel;
+  document.getElementById('modal-title').textContent = role.name;
   document.getElementById('modal-sub').textContent = formatShortSun(info.date) + ' · ' + svcLabel;
 
   var dutyCounts = computeDutyCounts(state.roster);
@@ -272,7 +307,7 @@ export function renderSlotModal() {
       }).join('');
 
   document.getElementById('modal-body').innerHTML =
-    currentHtml + moreLinkHtml(info) +
+    needHtml(info, role, 1) + currentHtml +
     '<div>' +
       '<h3 style="font-size:1.02rem;margin-bottom:4px;">' + (currentMemberId ? 'Swap with' : 'Choose person') + '</h3>' +
       '<p class="panel-sub" style="margin:0 0 10px;">Best matches are at the top. Amber names are absent, paused or already serving this Sunday.</p>' +
@@ -308,8 +343,11 @@ export function slotEditorClicks() {
     if (!pick || !state.roster) return;
     var id = btn.getAttribute('data-tick-member');
     var at = pick.chosen.indexOf(id);
-    pick.full = at === -1 && pick.chosen.length >= placesOf(ui.editingSlotKey).length;
-    if (at !== -1) pick.chosen.splice(at, 1); else if (!pick.full) pick.chosen.push(id);
+    pick.full = false;
+    if (at !== -1) pick.chosen.splice(at, 1);
+    else if (pick.chosen.length < pick.need) pick.chosen.push(id);
+    else if (pick.need === 1) pick.chosen = [id];
+    else pick.full = true;
     renderSlotModal();
     var again = document.querySelector('[data-tick-member="' + CSS.escape(id) + '"]');
     if (again) again.focus({ preventScroll: true });
@@ -325,11 +363,23 @@ export function slotEditorClicks() {
   });
   onClick('#save-pick-btn', savePick);
   onClick('#cancel-pick-btn', closeSlotModal);
-  // Popup and Sunday card: go to the People needed box
-  onClick('[data-open-needs]', function () {
-    if (ui.editingSlotKey) closeSlotModal();
-    openNeeds(true);
-  });
+  // How many people this role needs that day
+  var step = function (by) {
+    if (!state.roster) return;
+    var info = parseSlotKey(ui.editingSlotKey);
+    if (!ui.slotPick) ui.slotPick = { chosen: peopleIn(placesOf(ui.editingSlotKey)), need: 1, full: false };
+    var least = typeof info.serviceIndex === 'number' ? 0 : 1;
+    ui.slotPick.need = Math.max(least, Math.min(MAX_ROLE_SLOTS, ui.slotPick.need + by));
+    ui.slotPick.full = false;
+    renderSlotModal();
+    var b = document.getElementById(by > 0 ? 'need-more-btn' : 'need-less-btn');
+    if (b && b.disabled) b = document.getElementById(by > 0 ? 'need-less-btn' : 'need-more-btn');
+    if (b) b.focus({ preventScroll: true });
+  };
+  onClick('#need-less-btn', function () { step(-1); });
+  onClick('#need-more-btn', function () { step(1); });
+  // Sunday card: go to the People needed box and open "Add a role"
+  onClick('[data-open-needs]', function () { openNeeds(true, true); });
   // Modal: Clear this slot
   onClick('#modal-clear-slot-btn', function () {
     if (!ui.editingSlotKey || !state.roster) return;

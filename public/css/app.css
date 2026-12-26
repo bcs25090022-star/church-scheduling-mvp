@@ -1573,6 +1573,14 @@ html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
   font-weight: 700;
 }
 
+/* How many people a role needs on one day */
+.need-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.need-box .panel-sub { margin: 2px 0 0; }
+.need-box .stepper { grid-template-columns: 48px 60px 48px; }
+.need-now { display: grid; place-content: center; min-height: 48px; border: 2px solid var(--border-strong); border-radius: 12px; background: var(--surface); font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.slot-btn--off { border-style: dashed; }
+.slot-btn--off .slot-person, .slot-btn--off .slot-icon { color: var(--text-muted); }
+
 /* Tick several people for one role */
 .pick-title { font-size: 1.02rem; margin-bottom: 4px; }
 .pick-row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }

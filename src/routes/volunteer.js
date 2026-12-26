@@ -20,7 +20,7 @@ import { requireActive, ensureSchema } from './auth.js';
 import { json, nowIso, sameOrigin, getCookie, readJson } from '../lib/http.js';
 import { sha256Hex, randomBytes, toHex } from '../lib/crypto.js';
 import {
-  roleById, customRolesOf, OLD_ROLE, datesOf, allDaysOf, isSunday, slotKeysOf, servicesOf as sharedServicesOf
+  roleById, customRolesOf, dayCountOf, neededOn, OLD_ROLE, datesOf, allDaysOf, isSunday, slotKeysOf, servicesOf as sharedServicesOf
 } from '../../public/js/shared/roster-rules.js';
 
 export { datesOf };
@@ -166,7 +166,7 @@ async function loadAll(db) {
       const role = roleById(p.roleId, state);
       if (!role) return String(p.roleId).indexOf('c_') !== 0;
       const snap = state.publishedCells && state.publishedCells[p.date.slice(0, 7)];
-      return p.service.indexOf('e:') === 0 || p.slot < role.slotsPerService || !!(snap && s.slot_key in snap);
+      return p.service.indexOf('e:') === 0 || p.slot < neededOn(state, p.date, p.service, p.roleId) || !!(snap && s.slot_key in snap);
     }),
     away: (away.results || []).map(function (r) {
       const dates = JSON.parse(r.dates);
@@ -225,16 +225,19 @@ function sharedCells(st, month) {
 function sharedState(st, month) {
   const snap = st && st.published && st.published[month] && st.publishedCells && st.publishedCells[month];
   if (!snap) return st;
+  // Numbers set for one day, as they were at the last Publish
+  const days = { dayCounts: (st.publishedDayCounts && st.publishedDayCounts[month]) || {} };
   const used = {};
   Object.keys(snap).forEach(function (k) {
     const p = parseKey(k);
-    const n = p.service.indexOf('e:') === 0 ? 0 : p.slot + 1;
+    const n = p.service.indexOf('e:') === 0 || dayCountOf(days, p.date, p.service, p.roleId) !== null ? 0 : p.slot + 1;
     used[p.roleId] = Math.max(used[p.roleId] || 0, n);
   });
   const counts = {};
   Object.keys(used).forEach(function (id) { if (id.indexOf('c_') !== 0 && used[id] > 1) counts[id] = used[id]; });
   return Object.assign({}, st, {
     roleCounts: counts,
+    dayCounts: days.dayCounts,
     customRoles: customRolesOf(st).filter(function (r) { return r.id in used; })
       .map(function (r) { return Object.assign({}, r, { slotsPerService: used[r.id] || r.slotsPerService }); })
   });

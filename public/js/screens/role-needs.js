@@ -4,7 +4,7 @@ import { escapeHtml } from '../core/format.js';
 import { getMemberById, getRoles, getRosterSlotKeys } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
 import { saveState } from '../core/sync.js';
-import { customRolesOf, MAX_CUSTOM_ROLES, MAX_ROLE_NAME, MAX_ROLE_SLOTS } from '../shared/roster-rules.js';
+import { customRolesOf, dayCountOf, MAX_CUSTOM_ROLES, MAX_ROLE_NAME, MAX_ROLE_SLOTS } from '../shared/roster-rules.js';
 import { renderRoleIcon } from '../ui/church-year.js';
 import { isSaving, keepInView, savingButton, startSaving } from '../ui/feedback.js';
 
@@ -40,11 +40,12 @@ export function roleNeedsHtml() {
   var total = getRoles().reduce(function (n, r) { return n + r.slotsPerService; }, 0);
   // Closed until the arrow is tapped, so the calendar stays near the top
   var head = '<h2 id="needs-heading" class="needs-head"><button type="button" id="open-needs-btn" aria-expanded="' + !!open + '">' +
-    '<span><span class="panel-title">People needed</span><span class="panel-sub">' + total + ' people for each Sunday service</span></span>' +
+    '<span><span class="panel-title">People needed</span><span class="panel-sub">' + 'Usual number: ' + total + ' people for each Sunday service</span></span>' +
     '<svg class="needs-arrow" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>' +
   '</button></h2>';
   if (!open) return '<section class="panel" aria-labelledby="needs-heading">' + head + '</section>';
   return '<section class="panel" aria-labelledby="needs-heading">' + head +
+    '<p class="form-note">To change one day only, tap the role on that day.</p>' +
     '<ul class="needs-rows">' + getRoles().map(function (r) {
       var id = 'need-' + r.id;
       return '<li class="needs-row"><label for="' + id + '">' + renderRoleIcon(r.icon) + '<span>' + escapeHtml(r.name) + '</span></label>' +
@@ -102,13 +103,19 @@ function addRoleHere() {
 }
 
 // Opens the box and brings it into view (from the Sunday card or the popup)
-export function openNeeds(scroll) {
+export function openNeeds(scroll, addRoleToo) {
   if (!ui.roleNeeds) {
     var values = {};
     getRoles().forEach(function (r) { values[r.id] = String(r.slotsPerService); });
     ui.roleNeeds = { values: values, bad: null, warn: '', sure: null, add: null };
   }
+  if (addRoleToo && !ui.roleNeeds.add) ui.roleNeeds.add = { name: '', error: '' };
   render();
+  if (addRoleToo) {
+    var n = document.getElementById('needs-role-name');
+    if (n) { n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'center' }); }
+    return;
+  }
   var b = document.getElementById('open-needs-btn');
   if (b) { b.focus({ preventScroll: true }); if (scroll) b.scrollIntoView({ block: 'start' }); } // not a number box: that would open the phone keyboard
 }
@@ -132,7 +139,8 @@ function saveNeeds() {
     return;
   }
   // A smaller number warns first if it takes someone off a roster
-  var gone = function (k) { var p = k.split('|'); return p[1].indexOf('e:') !== 0 && counts[p[2]] && Number(p[3]) >= counts[p[2]]; };
+  // (a day with its own number keeps it)
+  var gone = function (k) { var p = k.split('|'); return p[1].indexOf('e:') !== 0 && dayCountOf(state, p[0], p[1], p[2]) === null && counts[p[2]] && Number(p[3]) >= counts[p[2]]; };
   var names = [];
   eachRoster(function (cells, month, published) {
     if (published) return;

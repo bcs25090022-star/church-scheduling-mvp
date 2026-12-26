@@ -1,6 +1,8 @@
 import { SERVICES } from './config.js';
 import { formatMonthTitle, formatShortSun, getSundaysOfMonth } from './format.js';
 import { allDaysOfMonth, getMemberById, getRosterDates, getServicesForDate, isSundayIso, makeSlotKey, getRoles } from './rules.js';
+import { state } from './state.js';
+import { neededOn } from '../shared/roster-rules.js';
 import { inEnglish } from '../i18n/zh.js';
 import { getLiturgicalInfo } from '../ui/church-year.js';
 
@@ -86,13 +88,17 @@ function buildRosterPdfInEnglish(roster) {
   });
   var body = [];
   getRoles().forEach(function (role) {
-    for (var i = 0; i < role.slotsPerService; i++) {
-      var row = [role.name + (role.slotsPerService > 1 ? ' ' + (i + 1) : '')];
+    // As many rows as the busiest service needs; a service that needs fewer shows a dash
+    var most = Math.max.apply(null, sundays.map(function (d) {
+      return Math.max.apply(null, SERVICES.map(function (_, sIdx) { return neededOn(state, d, sIdx, role.id); }));
+    }));
+    for (var i = 0; i < most; i++) {
+      var row = [role.name + (most > 1 ? ' ' + (i + 1) : '')];
       sundays.forEach(function (d) {
         SERVICES.forEach(function (_, sIdx) {
           var mid = roster.cells[makeSlotKey(d, sIdx, role.id, i)];
           var m = mid ? getMemberById(mid) : null;
-          row.push(m ? m.name : 'Needs someone');
+          row.push(m ? m.name : i < neededOn(state, d, sIdx, role.id) ? 'Needs someone' : '-');
         });
       });
       body.push(row);

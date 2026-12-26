@@ -109,8 +109,11 @@ test.describe('admin', () => {
     await page.locator('[data-slot-key*="|us|0"]').first().click();
     await expect(page.locator('#save-pick-btn')).toBeVisible();
     found.popup = await leftoverEnglish(page);
-    await page.locator('#slot-modal [data-open-needs]').click();
-    await page.click('#needs-add-role-btn');
+    await page.click('#need-less-btn');
+    await page.click('#need-less-btn');
+    found.popupLess = await leftoverEnglish(page);
+    await page.click('#cancel-pick-btn');
+    await page.locator('.sunday-card [data-open-needs]').click();
     await page.click('#needs-save-role-btn');
     found.needs = await leftoverEnglish(page);
     await page.click('#needs-close-role-btn');
@@ -121,7 +124,7 @@ test.describe('admin', () => {
     await page.click('a[data-route=availability]');
     await expect(page.locator('#app-view')).toContainText('Mary Tan');
     found.availability = await leftoverEnglish(page);
-    expect(found).toEqual({ roster: [], popup: [], needs: [], members: [], availability: [] });
+    expect(found).toEqual({ roster: [], popup: [], popupLess: [], needs: [], members: [], availability: [] });
   });
 });
 

@@ -231,6 +231,9 @@ function removeOwnRole(id) {
   state.members.forEach(function (m) { m.roles = (m.roles || []).filter(function (r) { return r !== id; }); });
   (state.events || []).forEach(function (e) { e.roles = (e.roles || []).filter(function (x) { return x.roleId !== id; }); });
   eachRoster(function (cells) { Object.keys(cells).forEach(function (k) { if (k.split('|')[2] === id) delete cells[k]; }); });
+  [state.dayCounts].concat(Object.keys(state.publishedDayCounts || {}).map(function (m) { return state.publishedDayCounts[m]; })).forEach(function (days) {
+    Object.keys(days || {}).forEach(function (k) { delete days[k][id]; if (!Object.keys(days[k]).length) delete days[k]; });
+  });
   ui.memberFormRoles = ui.memberFormRoles.filter(function (r) { return r !== id; });
   ui.roleConfirm = null;
   saveState();

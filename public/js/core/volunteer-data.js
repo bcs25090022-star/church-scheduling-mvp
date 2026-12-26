@@ -1,3 +1,4 @@
+import { dayCountsIn, neededOn } from '../shared/roster-rules.js';
 import { render } from '../app/render.js';
 import { auth } from '../auth/session.js';
 import { api } from './api.js';
@@ -27,7 +28,7 @@ export function slotWords(key) {
     return { date: formatShortSun(p.date), svc: serviceLabelFor(p.date, p.serviceIndex), role: rr ? rr.name : p.roleId };
   }
   var role = getRoleById(p.roleId);
-  var roleName = role ? (role.slotsPerService > 1 ? role.name + ' ' + (p.slotIndex + 1) : role.name) : p.roleId;
+  var roleName = role ? (neededOn(state, p.date, p.serviceIndex, p.roleId) > 1 ? role.name + ' ' + (p.slotIndex + 1) : role.name) : p.roleId;
   return { date: formatShortSun(p.date), svc: (SERVICES[p.serviceIndex] || '') + ' service', role: roleName };
 }
 
@@ -58,6 +59,7 @@ export function rosterDraftChanged() {
   state.publishedCells = state.publishedCells || {};
   var snap = state.publishedCells[state.month];
   if (!snap) { state.publishedCells[state.month] = JSON.parse(JSON.stringify(r.cells)); return false; } // published before drafts existed
+  if (JSON.stringify(dayCountsIn(state, state.month)) !== JSON.stringify((state.publishedDayCounts || {})[state.month] || {})) return true;
   var eff = Object.assign({}, snap);
   volData.slots.forEach(function (s) {
     if (!(s.slotKey in eff)) return;

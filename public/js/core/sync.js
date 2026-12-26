@@ -40,7 +40,9 @@ function normalizeState(parsed) {
     events: Array.isArray(parsed.events) ? parsed.events : [],
     customRoles: customRolesOf(parsed),
     teams: teamsFrom(parsed),
-    roleCounts: parsed.roleCounts && typeof parsed.roleCounts === 'object' ? parsed.roleCounts : {}
+    roleCounts: parsed.roleCounts && typeof parsed.roleCounts === 'object' ? parsed.roleCounts : {},
+    dayCounts: parsed.dayCounts && typeof parsed.dayCounts === 'object' ? parsed.dayCounts : {},
+    publishedDayCounts: parsed.publishedDayCounts && typeof parsed.publishedDayCounts === 'object' ? parsed.publishedDayCounts : {}
   }));
 }
 
