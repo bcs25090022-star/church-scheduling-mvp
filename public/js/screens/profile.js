@@ -71,7 +71,7 @@ function passwordPanelHtml() {
           '<div><button type="submit" class="btn btn-secondary" disabled>Change password</button></div>' +
         '</div>' +
       '</form>' +
-    '</section>' + recoveryPanelHtml();
+    '</section>' + (auth.emailReset ? '' : recoveryPanelHtml()); // codes are only for servers that cannot send email
 }
 
 function recoveryPanelHtml() {
