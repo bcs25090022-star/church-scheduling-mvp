@@ -2062,6 +2062,9 @@ body.page-profile .nav-tabs { display: none !important; }
 .start-upcoming .pub-svc { padding: 6px 0; }
 .start-day { font-weight: 800; margin: 2px 0 4px; }
 .notice-banner { border: 2px solid var(--warn-border); background: var(--warn-bg); color: var(--text); border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; }
+.approval-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; border: 2px solid var(--warn-border); background: var(--warn-bg); color: var(--text); border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; }
+.approval-box p { margin: 0; flex: 1 1 200px; overflow-wrap: anywhere; }
+.approval-box[hidden], body.auth-mode .approval-box { display: none; }
 .notice-banner b { display: block; margin-bottom: 2px; }
 .start-back { margin: 14px 2px 0; }
 .signin-back { align-self: flex-start; }

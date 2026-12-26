@@ -5,6 +5,7 @@ import { escapeHtml } from '../core/format.js';
 import { setState, ui } from '../core/state.js';
 import { loadFromServer, renderSyncBar, sync } from '../core/sync.js';
 import { renderAuth, volOrWelcome } from '../screens/start.js';
+import { resetApprovalBox } from '../ui/approval-box.js';
 import { closeSlotModal } from '../ui/slot-editor.js';
 
 // ---- Coordinator accounts: log in, sign up, profile, coordinators (admin) ----
@@ -96,6 +97,7 @@ export function resetAppData() {
   clearTimeout(sync.timer);
   setState(createEmptyState());
   auth.coordinators = null;
+  resetApprovalBox();
   auth.activity = null;
   auth.newCode = null;
   auth.profileMsg = null;

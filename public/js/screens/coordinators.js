@@ -4,6 +4,7 @@ import { auth, authLost, checkAuth, msgHtml, servicesText, showAuth } from '../a
 import { api } from '../core/api.js';
 import { escapeHtml, fmtDay, fmtWhen } from '../core/format.js';
 import { ui } from '../core/state.js';
+import { setWaiting } from '../ui/approval-box.js';
 import { renderAuth } from './start.js';
 
 // --- Coordinators (admins only) ---
@@ -30,6 +31,7 @@ function loadAdminData() {
     if (rs[0].status === 401) { authLost(); return; }
     if (!rs[0].ok) { auth.adminMsg = { text: 'Only admins can see this page.', ok: false }; auth.coordinators = []; auth.activity = []; render(); return; }
     auth.coordinators = rs[0].body.coordinators || [];
+    setWaiting(auth.coordinators);
     auth.activity = rs[1].ok ? (rs[1].body.activity || []) : [];
     if (ui.route === 'coordinators') render();
   }).catch(function () {

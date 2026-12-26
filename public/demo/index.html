@@ -2079,6 +2079,9 @@ body.page-profile .nav-tabs { display: none !important; }
 .start-upcoming .pub-svc { padding: 6px 0; }
 .start-day { font-weight: 800; margin: 2px 0 4px; }
 .notice-banner { border: 2px solid var(--warn-border); background: var(--warn-bg); color: var(--text); border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; }
+.approval-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; border: 2px solid var(--warn-border); background: var(--warn-bg); color: var(--text); border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; }
+.approval-box p { margin: 0; flex: 1 1 200px; overflow-wrap: anywhere; }
+.approval-box[hidden], body.auth-mode .approval-box { display: none; }
 .notice-banner b { display: block; margin-bottom: 2px; }
 .start-back { margin: 14px 2px 0; }
 .signin-back { align-self: flex-start; }
@@ -2164,6 +2167,7 @@ body.vol-limited .nav-tab.vtab:not([data-route="my-dates"]) { display: none !imp
   <main class="main-wrap">
 
     <div id="auth-view"></div>
+    <div id="approval-box" class="approval-box" role="status" hidden></div>
     <div id="app-view"></div>
   </main>
 
@@ -5186,6 +5190,63 @@ else if (typeof exports === 'object'){
     }
   });
 
+  // ../church-scheduling-mvp/public/js/ui/approval-box.js
+  function isCoordinator() {
+    return !!(auth.user && auth.user.isAdmin) && !vol.active && !document.body.classList.contains("auth-mode");
+  }
+  function setWaiting(list) {
+    checkedAt = Date.now();
+    waiting = (list || []).filter(function(c) {
+      return c.status === "pending";
+    });
+    draw();
+  }
+  function draw() {
+    var box = document.getElementById("approval-box");
+    if (!box) return;
+    var show2 = isCoordinator() && waiting.length > 0 && window.location.hash !== "#coordinators";
+    box.hidden = !show2;
+    var html = !show2 ? "" : "<p>" + (waiting.length === 1 ? "<strong>" + escapeHtml(waiting[0].fullName) + "</strong> <span>is waiting for approval.</span>" : "<strong>" + waiting.length + " people are waiting for approval.</strong>") + '</p><a href="#coordinators" class="btn btn-primary btn-sm">Review</a>';
+    if (box.getAttribute("data-shown") === html) return;
+    box.setAttribute("data-shown", html);
+    box.innerHTML = html;
+  }
+  function resetApprovalBox() {
+    waiting = [];
+    checkedAt = 0;
+  }
+  function updateApprovalBox() {
+    var id = auth.user ? auth.user.id : null;
+    draw();
+    if (!isCoordinator() || Date.now() - checkedAt < CHECK_MS) return;
+    checkedAt = Date.now();
+    api("GET", "/api/coordinators").then(function(r) {
+      if (r.ok && auth.user && auth.user.id === id) setWaiting(r.body.coordinators);
+    }).catch(function() {
+    });
+  }
+  function init14() {
+    setInterval(function() {
+      if (!document.hidden) updateApprovalBox();
+    }, CHECK_MS);
+    document.addEventListener("visibilitychange", function() {
+      if (!document.hidden) updateApprovalBox();
+    });
+  }
+  var CHECK_MS, waiting, checkedAt;
+  var init_approval_box = __esm({
+    "../church-scheduling-mvp/public/js/ui/approval-box.js"() {
+      init_resp();
+      init_session();
+      init_api();
+      init_format();
+      init_volunteer_data();
+      CHECK_MS = 6e4;
+      waiting = [];
+      checkedAt = 0;
+    }
+  });
+
   // ../church-scheduling-mvp/public/js/screens/coordinators.js
   function loadAdminData() {
     if (auth.loadingAdmin) return;
@@ -5204,6 +5265,7 @@ else if (typeof exports === 'object'){
         return;
       }
       auth.coordinators = rs[0].body.coordinators || [];
+      setWaiting(auth.coordinators);
       auth.activity = rs[1].ok ? rs[1].body.activity || [] : [];
       if (ui.route === "coordinators") render();
     }).catch(function() {
@@ -5330,6 +5392,7 @@ else if (typeof exports === 'object'){
       init_api();
       init_format();
       init_state();
+      init_approval_box();
       init_start();
       ACTION_WORDS = {
         signup: "created an account",
@@ -5787,6 +5850,8 @@ else if (typeof exports === 'object'){
         "Send it again": "再发一次",
         "No email?": "没有收到？",
         "You may not have an account yet.": "您可能还没有账户。",
+        "is waiting for approval.": "等待批准。",
+        "Review": "查看",
         "If this email has an account, we have sent a link. Open the email and tap the link to choose a new password.": "如果这个电邮有账户，我们已寄出链接。请打开电邮，点链接设定新密码。",
         "Nothing there? Look in Spam, and check that the email above is spelled correctly. The link works once, for 30 minutes.": "没有收到？请查看垃圾邮件，并检查上面的电邮是否正确。链接只能用一次，30 分钟内有效。",
         "We could not send the email right now. Please try again later.": "现在无法寄出电邮。请稍后再试。",
@@ -6141,6 +6206,9 @@ else if (typeof exports === 'object'){
         }],
         [/^(\d+) of (\d+) roles filled(, .*)?$/, function(a, b, c) {
           return "已安排 " + a + " / " + b + " 个岗位" + (c ? "，" + zhOf(c.slice(2)) : "");
+        }],
+        [/^(\d+) people are waiting for approval\.$/, function(n) {
+          return "有 " + n + " 人等待批准。";
         }],
         [/^(\d+) away$/, function(n) {
           return n + " 人不在";
@@ -6972,6 +7040,7 @@ else if (typeof exports === 'object'){
     clearTimeout(sync.timer);
     setState(createEmptyState());
     auth.coordinators = null;
+    resetApprovalBox();
     auth.activity = null;
     auth.newCode = null;
     auth.profileMsg = null;
@@ -7019,6 +7088,7 @@ else if (typeof exports === 'object'){
       init_state();
       init_sync();
       init_start();
+      init_approval_box();
       init_slot_editor();
       auth = {
         user: null,
@@ -9322,6 +9392,7 @@ else if (typeof exports === 'object'){
       return;
     }
     updateMenu();
+    updateApprovalBox();
     if (window.location.hash === "#replies" || window.location.hash === "#availability") {
       ui.route = "availability";
       syncNavTabs();
@@ -9349,6 +9420,7 @@ else if (typeof exports === 'object'){
       init_volunteer_data();
       init_availability();
       init_volunteer();
+      init_approval_box();
       init_menu();
       init_slot_editor();
       init_router();
@@ -9949,6 +10021,7 @@ else if (typeof exports === 'object'){
       init_roster();
       init_start();
       init_volunteer();
+      init_approval_box();
       init_calendar();
       init_church_year();
       init_clock_picker();
@@ -9971,6 +10044,7 @@ else if (typeof exports === 'object'){
       init11();
       init12();
       init13();
+      init14();
       initFeedback();
       startApp();
       if (curLang === "zh") translateNode(document.body);
@@ -11663,7 +11737,7 @@ else if (typeof exports === 'object'){
   };
 
   // shim_demo.js
-  var KEY = "css-demo-v1";
+  var KEY = "css-demo-v2";
   var load = () => {
     try {
       return JSON.parse(localStorage.getItem(KEY));
@@ -11790,6 +11864,10 @@ else if (typeof exports === 'object'){
     if (load()) return;
     const post = (p, b, m) => call(p, { method: m || "POST", body: JSON.stringify(b) });
     await post("/api/auth/signup", { fullName: "Test Coordinator", email: "test@example.com", phone: "012-345 6789", churchRole: "Coordinator", services: [0, 1], password: "test12345" });
+    const mine = { ...jar };
+    jar = {};
+    await post("/api/auth/signup", { fullName: "Sarah Lim", email: "sarah@example.com", phone: "011-2345 6789", churchRole: "Church helper", services: [0], password: "test12345" });
+    jar = mine;
     const R = ["lit", "pt", "sr", "us", "av"];
     const G = ["Youth", "Young adults", "Young parents", "Adults", "Senior adults"];
     const N = ["Joseph Wong", "Mary Tan", "Peter Lau", "Grace Ling", "David Ngu", "Ruth Lee", "Daniel Ting", "Hannah Sia", "Susan Lim", "Aaron Hii", "Lydia Kong", "Caleb Yii", "Naomi Chan", "Joel Tiong", "Rachel Wee", "Simon Ling", "Eunice Lau", "Philip Ting", "Joanna Ngu", "Mark Sia"];
