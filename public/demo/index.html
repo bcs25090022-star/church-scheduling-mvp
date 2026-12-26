@@ -6023,8 +6023,7 @@ else if (typeof exports === 'object'){
         "Not needed": "不需要",
         "Different from the usual Sunday": "和平常主日不同",
         "Save for this day": "只保存这一天",
-        "Save for every Sunday": "保存为每个主日",
-        "Both services on a day need the same number. A Sunday with its own number keeps it.": "同一天的两堂崇拜人数相同。已单独设定人数的主日不变。",
+        "Both services on this day need the same number.": "这一天的两堂崇拜人数相同。",
         "Before you confirm, tap a date to set how many people you need.": "确认前，请先点选日期设定所需人数。",
         "Enter a number from 0 to 30.": "请输入 0 到 30 的数字。",
         "Every Sunday needs at least 1. For 0, use Save for this day.": "每个主日至少需要 1 人。若要设为 0，请点“只保存这一天”。",
@@ -7640,13 +7639,10 @@ else if (typeof exports === 'object'){
     });
     var head = '<h3 id="needs-heading" class="needs-head"><button type="button" id="open-needs-btn" aria-expanded="' + !!open + '"><span><span class="panel-title">People needed</span>' + (own ? '<span class="panel-sub">Different from the usual Sunday</span>' : "") + '</span><svg class="needs-arrow" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>';
     if (!open) return '<section class="panel needs-panel" aria-labelledby="needs-heading">' + head + "</section>";
-    var btn = function(id, cls, forWhat, label) {
-      return '<button type="button" class="btn ' + cls + '" id="' + id + '">' + (open.warn && open.warnFor === forWhat ? "Save anyway" : label) + "</button>";
-    };
     return '<section class="panel needs-panel" aria-labelledby="needs-heading">' + head + '<ul class="needs-rows">' + getRoles().map(function(r) {
       var id = "need-" + r.id;
       return '<li class="needs-row"><label for="' + id + '">' + renderRoleIcon(r.icon) + "<span>" + escapeHtml(r.name) + '</span></label><div class="stepper"><button type="button" class="btn btn-secondary" data-step="-1" data-step-for="' + id + '" aria-label="One less ' + escapeHtml(r.name) + '">−</button><input id="' + id + '" data-need="' + r.id + '" class="input" type="number" inputmode="numeric" min="0" max="' + MAX_ROLE_SLOTS + '" step="1" value="' + escapeHtml(open.values[r.id]) + '" /><button type="button" class="btn btn-secondary" data-step="1" data-step-for="' + id + '" aria-label="One more ' + escapeHtml(r.name) + '">+</button></div>' + (open.bad === r.id ? '<span class="field-msg" role="alert">' + open.badText + "</span>" : "") + "</li>";
-    }).join("") + "</ul>" + addRoleHtml(open.add) + (open.warn ? '<div class="form-msg" role="alert">' + escapeHtml(open.warn) + "</div>" : "") + '<div class="coord-actions">' + btn("save-day-btn", "btn-primary", "day", "Save for this day") + btn("save-needs-btn", "btn-secondary", "all", "Save for every Sunday") + '<button type="button" class="btn btn-quiet" id="close-needs-btn">Cancel</button></div><p class="form-note">Both services on a day need the same number. A Sunday with its own number keeps it.</p></section>';
+    }).join("") + "</ul>" + addRoleHtml(open.add) + (open.warn ? '<div class="form-msg" role="alert">' + escapeHtml(open.warn) + "</div>" : "") + '<div class="coord-actions"><button type="button" class="btn btn-primary" id="save-day-btn">' + (open.warn ? "Save anyway" : "Save for this day") + '</button><button type="button" class="btn btn-quiet" id="close-needs-btn">Cancel</button></div><p class="form-note">Both services on this day need the same number.</p></section>';
   }
   function addRoleHtml(add) {
     if (!add) return '<button type="button" class="role-chip role-chip--add" id="needs-add-role-btn">+ Add a role</button>';
@@ -7683,7 +7679,7 @@ else if (typeof exports === 'object'){
     }
   }
   function openNeeds(roleId) {
-    if (!ui.roleNeeds) ui.roleNeeds = { date: ui.calDate, values: valuesFor(ui.calDate), bad: null, badText: "", warn: "", warnFor: "", sure: null, add: null };
+    if (!ui.roleNeeds) ui.roleNeeds = { date: ui.calDate, values: valuesFor(ui.calDate), bad: null, badText: "", warn: "", sure: null, add: null };
     render();
     var b = document.getElementById("open-needs-btn");
     if (b) b.focus({ preventScroll: true });
@@ -7696,19 +7692,18 @@ else if (typeof exports === 'object'){
     var b = document.getElementById("open-needs-btn");
     if (b) b.focus();
   }
-  function saveNeeds(forWhat) {
+  function saveNeeds() {
     var open = ui.roleNeeds;
     if (!open) return;
-    var least = forWhat === "day" ? 0 : 1;
     var counts = {};
     var bad = getRoles().find(function(r) {
       var v = String(open.values[r.id]).trim();
       counts[r.id] = /^\d+$/.test(v) ? Number(v) : -1;
-      return counts[r.id] < least || counts[r.id] > MAX_ROLE_SLOTS;
+      return counts[r.id] < 0 || counts[r.id] > MAX_ROLE_SLOTS;
     });
     open.bad = bad ? bad.id : null;
     if (bad) {
-      open.badText = counts[bad.id] === 0 ? "Every Sunday needs at least 1. For 0, use Save for this day." : "Enter a number from " + least + " to " + MAX_ROLE_SLOTS + ".";
+      open.badText = "Enter a number from 0 to " + MAX_ROLE_SLOTS + ".";
       open.warn = "";
       open.sure = null;
       render();
@@ -7718,8 +7713,7 @@ else if (typeof exports === 'object'){
     }
     var newNeed = function(date, sid, roleId) {
       if (sid.indexOf("e:") === 0 || !(roleId in counts)) return null;
-      if (date === open.date) return counts[roleId];
-      return forWhat === "all" && dayCountOf(state, date, sid, roleId) === null ? counts[roleId] : null;
+      return date === open.date ? counts[roleId] : null;
     };
     var smaller = [];
     eachRoster(function(cells, month, published) {
@@ -7754,23 +7748,13 @@ else if (typeof exports === 'object'){
         if (names.indexOf(n) === -1) names.push(n);
       });
     });
-    var key = forWhat + JSON.stringify(counts);
+    var key = JSON.stringify(counts);
     if (names.length && open.sure !== key) {
       open.sure = key;
-      open.warnFor = forWhat;
       open.warn = "This takes " + names.join(", ") + " off the roster for some services. Tap Save anyway to confirm.";
       render();
-      keepInView(document.getElementById(forWhat === "day" ? "save-day-btn" : "save-needs-btn"));
+      keepInView(document.getElementById("save-day-btn"));
       return;
-    }
-    if (forWhat === "all") {
-      state.roleCounts = {};
-      getRoles().forEach(function(r) {
-        if (r.id.indexOf("c_") !== 0 && counts[r.id] !== 1) state.roleCounts[r.id] = counts[r.id];
-      });
-      state.customRoles = customRolesOf(state).map(function(r) {
-        return Object.assign({}, r, { slotsPerService: counts[r.id] });
-      });
     }
     var day = {};
     getRoles().forEach(function(r) {
@@ -7810,12 +7794,7 @@ else if (typeof exports === 'object'){
     });
     onClick("#needs-save-role-btn", addRoleHere);
     onClick("#close-needs-btn", closeNeeds);
-    onClick("#save-day-btn", function() {
-      saveNeeds("day");
-    });
-    onClick("#save-needs-btn", function() {
-      saveNeeds("all");
-    });
+    onClick("#save-day-btn", saveNeeds);
     onClick("[data-change-need]", function(btn) {
       openNeeds(btn.getAttribute("data-change-need"));
     });
@@ -7833,7 +7812,7 @@ else if (typeof exports === 'object'){
     document.addEventListener("keydown", function(e) {
       if (e.key === "Enter" && !e.isComposing && e.target.getAttribute && e.target.getAttribute("data-need")) {
         e.preventDefault();
-        saveNeeds("day");
+        saveNeeds();
       }
       if (e.key === "Enter" && !e.isComposing && e.target.id === "needs-role-name") {
         e.preventDefault();
