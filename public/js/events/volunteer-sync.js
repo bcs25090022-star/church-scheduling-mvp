@@ -139,6 +139,10 @@ export function init8() {
 
     if (!auth.user) return;
     if (t.closest('#publish-btn')) {
+      // The box is always there, so someone can tap it before the roster has any names
+      var hasNames = state.roster && Object.keys(state.roster.cells).some(function (k) { return state.roster.cells[k]; });
+      ui.publishEmpty = !hasNames && !(state.published && state.published[state.month]);
+      if (ui.publishEmpty) { render(); return; }
       state.published = state.published || {};
       state.published[state.month] = nowIso();
       // Volunteers see this copy. Later edits stay a draft until Publish changes.

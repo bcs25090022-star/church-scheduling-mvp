@@ -93,7 +93,7 @@ test('Generate puts teams in the same service, without breaking the other rules'
   expect(spread / runs.length).toBeLessThan(2.5);
 });
 
-test('Generate roster warns before it replaces names already on the roster', async ({ page }) => {
+test('Confirm warns before it replaces names already on the roster', async ({ page }) => {
   const key = sundaysOf(month)[0] + '|0|lit|0';
   const cells = { [key]: 'm-5' };
   await seedState(page, { members: people(10), month, roster: { month, cells }, rosters: { [month]: { month, cells } } });

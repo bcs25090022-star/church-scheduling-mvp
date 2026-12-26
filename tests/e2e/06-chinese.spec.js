@@ -101,6 +101,8 @@ test.describe('admin', () => {
     const found = {};
     await page.goto('/#roster');
     await expect(page.locator('#sync-bar')).toContainText('已保存');
+    await page.click('#publish-btn');
+    found.empty = await leftoverEnglish(page);
     await page.click('#generate-btn');
     await page.locator('[data-cal-date]').filter({ has: page.locator('.cal-num') }).nth(0).click();
     found.roster = await leftoverEnglish(page);
@@ -130,7 +132,7 @@ test.describe('admin', () => {
     await page.click('a[data-route=availability]');
     await expect(page.locator('#app-view')).toContainText('Mary Tan');
     found.availability = await leftoverEnglish(page);
-    expect(found).toEqual({ roster: [], popup: [], dayWarn: [], day: [], needs: [], members: [], availability: [] });
+    expect(found).toEqual({ empty: [], roster: [], popup: [], dayWarn: [], day: [], needs: [], members: [], availability: [] });
   });
 });
 

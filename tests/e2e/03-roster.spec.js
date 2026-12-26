@@ -82,26 +82,27 @@ test('download the month as a PDF', async ({ page }) => {
   expect(readFileSync(file).subarray(0, 5).toString()).toBe('%PDF-');
 });
 
-test('Confirm saves the max duties and leaves the roster alone; Generate roster is always there', async ({ page }) => {
+test('the Publish box is always there; Confirm makes the roster with the number just typed', async ({ page }) => {
   await seedState(page, { members: MEMBERS, month });
   await openAsAdmin(page, '#roster');
   const data = async () => (await (await page.request.get('/api/state')).json()).data;
-  await expect(page.locator('#generate-btn')).toHaveText('Generate roster');
-  await page.fill('#cap-input', '2');
-  await page.click('#save-cap-btn'); // one tap, straight from the number box
-  await expect(page.locator('#save-cap-btn')).toHaveText('Saved');
-  await expect(page.locator('#generate-btn')).toHaveText('Generate roster');
-  let d = await data();
-  expect(d.cap).toBe(2);
-  expect(Object.values(d.rosters[month].cells).filter(Boolean)).toHaveLength(0);
-  // Typing a number and tapping Generate roster straight away uses the new number
+  await expect(page.getByText('Generate roster')).toHaveCount(0);
+  await expect(page.getByText('Ready? Share it with volunteers')).toBeVisible();
+  // Nothing to publish yet: it says what to do
+  await page.click('#publish-btn');
+  await expect(page.getByText('Nobody is on this roster yet.')).toBeVisible();
+  expect((await data()).published).toEqual({});
+  // One tap on Confirm, straight from the number box
   await page.fill('#cap-input', '1');
-  await page.click('#generate-btn');
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await saved(page);
-  d = await data();
+  await expect(page.getByText('Nobody is on this roster yet.')).toHaveCount(0);
+  await expect(page.getByText('Ready? Share it with volunteers')).toBeVisible();
+  const d = await data();
   expect(d.cap).toBe(1);
   const per = {};
   Object.values(d.rosters[month].cells).filter(Boolean).forEach((id) => { per[id] = (per[id] || 0) + 1; });
-  expect(Object.keys(per).length).toBeGreaterThan(0);
   expect(Math.max(...Object.values(per))).toBe(1);
+  await page.click('#publish-btn');
+  await expect(page.getByText('Volunteers can see this roster.')).toBeVisible();
 });

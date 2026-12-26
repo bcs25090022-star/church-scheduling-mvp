@@ -3,12 +3,11 @@ import { onClick } from '../app/clicks.js';
 import { render } from '../app/render.js';
 import { SERVICES } from '../core/config.js';
 import { buildRosterPdf, buildWhatsAppText, getDownloads } from '../core/export.js';
-import { clampCap, escapeHtml, formatMonthTitle, formatShortSun, getSundaysOfMonth, toIsoDate } from '../core/format.js';
+import { escapeHtml, formatMonthTitle, formatShortSun, getSundaysOfMonth, toIsoDate } from '../core/format.js';
 import { generateRosterForMonth } from '../core/generate.js';
 import { computeDutyCounts, computeSundayCounts, getMemberById, getRosterDates, getRosterSlotKeys, getServicesForDate, getSlotWarnings, isSundayIso, makeSlotKey, getRoles } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
 import { saveState } from '../core/sync.js';
-import { savingButton, startSaving } from '../ui/feedback.js';
 import { pickCalDate } from '../ui/calendar.js';
 import { getLiturgicalInfo, renderAdventWreathSvg, renderDoveSvg, renderRoleIcon, renderTowerWatermarkSvg } from '../ui/church-year.js';
 import { roleNeedsClicks } from './role-needs.js';
@@ -29,17 +28,18 @@ export function renderRosterScreen() {
 
   var controlsHtml =
     '<section class="panel" aria-label="Roster settings">' +
-      '<div class="field">' +
-        '<label for="cap-input">Max duties per person each month</label>' +
-        '<div class="cap-row">' +
-          '<input id="cap-input" class="input" type="number" inputmode="numeric" min="1" max="8" value="' + escapeHtml(state.cap) + '" />' +
-          savingButton('cap', 'button', 'id="save-cap-btn"', 'Confirm', 'Saved').replace('btn-primary', 'btn-secondary') +
+      '<div class="controls-grid">' +
+        '<div class="field">' +
+          '<label for="cap-input">Max duties per person each month</label>' +
+          '<input id="cap-input" class="input" type="number" min="1" max="8" value="' + escapeHtml(state.cap) + '" />' +
+        '</div>' +
+        '<div>' +
+          '<button type="button" id="generate-btn" class="btn btn-primary btn-generate' + (ui.justGenerated ? ' shine' : '') + '" style="width: 100%;">' +
+            (ui.confirmRoster ? 'Tap again to replace' : 'Confirm') +
+          '</button>' +
         '</div>' +
       '</div>' +
-      '<p class="form-note gen-note">Tap a date to set how many people you need, then generate the roster.</p>' +
-      '<button type="button" id="generate-btn" class="btn btn-primary btn-generate' + (ui.justGenerated ? ' shine' : '') + '">' +
-        (ui.confirmRoster ? 'Tap again to replace' : 'Generate roster') +
-      '</button>' +
+      '<p class="form-note">Before you confirm, tap a date to set how many people you need.</p>' +
       (ui.confirmRoster ? '<div class="form-msg" role="alert" style="margin-top:14px;">This makes a new roster and replaces the names already on it, from today onwards.</div>' : '') +
     '</section>';
 
@@ -55,9 +55,9 @@ export function renderRosterScreen() {
         renderTowerWatermarkSvg(false) +
         '<h2 style="font-size:1.35rem;">No roster for ' + escapeHtml(formatMonthTitle(state.month)) + ' yet</h2>' +
         '<p style="color: var(--text-muted); max-width: 38ch;">' +
-          'Tap Generate roster to fill every Sunday service fairly. Absence dates and monthly limits are respected.' +
+          'Tap Confirm to fill every Sunday service fairly. Absence dates and monthly limits are respected.' +
         '</p>' +
-        '<p style="color: var(--text-muted);">Add any special events on the calendar first, then tap <strong>Generate roster</strong> above.</p>' +
+        '<p style="color: var(--text-muted);">Add any special events on the calendar first, then tap <strong>Confirm</strong> above.</p>' +
       '</section>' +
       coordCalendarHtml(null) +
       dayPanelHtml(calDate, '', false)
@@ -308,12 +308,6 @@ var confirmTimer = null;
 export function rosterClicks() {
   roleNeedsClicks();
   // Generate roster
-  onClick('#save-cap-btn', function () {
-    state.cap = clampCap(document.getElementById('cap-input').value);
-    saveState();
-    startSaving('cap');
-    render();
-  });
   onClick('#generate-btn, #empty-generate-btn', function () {
     // Names chosen by hand would be replaced: ask once more
     clearTimeout(confirmTimer);
