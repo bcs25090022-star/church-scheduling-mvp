@@ -109,11 +109,17 @@ test.describe('admin', () => {
     await page.locator('[data-slot-key*="|us|0"]').first().click();
     await expect(page.locator('#save-pick-btn')).toBeVisible();
     found.popup = await leftoverEnglish(page);
-    await page.click('#need-less-btn');
-    await page.click('#need-less-btn');
-    found.popupLess = await leftoverEnglish(page);
     await page.click('#cancel-pick-btn');
-    await page.locator('.sunday-card [data-open-needs]').click();
+    await page.click('#open-needs-btn');
+    await page.fill('#need-us', '0');
+    await page.click('#save-day-btn');
+    found.dayWarn = await leftoverEnglish(page); // it asks before taking people off
+    await page.click('#save-day-btn');
+    await page.click('#open-needs-btn');
+    await page.click('#save-needs-btn'); // 0 is refused for every Sunday
+    found.day = await leftoverEnglish(page);
+    await page.fill('#need-us', '2');
+    await page.click('#needs-add-role-btn');
     await page.click('#needs-save-role-btn');
     found.needs = await leftoverEnglish(page);
     await page.click('#needs-close-role-btn');
@@ -124,7 +130,7 @@ test.describe('admin', () => {
     await page.click('a[data-route=availability]');
     await expect(page.locator('#app-view')).toContainText('Mary Tan');
     found.availability = await leftoverEnglish(page);
-    expect(found).toEqual({ roster: [], popup: [], popupLess: [], needs: [], members: [], availability: [] });
+    expect(found).toEqual({ roster: [], popup: [], dayWarn: [], day: [], needs: [], members: [], availability: [] });
   });
 });
 

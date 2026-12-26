@@ -36,7 +36,7 @@ export function init2() {
     route: 'roster',
     justGenerated: false,
     editingSlotKey: null,
-    slotPick: null, // { chosen, need, full } while several people are being ticked for one role
+    slotPick: null, // { chosen, full } while several people are being ticked for one role
     lastFocusedElement: null,
     confirmDeleteMemberId: null,
     editRolesMemberId: null,

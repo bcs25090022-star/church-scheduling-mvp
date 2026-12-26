@@ -81,6 +81,22 @@ export function clearSlotReplies(keys) {
   });
 }
 
+// Put these people in a role's places, after the number of places may have changed.
+// People who stay keep their own place; the others fill the empty ones.
+export function putPeople(cells, old, places, people) {
+  var all = places.length > old.length ? places : old;
+  var before = all.map(function (k) { return cells[k] || null; });
+  var left = people.slice();
+  all.forEach(function (k) {
+    var at = places.indexOf(k) === -1 ? -1 : left.indexOf(cells[k]);
+    if (at !== -1) left.splice(at, 1);
+    else if (places.indexOf(k) === -1) delete cells[k];
+    else cells[k] = null;
+  });
+  places.forEach(function (k) { if (!cells[k] && left.length) cells[k] = left.shift(); });
+  clearSlotReplies(all.filter(function (k, i) { return (cells[k] || null) !== before[i]; }));
+}
+
 export function slotStatus(key) {
   var s = volData.slots.find(function (x) { return x.slotKey === key; });
   if (!s || !state.roster) return null;

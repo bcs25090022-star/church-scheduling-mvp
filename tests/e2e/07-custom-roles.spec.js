@@ -214,7 +214,7 @@ test('people needed: type it, step it, and refuse numbers outside 1 to 30; built
   await seedState(page, { members: MEMBERS, month });
   await openAsAdmin(page, '#roster');
   const arrow = page.getByRole('button', { name: /People needed/ });
-  await expect(arrow).toContainText('5 people for each Sunday service');
+  await expect(arrow).toContainText('5 people for each service');
   await expect(page.locator('#need-pt')).toHaveCount(0);
   await arrow.click();
   await expect(page.locator('#need-pt')).toHaveValue('1');
@@ -226,12 +226,12 @@ test('people needed: type it, step it, and refuse numbers outside 1 to 30; built
   for (const bad of ['100', '0', '2.5', '']) {
     await page.fill('#need-pt', bad);
     await page.locator('#save-needs-btn').click();
-    await expect(page.getByText('Enter a number from 1 to 30.')).toBeVisible();
+    await expect(page.getByText(bad === '0' ? 'Every Sunday needs at least 1.' : 'Enter a number from 1 to 30.')).toBeVisible();
   }
   await page.fill('#need-pt', '4');
   await page.getByRole('button', { name: 'One more Praise team' }).click();
   await page.locator('#save-needs-btn').click();
-  await expect(arrow).toContainText('9 people for each Sunday service');
+  await expect(arrow).toContainText('9 people for each service');
   await saved(page);
   expect((await stateOf(page)).roleCounts).toEqual({ pt: 5 });
   await page.reload();

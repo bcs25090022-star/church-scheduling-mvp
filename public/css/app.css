@@ -985,6 +985,8 @@ html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
 .stepper .input { text-align: center; appearance: textfield; -moz-appearance: textfield; }
 .stepper .input::-webkit-inner-spin-button { appearance: none; margin: 0; }
 .needs-head { margin: 0; }
+.needs-panel { margin: 0 0 16px; }
+.needs-panel .coord-actions + .form-note, .controls-grid + .form-note { margin: 14px 0 0; }
 #open-needs-btn { scroll-margin-top: 24px; }
 .needs-head button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; letter-spacing: inherit; text-transform: none; cursor: pointer; }
 .needs-head .panel-title,
@@ -1573,11 +1575,6 @@ html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
   font-weight: 700;
 }
 
-/* How many people a role needs on one day */
-.need-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
-.need-box .panel-sub { margin: 2px 0 0; }
-.need-box .stepper { grid-template-columns: 48px 60px 48px; }
-.need-now { display: grid; place-content: center; min-height: 48px; border: 2px solid var(--border-strong); border-radius: 12px; background: var(--surface); font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .slot-btn--off { border-style: dashed; }
 .slot-btn--off .slot-person, .slot-btn--off .slot-icon { color: var(--text-muted); }
 
@@ -1594,10 +1591,7 @@ html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
 .pick-foot .coord-actions { margin: 0; }
 .link-btn { min-height: 44px; padding: 8px 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 [data-theme="dark"] .link-btn { color: var(--text); }
-.more-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 0; position: relative; }
-.more-line .link-btn { padding: 0; }
 .role-box .form-note a { color: inherit; }
-.card-body .more-line { margin-bottom: 8px; }
 .needs-rows ~ .role-chip--add { margin-top: 16px; }
 
 .swap-count {

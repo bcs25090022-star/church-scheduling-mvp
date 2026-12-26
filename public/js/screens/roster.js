@@ -10,7 +10,7 @@ import { state, ui } from '../core/state.js';
 import { saveState } from '../core/sync.js';
 import { pickCalDate } from '../ui/calendar.js';
 import { getLiturgicalInfo, renderAdventWreathSvg, renderDoveSvg, renderRoleIcon, renderTowerWatermarkSvg } from '../ui/church-year.js';
-import { roleNeedsClicks, roleNeedsHtml } from './role-needs.js';
+import { roleNeedsClicks } from './role-needs.js';
 import { coordCalendarHtml, dayPanelHtml } from './roster-calendar.js';
 
 // Which team this person is in, shown under their name
@@ -39,13 +39,14 @@ export function renderRosterScreen() {
           '</button>' +
         '</div>' +
       '</div>' +
+      '<p class="form-note">Before you confirm, tap a date to set how many people you need.</p>' +
       (ui.confirmRoster ? '<div class="form-msg" role="alert" style="margin-top:14px;">This makes a new roster and replaces the names already on it, from today onwards.</div>' : '') +
     '</section>';
 
   var noMembersNote = state.members.length === 0
     ? '<div class="notice-bar" role="status">No members yet. Add members on the <a href="#members">Members</a> page, then make the roster.</div>'
     : '';
-  controlsHtml = noMembersNote + controlsHtml + roleNeedsHtml();
+  controlsHtml = noMembersNote + controlsHtml;
 
   if (!activeRoster) {
     return (
@@ -175,7 +176,7 @@ export function renderRosterScreen() {
           '</button>';
       }).join('') + (svc.isEvent ? '' : getRoles().filter(function (r) { return neededOn(state, date, sIdx, r.id) === 0; }).map(function (r) {
         // Set to 0 for this day: stays visible, so it can be changed back
-        return '<button type="button" class="slot-btn slot-btn--off" data-slot-key="' + escapeHtml(makeSlotKey(date, sIdx, r.id, 0)) + '" aria-label="' + escapeHtml(r.name + ', ' + svcLabel + ', ' + formatShortSun(date) + ': Not needed') + '">' +
+        return '<button type="button" class="slot-btn slot-btn--off" data-change-need="' + r.id + '" aria-label="' + escapeHtml(r.name + ', ' + svcLabel + ', ' + formatShortSun(date) + ': Not needed') + '">' +
             '<div class="slot-left">' + renderRoleIcon(r.icon) + '<div><div class="slot-role">' + escapeHtml(r.name) + '</div><div class="slot-person">Not needed</div></div></div>' +
             '<span class="slot-right"><span style="color:var(--text-muted);font-size:0.86rem;">Change</span></span>' +
           '</button>';
@@ -205,7 +206,6 @@ export function renderRosterScreen() {
         '</div>' +
         '<div class="card-body">' +
           renderTowerWatermarkSvg(true) +
-          (isSundayIso(date) ? '<p class="more-line"><span>Tap a role to choose people or change how many you need.</span> <button type="button" class="link-btn" data-open-needs>Add a new role</button></p>' : '') +
           '<div class="services-grid">' + servicesHtml + '</div>' +
         '</div>' +
       '</article>'
