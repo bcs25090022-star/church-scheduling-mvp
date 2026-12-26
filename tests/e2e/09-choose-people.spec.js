@@ -138,7 +138,7 @@ test('one day can need a different number, and the other Sundays stay the same',
   await open(page, { roleCounts: {} });
   const other = sundaysOf(month)[2];
   await page.click(slot('us')); // one place: the one-tap popup
-  await expect(page.getByText('Only for this service on this day.')).toBeVisible();
+  await expect(page.getByText('For both services on this day.')).toBeVisible();
   await page.click('#need-more-btn');
   await page.click('#need-more-btn');
   await expect(page.locator('#need-now')).toHaveText('3');
@@ -148,8 +148,8 @@ test('one day can need a different number, and the other Sundays stay the same',
   await page.click('#save-pick-btn');
   await saved(page);
   await expect(page.locator(slot('us'))).toContainText('1 more needed');
-  expect((await stateOf(page)).dayCounts).toEqual({ [`${sun}|0`]: { us: 3 } });
-  await expect(page.locator(`[data-slot-key="${sun}|1|us|0"] [data-who-key]`)).toHaveCount(1); // evening not changed
+  expect((await stateOf(page)).dayCounts).toEqual({ [`${sun}|0`]: { us: 3 }, [`${sun}|1`]: { us: 3 } });
+  await expect(page.locator(`[data-slot-key="${sun}|1|us|0"]`)).toContainText('3 people needed'); // evening is the same
   await page.click(`[data-cal-date="${other}"]`);
   await expect(page.locator(`[data-slot-key="${other}|0|us|0"] [data-who-key]`)).toHaveCount(1);
 
@@ -203,10 +203,11 @@ test('a day number is a draft until published, can be 0, and cannot be lower tha
   await page.click(slot('us'));
   await page.click('#need-less-btn');
   await tick(page, 'Ben').click();
-  await expect(page.getByText('Not needed in this service')).toBeVisible();
+  await expect(page.getByText('Not needed on this day')).toBeVisible();
   await page.click('#save-pick-btn');
   await saved(page);
   await expect(page.locator(slot('us'))).toContainText('Not needed');
+  await expect(page.locator(`[data-slot-key="${sun}|1|us|0"]`)).toContainText('Not needed');
   await page.click(slot('us'));
   for (let i = 0; i < 3; i++) await page.click('#need-more-btn');
   await page.click('#save-pick-btn');
@@ -229,4 +230,19 @@ test('an added event changes its own number in the popup', async ({ page }) => {
   const s = await stateOf(page);
   expect(s.events[0].roles).toEqual([{ roleId: 'us', count: 2 }]);
   expect([s.rosters[month].cells[`${day}|e:ev1|us|0`], s.rosters[month].cells[`${day}|e:ev1|us|1`]].sort()).toEqual(['m-Cat', 'm-Dan']);
+});
+
+test('a smaller number asks first if it takes someone off the other service', async ({ page }) => {
+  const cells = { [`${sun}|0|us|0`]: 'm-Ann', [`${sun}|0|us|1`]: null, [`${sun}|0|us|2`]: null, [`${sun}|1|us|0`]: null, [`${sun}|1|us|1`]: 'm-Ben', [`${sun}|1|us|2`]: 'm-Cat' };
+  await open(page, { rosters: { [month]: { month, cells } }, roster: { month, cells } });
+  await page.click(slot('us'));
+  await page.click('#need-less-btn');
+  await page.click('#need-less-btn');
+  await page.click('#save-pick-btn');
+  await expect(page.getByText('This also takes Cat Lee off the 5:00 pm service.')).toBeVisible();
+  expect((await cellsOf(page))[`${sun}|1|us|2`]).toBe('m-Cat');
+  await page.getByRole('button', { name: 'Save anyway' }).click();
+  await saved(page);
+  const c = await cellsOf(page);
+  expect(Object.keys(c).filter((k) => k.startsWith(`${sun}|`) && k.includes('|us|')).sort().map((k) => c[k])).toEqual(['m-Ann', 'm-Ben']);
 });
