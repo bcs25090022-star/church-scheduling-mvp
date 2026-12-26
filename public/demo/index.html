@@ -797,6 +797,14 @@ html[data-theme="dark"] .slot-icon {
   word-break: break-word;
 }
 
+/* One role that needs several people */
+.slot-btn--several { align-items: flex-start; }
+.slot-btn--several .slot-left { align-items: flex-start; }
+.slot-btn--several .slot-who + .slot-who:not(:empty) { margin-top: 6px; }
+.slot-btn--empty .slot-who .slot-person { color: var(--text); }
+.slot-need { margin-top: 2px; font-size: 0.94rem; font-weight: 700; }
+.slot-who + .slot-need { margin-top: 6px; }
+
 .slot-btn--empty .slot-person {
   color: var(--warn-text);
 }
@@ -3388,6 +3396,14 @@ else if (typeof exports === 'object'){
       return k.split("|")[1].indexOf("e:") !== 0 && k in eff !== k in r.cells;
     });
   }
+  function clearSlotReplies(keys) {
+    keys.forEach(function(key) {
+      volData.slots = volData.slots.filter(function(s) {
+        return s.slotKey !== key;
+      });
+      api("POST", "/api/vol/clear", { slotKey: key });
+    });
+  }
   function slotStatus(key) {
     var s = volData.slots.find(function(x) {
       return x.slotKey === key;
@@ -5825,6 +5841,7 @@ else if (typeof exports === 'object'){
         "Already serving this Sunday": "这个主日已在服事",
         "Paused from serving": "暂停服事",
         "Choose person": "选择人员",
+        "Choose people": "选择人员",
         "Change": "更换",
         "Need more roles or people?": "需要更多岗位或人手？",
         "Change for all Sundays": "更改所有主日",
@@ -6150,6 +6167,12 @@ else if (typeof exports === 'object'){
         }],
         [/^One (less|more) (.+)$/, function(x, r) {
           return zhRole(r) + (x === "less" ? "减少一人" : "增加一人");
+        }],
+        [/^(\d+) people needed$/, function(n) {
+          return "需要 " + n + " 人";
+        }],
+        [/^(\d+) more needed$/, function(n) {
+          return "还需要 " + n + " 人";
         }],
         [/^Choose up to (\d+) people$/, function(n) {
           return "最多选择 " + n + " 人";
@@ -6994,6 +7017,9 @@ else if (typeof exports === 'object'){
     if (!ui.slotPick || !state.roster) return;
     var places = placesOf(ui.editingSlotKey);
     var left = ui.slotPick.chosen.slice(0, places.length);
+    var before = places.map(function(k) {
+      return state.roster.cells[k] || null;
+    });
     places.forEach(function(k) {
       var at = left.indexOf(state.roster.cells[k]);
       if (at === -1) state.roster.cells[k] = null;
@@ -7002,6 +7028,9 @@ else if (typeof exports === 'object'){
     places.forEach(function(k) {
       if (!state.roster.cells[k] && left.length) state.roster.cells[k] = left.shift();
     });
+    clearSlotReplies(places.filter(function(k, i) {
+      return (state.roster.cells[k] || null) !== before[i];
+    }));
     ui.copyStatus = "";
     ui.copyFallbackText = "";
     saveState();
@@ -7100,7 +7129,11 @@ else if (typeof exports === 'object'){
         return x !== id;
       });
       ui.slotPick.full = false;
-      markAbsent(id, parseSlotKey(ui.editingSlotKey).date);
+      var date = parseSlotKey(ui.editingSlotKey).date;
+      clearSlotReplies(Object.keys(state.roster.cells).filter(function(k) {
+        return k.indexOf(date + "|") === 0 && state.roster.cells[k] === id;
+      }));
+      markAbsent(id, date);
     });
     onClick("#save-pick-btn", savePick);
     onClick("#cancel-pick-btn", closeSlotModal);
@@ -7136,6 +7169,7 @@ else if (typeof exports === 'object'){
       init_rules();
       init_state();
       init_sync();
+      init_volunteer_data();
       init_role_needs();
     }
   });
@@ -7466,18 +7500,16 @@ else if (typeof exports === 'object'){
     var panel = draft ? '<section class="panel pub-draft" aria-label="Changes not published"><div class="pub-bar"><div><h2 class="panel-title" style="margin:0;">Changes not published yet</h2><p class="panel-sub" style="margin:2px 0 0;">Volunteers still see the roster you published ' + escapeHtml(timeAgo(pub2)) + '. Publish to share your changes.</p></div><button type="button" class="btn btn-primary" id="publish-btn">Publish changes</button></div>' + hideLink + feed + "</section>" : pub2 ? '<section class="panel" aria-label="Published"><div class="pub-bar"><div><h2 class="panel-title" style="margin:0;">Published</h2><p class="panel-sub" style="margin:2px 0 0;">Volunteers can see this roster.</p><div class="pub-stats"><span class="v-pill v-pill--ok">' + ok + ' confirmed</span><span class="v-pill v-pill--wait">' + (filled.length - ok) + " not confirmed yet</span>" + (cant ? '<span class="v-pill v-pill--cant">' + cant + " can't make it</span>" : "") + "</div></div></div>" + hideLink + feed + "</section>" : '<section class="panel" aria-label="Share with volunteers"><div class="pub-bar"><div><h2 class="panel-title" style="margin:0;">Ready? Share it with volunteers</h2><p class="panel-sub" style="margin:2px 0 0;">Serving days are shown once the roster is published.</p></div><button type="button" class="btn btn-primary" id="publish-btn">Publish roster</button></div>' + feed + "</section>";
     var summary = document.querySelector("#app-view .summary-anchor");
     if (summary) summary.insertAdjacentHTML("afterend", panel);
-    document.querySelectorAll("#app-view .slot-btn[data-slot-key]").forEach(function(btn) {
-      var key0 = btn.getAttribute("data-slot-key");
+    document.querySelectorAll("#app-view .slot-btn [data-who-key]").forEach(function(spot) {
+      var key0 = spot.getAttribute("data-who-key");
       var who = r.cells[key0];
       if (who && isMemberAwayOnDate(who, parseSlotKey(key0).date)) {
-        btn.classList.add("slot-btn--away");
-        var spot0 = btn.querySelector(".slot-person") || btn.querySelector(".slot-text") || btn;
-        spot0.insertAdjacentHTML("afterend", '<span class="slot-v2 slot-v2--away">Not available. Find someone else</span>');
+        spot.closest(".slot-btn").classList.add("slot-btn--away");
+        spot.insertAdjacentHTML("beforeend", '<span class="slot-v2 slot-v2--away">Not available. Find someone else</span>');
       }
       var st = slotStatus(key0);
       if (!st) return;
-      var spot = btn.querySelector(".slot-person") || btn.querySelector(".slot-text") || btn;
-      spot.insertAdjacentHTML("afterend", st.kind === "ok" ? '<span class="slot-v2 slot-v2--ok">✓ Confirmed</span>' : '<span class="slot-v2 slot-v2--cant">' + escapeHtml(firstNameOf(st.by)) + " can't make it</span>");
+      spot.insertAdjacentHTML("beforeend", st.kind === "ok" ? '<span class="slot-v2 slot-v2--ok">✓ Confirmed</span>' : '<span class="slot-v2 slot-v2--cant">' + escapeHtml(firstNameOf(st.by)) + " can't make it</span>");
     });
   }
   function decorateMembers() {
@@ -8911,22 +8943,24 @@ else if (typeof exports === 'object'){
         }, 0);
         var rowsHtml = svc.roles.map(function(rc) {
           var role = rc.role;
-          var out = "";
-          for (var slotIdx = 0; slotIdx < rc.count; slotIdx++) {
-            var key = makeSlotKey(date, sIdx, role.id, slotIdx);
+          var keys = [];
+          for (var slotIdx = 0; slotIdx < rc.count; slotIdx++) keys.push(makeSlotKey(date, sIdx, role.id, slotIdx));
+          var names = [];
+          var anyWarn = false;
+          var peopleHtml = keys.map(function(key) {
             var memberId = activeRoster.cells[key];
-            var member = memberId ? getMemberById(memberId) : null;
-            var warnings = memberId ? getSlotWarnings(key, activeRoster, dutyCounts, sundayCountsByDate) : [];
-            var roleLabel = rc.count > 1 ? role.name + " " + (slotIdx + 1) : role.name;
-            var btnClass = "slot-btn";
-            if (!memberId) btnClass += " slot-btn--empty";
-            else if (warnings.length > 0) btnClass += " slot-btn--warn";
-            var personText = !memberId ? "Not assigned" : member ? escapeHtml(member.name) : "Deleted member";
-            var warnNote = warnings.length > 0 ? '<div class="warn-note">' + escapeHtml(warnings.join(" · ")) + "</div>" : "";
-            var rightSide = !memberId ? '<span class="slot-right" style="font-weight:700;font-size:0.88rem;white-space:nowrap;">Choose person</span>' : warnings.length > 0 ? '<span class="slot-right"><span class="warn-badge" title="' + escapeHtml(warnings.join("; ")) + '">! Check</span></span>' : '<span class="slot-right" style="color:var(--text-muted);font-size:0.86rem;">Change</span>';
-            out += '<button type="button" class="' + btnClass + '" data-slot-key="' + escapeHtml(key) + '" aria-label="' + escapeHtml(roleLabel + ", " + svcLabel + ", " + formatShortSun(date) + ": " + (member ? member.name : "Not assigned")) + '"><div class="slot-left">' + renderRoleIcon(role.icon) + '<div style="min-width:0;"><div class="slot-role">' + escapeHtml(roleLabel) + '</div><div class="slot-person">' + personText + "</div>" + teamTags(member) + warnNote + "</div></div>" + rightSide + "</button>";
-          }
-          return out;
+            if (!memberId) return '<div class="slot-who" data-who-key="' + escapeHtml(key) + '"></div>';
+            var member = getMemberById(memberId);
+            var warnings = getSlotWarnings(key, activeRoster, dutyCounts, sundayCountsByDate);
+            if (warnings.length) anyWarn = true;
+            names.push(member ? member.name : "Deleted member");
+            return '<div class="slot-who" data-who-key="' + escapeHtml(key) + '"><div class="slot-person">' + (member ? escapeHtml(member.name) : "Deleted member") + "</div>" + teamTags(member) + (warnings.length ? '<div class="warn-note">' + escapeHtml(warnings.join(" · ")) + "</div>" : "") + "</div>";
+          }).join("");
+          var missing = rc.count - names.length;
+          if (!names.length) peopleHtml = '<div class="slot-person">Not assigned</div>' + peopleHtml;
+          if (missing && rc.count > 1) peopleHtml += '<div class="slot-need">' + (names.length ? missing + " more needed" : missing + " people needed") + "</div>";
+          var rightSide = '<span class="slot-right">' + (anyWarn ? '<span class="warn-badge">! Check</span>' : "") + (missing ? '<span style="font-weight:700;font-size:0.88rem;white-space:nowrap;">' + (rc.count > 1 ? "Choose people" : "Choose person") + "</span>" : anyWarn ? "" : '<span style="color:var(--text-muted);font-size:0.86rem;">Change</span>') + "</span>";
+          return '<button type="button" class="slot-btn' + (missing ? " slot-btn--empty" : anyWarn ? " slot-btn--warn" : "") + (rc.count > 1 ? " slot-btn--several" : "") + '" data-slot-key="' + escapeHtml(keys[0]) + '" aria-label="' + escapeHtml(role.name + ", " + svcLabel + ", " + formatShortSun(date) + ": " + (names.join(", ") || "Not assigned")) + '"><div class="slot-left">' + renderRoleIcon(role.icon) + '<div style="min-width:0;"><div class="slot-role">' + escapeHtml(role.name) + "</div>" + peopleHtml + "</div></div>" + rightSide + "</button>";
         }).join("");
         return '<div class="service-block"><div class="service-heading"><span>' + escapeHtml(svcLabel) + (svc.isEvent ? "" : " Service") + '</span><span style="font-family:Atkinson Hyperlegible,sans-serif;text-transform:none;letter-spacing:0;font-size:0.85rem;color:var(--text-muted);">' + slotTotal + (slotTotal === 1 ? " slot" : " slots") + '</span></div><div class="slots-list">' + rowsHtml + "</div></div>";
       }).join("");
