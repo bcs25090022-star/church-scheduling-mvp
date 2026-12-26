@@ -109,6 +109,7 @@ var ZH2 = {
   'We could not send the email right now. Please try again later, or ask an admin to reset your password.': '现在无法寄出电邮。请稍后再试，或请管理员重设您的密码。',
   'This reset link does not work. Ask for a new one.': '这个重设链接无效。请重新申请。', 'This reset link has expired or was already used. Ask for a new one.': '这个重设链接已过期或已使用。请重新申请。',
   'Send it again': '再发一次', 'No email?': '没有收到？', 'You may not have an account yet.': '您可能还没有账户。',
+  'Your new password is saved. Please log in with it.': '新密码已保存。请用新密码登录。',
   'is waiting for approval.': '等待批准。', 'Review': '查看',
   'If this email has an account, we have sent a link. Open the email and tap the link to choose a new password.': '如果这个电邮有账户，我们已寄出链接。请打开电邮，点链接设定新密码。',
   'Nothing there? Look in Spam, and check that the email above is spelled correctly. The link works once, for 30 minutes.': '没有收到？请查看垃圾邮件，并检查上面的电邮是否正确。链接只能用一次，30 分钟内有效。',

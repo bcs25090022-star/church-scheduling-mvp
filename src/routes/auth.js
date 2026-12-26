@@ -515,14 +515,13 @@ async function resetPassword(request, env) {
   if (!user || user.status === 'disabled') return bad;
   const salt = randomBytes(16);
   await env.DB.batch([
-    env.DB.prepare('UPDATE coordinators SET pw_hash = ?, pw_salt = ?, must_change_pw = 0, last_login_at = ? WHERE id = ?').bind(await hashPassword(password, salt), toB64(salt), now, user.id),
+    env.DB.prepare('UPDATE coordinators SET pw_hash = ?, pw_salt = ?, must_change_pw = 0 WHERE id = ?').bind(await hashPassword(password, salt), toB64(salt), user.id),
     env.DB.prepare('DELETE FROM sessions WHERE coordinator_id = ?').bind(user.id),
     env.DB.prepare('DELETE FROM login_attempts WHERE email = ?').bind(user.email)
   ]);
   await log(env.DB, user.id, 'password_reset', 'by email link');
-  const cookie = await startSession(env.DB, user.id, request);
-  const fresh = await env.DB.prepare('SELECT * FROM coordinators WHERE id = ?').bind(user.id).first();
-  return json({ user: publicProfile(fresh) }, 200, { 'set-cookie': cookie });
+  // Not logged in here: they log in with the new password (every old log in has ended)
+  return json({ ok: true, email: user.email }, 200, { 'set-cookie': sessionCookie('', 0, request) });
 }
 
 // My profile: make a new recovery code (needs the current password; the old code stops working)

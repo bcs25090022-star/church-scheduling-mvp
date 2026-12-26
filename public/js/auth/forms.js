@@ -168,9 +168,11 @@ export function submitReset(form) {
   api('POST', '/api/auth/reset', { token: auth.resetToken, password: pw }).then(function (r) {
     if (r.ok) {
       auth.resetToken = '';
-      auth.user = r.body.user;
+      auth.user = null;
       resetAppData();
-      routeForUser();
+      showAuth('login', 'Your new password is saved. Please log in with it.', true);
+      var email = document.getElementById('login-email');
+      if (email) email.value = r.body.email || '';
     } else if (r.body.error === 'bad_link') {
       showAuth('forgot', r.body.message);
     } else {
