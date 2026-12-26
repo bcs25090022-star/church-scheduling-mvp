@@ -1966,6 +1966,7 @@ body.vol-mode .sync-bar, body.vol-mode .site-footer { display: none !important; 
 .pw-wrap { position: relative; display: block; }
 .pw-wrap .input { width: 100%; padding-right: 64px; box-sizing: border-box; }
 .pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 700; font-size: 0.88rem; padding: 6px 8px; cursor: pointer; border-radius: 8px; }
+[data-theme="dark"] .pw-eye { color: #9DB8F2; }
 .pw-eye:focus-visible { outline: 2px solid var(--accent); }
 .pw-match { display: block; margin-top: 4px; font-size: 0.9rem; font-weight: 700; }
 .pw-match.ok { color: var(--success-text); }
@@ -2102,6 +2103,8 @@ body.vol-limited .nav-tab.vtab:not([data-route="my-dates"]) { display: none !imp
 
 .test-bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;padding:8px 16px;background:#FFC83D;color:#1b1400;font:15px/1.4 "Atkinson Hyperlegible",Arial,sans-serif}
 .test-bar button{min-height:44px;padding:6px 14px;border:2px solid #1b1400;border-radius:10px;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+#sample-mail{margin:12px 16px;padding:14px 16px;border:2px dashed #E08A00;border-radius:12px;background:#fff;color:#1b1400;font:16px/1.5 'Atkinson Hyperlegible',Arial,sans-serif;overflow-wrap:anywhere}
+#sample-mail p{margin:0 0 8px}#sample-mail .sm-tag{font-weight:700;color:#8a4b00}#sample-mail .sm-sub{font-weight:700}#sample-mail a{display:inline-block;margin:0 0 10px;padding:8px 0;color:#1E4DB7;font-weight:700}
 #test-load{padding:40px 16px;text-align:center}</style>
 </head>
 <body>
@@ -4900,7 +4903,15 @@ else if (typeof exports === 'object'){
       html = '<section class="panel" aria-labelledby="auth-title"><h2 id="auth-title" class="panel-title">Create a coordinator account</h2><p class="panel-sub">For church coordinators who plan the roster.</p><form id="signup-form" class="auth-form" novalidate><div class="field"><label for="su-name">Full name</label><input id="su-name" name="fullName" class="input" autocomplete="name" maxlength="80" required></div><div class="field"><label for="su-email">Email</label><input id="su-email" name="email" type="email" class="input" autocomplete="email" maxlength="120" required></div><div class="field"><label for="su-phone">Phone (WhatsApp)</label><input id="su-phone" name="phone" type="tel" class="input" autocomplete="tel" maxlength="20" placeholder="e.g. 012-345 6789" required></div><div class="field"><label for="su-role">Your role in church</label><input id="su-role" name="churchRole" class="input" maxlength="40" placeholder="e.g. Church helper, Worship coordinator" required></div><div class="field"><span style="font-weight:700;">Services you usually help plan</span>' + serviceChecks("su", [0, 1]) + '</div><div class="field"><label for="su-password">Password</label><input id="su-password" name="password" type="password" class="input" autocomplete="new-password" minlength="8" required><span class="form-note">At least 8 characters.</span></div><div class="field"><label for="su-password2">Confirm password</label><input id="su-password2" name="password2" type="password" class="input" autocomplete="new-password" required></div>' + msgHtml(auth.message, auth.messageOk) + (/already exists/.test(auth.message || "") ? '<p class="form-note" style="margin:0;"><button type="button" class="link-btn" data-auth-mode="login">Log in with this email</button></p>' : "") + '<button type="submit" class="btn btn-primary"' + busy + ">" + (auth.busy ? "Creating account…" : "Create account") + '</button><p class="form-note">We keep your name, email and phone only to run the church roster.</p></form></section><p class="auth-switch">Already have an account?<button type="button" class="link-btn" data-auth-mode="login">Log in</button></p>';
     } else if (m === "waiting") {
       html = '<section class="panel" aria-labelledby="auth-title"><h2 id="auth-title" class="panel-title">Waiting for approval</h2>' + msgHtml(auth.message, auth.messageOk) + "<p>Thanks, <strong>" + escapeHtml(auth.user ? auth.user.fullName : "") + '</strong>. Your account is made.</p><p>Before you can see the roster, another coordinator needs to approve you. Ask them to open <strong>Coordinators</strong> and tap <strong>Approve</strong>.</p><div class="coord-actions" style="margin-top:14px;"><button type="button" class="btn btn-primary" id="auth-recheck-btn"' + busy + '>I have been approved</button><button type="button" class="btn btn-secondary" id="logout-btn">Log out</button></div></section>';
-    } else if (m === "forgot") {
+    } else if (m === "forgot" && auth.emailReset) {
+      var typed = document.getElementById("login-email");
+      if (typed && typed.value) auth.forgotEmail = typed.value.trim();
+      html = '<section class="panel" aria-labelledby="auth-title"><h2 id="auth-title" class="panel-title">Forgot password</h2><p class="panel-sub">Type the email you log in with. We will send you a link to choose a new password.</p><form id="forgot-mail-form" class="auth-form" novalidate>' + msgHtml(auth.message, auth.messageOk) + '<div class="field"><label for="fm-email">Email</label><input id="fm-email" name="email" type="email" class="input" autocomplete="email" maxlength="120" value="' + escapeHtml(auth.forgotEmail) + '" required></div><button type="submit" class="btn btn-primary"' + busy + ">" + (auth.busy ? "Sending…" : "Email me a reset link") + '</button><p class="form-note"><button type="button" class="link-btn" data-auth-mode="forgot-code">Use my recovery code</button></p></form></section><button type="button" class="btn btn-secondary back-box" data-auth-mode="login">Back</button>';
+    } else if (m === "forgot-sent") {
+      html = '<section class="panel" aria-labelledby="auth-title"><h2 id="auth-title" class="panel-title">Check your email</h2><p><strong>' + escapeHtml(auth.forgotEmail) + '</strong></p><p>If this email has an account, we have sent a link. Open the email and tap the link to choose a new password.</p><p class="panel-sub">Nothing there? Look in Spam, and check that the email above is spelled correctly. The link works once, for 30 minutes.</p><p class="signup-hint" style="margin:12px 0;"><strong>No email?</strong> <span>You may not have an account yet.</span> <button type="button" class="link-btn" data-auth-mode="signup">Create an account</button></p><button type="button" class="btn btn-secondary" data-auth-mode="forgot">Send it again</button></section><button type="button" class="btn btn-secondary back-box" data-auth-mode="login">Back to log in</button>';
+    } else if (m === "reset") {
+      html = '<section class="panel" aria-labelledby="auth-title"><h2 id="auth-title" class="panel-title">Choose a new password</h2><form id="reset-form" class="auth-form" novalidate>' + msgHtml(auth.message, auth.messageOk) + '<div class="field"><label for="rs-new">New password</label><input id="rs-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8" required><span class="form-note">At least 8 characters.</span></div><div class="field"><label for="rs-new2">Confirm new password</label><input id="rs-new2" name="newPassword2" type="password" class="input" autocomplete="new-password" required></div><button type="submit" class="btn btn-primary"' + busy + ">" + (auth.busy ? "Saving…" : "Save new password") + '</button></form></section><button type="button" class="btn btn-secondary back-box" data-auth-mode="login">Back to log in</button>';
+    } else if (m === "forgot" || m === "forgot-code") {
       html = '<section class="panel" aria-labelledby="auth-title"><h2 id="auth-title" class="panel-title">Forgot password</h2><p class="panel-sub">Type your email, the recovery code you saved when you made your account, and a new password.</p><form id="forgot-form" class="auth-form" novalidate>' + msgHtml(auth.message, auth.messageOk) + '<div class="field"><label for="fg-email">Email</label><input id="fg-email" name="email" type="email" class="input" autocomplete="email" required></div><div class="field"><label for="fg-code">Recovery code</label><input id="fg-code" name="code" class="input" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="e.g. K7QM-2XPA" required></div><div class="field"><label for="fg-new">New password</label><input id="fg-new" name="newPassword" type="password" class="input" autocomplete="new-password" minlength="8" required><span class="form-note">At least 8 characters.</span></div><div class="field"><label for="fg-new2">Confirm new password</label><input id="fg-new2" name="newPassword2" type="password" class="input" autocomplete="new-password" required></div><button type="submit" class="btn btn-primary"' + busy + ">" + (auth.busy ? "Saving…" : "Save new password") + '</button></form></section><button type="button" class="btn btn-secondary back-box" data-auth-mode="login">Back</button>';
     } else if (m === "recovery-code") {
       html = '<section class="panel" aria-labelledby="auth-title"><h2 id="auth-title" class="panel-title">Save your recovery code</h2>' + msgHtml(auth.message, auth.messageOk) + '<p>If you forget your password, you can choose a new one with this code. Save it now, for example take a screenshot. It is shown only once.</p><div class="temp-pw recovery-code" id="recovery-code">' + escapeHtml(auth.newCode || "") + '</div><p class="panel-sub">Keep it private. You can make a new code any time in My profile.</p><button type="button" class="btn btn-primary" id="code-saved-btn" style="margin-top:10px;">I have saved it</button></section>';
@@ -4911,11 +4922,54 @@ else if (typeof exports === 'object'){
     }
     box.innerHTML = '<div class="auth-wrap">' + html + "</div>";
   }
+  function submitForgotMail(form) {
+    auth.forgotEmail = form.email.value.trim();
+    if (auth.forgotEmail.indexOf("@") < 1) {
+      showAuth("forgot", "Please type your email.");
+      return;
+    }
+    auth.busy = true;
+    renderAuth();
+    api("POST", "/api/auth/forgot", { email: auth.forgotEmail }).then(function(r) {
+      if (r.ok) showAuth("forgot-sent");
+      else showAuth("forgot", r.body.message || "Could not send. Please try again.");
+    }).catch(function() {
+      showAuth("forgot", "Could not reach the app. Check your internet connection.");
+    });
+  }
+  function submitReset(form) {
+    var pw = form.newPassword.value;
+    if (pw.length < 8) {
+      showAuth("reset", "Password must be at least 8 characters.");
+      return;
+    }
+    if (pw !== form.newPassword2.value) {
+      showAuth("reset", "The two passwords do not match.");
+      return;
+    }
+    auth.busy = true;
+    renderAuth();
+    api("POST", "/api/auth/reset", { token: auth.resetToken, password: pw }).then(function(r) {
+      if (r.ok) {
+        auth.resetToken = "";
+        auth.user = r.body.user;
+        resetAppData();
+        routeForUser();
+      } else if (r.body.error === "bad_link") {
+        showAuth("forgot", r.body.message);
+      } else {
+        showAuth("reset", r.body.message || "Could not save. Please try again.");
+      }
+    }).catch(function() {
+      showAuth("reset", "Could not reach the app. Check your internet connection.");
+    });
+  }
   function submitForgot(form) {
     var data = { email: form.email.value.trim(), code: form.code.value.trim(), password: form.newPassword.value };
     var p2 = form.newPassword2.value;
+    var mode = auth.mode;
     var keep = function(msg, keepPw) {
-      showAuth("forgot", msg);
+      showAuth(mode, msg);
       var f = document.getElementById("forgot-form");
       if (!f) return;
       f.email.value = data.email;
@@ -4980,7 +5034,7 @@ else if (typeof exports === 'object'){
       if (r.ok) {
         auth.user = r.body.user;
         resetAppData();
-        if (!auth.user.hasRecoveryCode && !auth.user.mustChangePassword && auth.user.status === "active") {
+        if (!auth.emailReset && !auth.user.hasRecoveryCode && !auth.user.mustChangePassword && auth.user.status === "active") {
           api("POST", "/api/profile/recovery-code", { currentPassword: password }).then(function(c) {
             if (c.ok) showCode(c.body.recoveryCode, "Your account has no recovery code yet, so we made one for you.");
             else routeForUser();
@@ -5731,6 +5785,13 @@ else if (typeof exports === 'object'){
         "We could not send the email right now. Please try again later, or ask an admin to reset your password.": "现在无法寄出电邮。请稍后再试，或请管理员重设您的密码。",
         "This reset link does not work. Ask for a new one.": "这个重设链接无效。请重新申请。",
         "This reset link has expired or was already used. Ask for a new one.": "这个重设链接已过期或已使用。请重新申请。",
+        "Send it again": "再发一次",
+        "No email?": "没有收到？",
+        "You may not have an account yet.": "您可能还没有账户。",
+        "Use my recovery code": "使用我的恢复码",
+        "If this email has an account, we have sent a link. Open the email and tap the link to choose a new password.": "如果这个电邮有账户，我们已寄出链接。请打开电邮，点链接设定新密码。",
+        "Nothing there? Look in Spam, and check that the email above is spelled correctly. The link works once, for 30 minutes.": "没有收到？请查看垃圾邮件，并检查上面的电邮是否正确。链接只能用一次，30 分钟内有效。",
+        "We could not send the email right now. Please try again later.": "现在无法寄出电邮。请稍后再试。",
         "Ask for a new link": "重新申请链接",
         "This link does not work.": "这个链接无效。",
         "An admin reset your password. Type the temporary password they sent you, then choose your own.": "管理员已重设您的密码。请输入管理员给您的临时密码，然后设定您自己的密码。",
@@ -6860,6 +6921,7 @@ else if (typeof exports === 'object'){
   }
   function checkAuth() {
     return api("GET", "/api/auth/me").then(function(r) {
+      auth.emailReset = !!r.body.emailReset;
       if (r.status === 401) {
         auth.user = null;
         return volOrWelcome();
@@ -6869,6 +6931,12 @@ else if (typeof exports === 'object'){
       routeForUser();
     }).catch(function() {
       showAuth("offline");
+    });
+  }
+  function checkEmailReset() {
+    api("GET", "/api/auth/me").then(function(r) {
+      auth.emailReset = !!r.body.emailReset;
+    }).catch(function() {
     });
   }
   function routeForUser() {
@@ -6968,6 +7036,11 @@ else if (typeof exports === 'object'){
         activity: null,
         loadingAdmin: false,
         adminMsg: null,
+        emailReset: false,
+        // the server can email reset links
+        resetToken: "",
+        // from the link in the email
+        forgotEmail: "",
         newCode: null,
         // recovery code to show once, then forget
         confirmKey: null
@@ -9285,9 +9358,21 @@ else if (typeof exports === 'object'){
   });
 
   // ../church-scheduling-mvp/public/js/app/start.js
+  function openResetLink() {
+    var m = window.location.hash.match(/^#reset=([0-9a-f]{64})$/);
+    if (!m) return false;
+    history.replaceState(null, "", window.location.pathname);
+    auth.resetToken = m[1];
+    checkEmailReset();
+    showAuth("reset");
+    return true;
+  }
   function startApp() {
+    window.addEventListener("hashchange", openResetLink);
+    if (openResetLink()) return;
     var m = window.location.hash.match(/^#v=([0-9a-f]{64})$/);
     if (m) {
+      checkEmailReset();
       history.replaceState(null, "", window.location.pathname);
       api("POST", "/api/v/session", { token: m[1] }).then(function(r) {
         if (!r.ok) {
@@ -9333,6 +9418,8 @@ else if (typeof exports === 'object'){
         "signup-form": submitSignup,
         "change-form": submitForcedChange,
         "forgot-form": submitForgot,
+        "forgot-mail-form": submitForgotMail,
+        "reset-form": submitReset,
         "profile-form": submitProfile,
         "password-form": submitPassword,
         "code-form": submitNewCode
@@ -10061,6 +10148,108 @@ else if (typeof exports === 'object'){
 
   // ../church-scheduling-mvp/src/routes/auth.js
   init_resp();
+
+  // ../church-scheduling-mvp/src/mail.js
+  init_resp();
+
+  // cf:x
+  init_resp();
+  var connect = () => {
+    throw new Error("no");
+  };
+
+  // ../church-scheduling-mvp/src/mail.js
+  function mailReady(env) {
+    return env.DEV_MAIL === "1" || !!env.MAIL_URL || !!(env.SMTP_USER && env.SMTP_PASS);
+  }
+  function b64(s) {
+    return btoa(String.fromCharCode.apply(null, new TextEncoder().encode(s)));
+  }
+  function headerText(s) {
+    return /^[\x20-\x7e]*$/.test(s) ? s : "=?UTF-8?B?" + b64(s) + "?=";
+  }
+  async function sendMail(env, to, subject, text) {
+    if (!/^[^\s<>,;]+@[^\s<>,;]+$/.test(to)) throw new Error("not an email address");
+    if (env.DEV_MAIL === "1") {
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS dev_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, to_addr TEXT, subject TEXT, body TEXT)").run();
+      await env.DB.prepare("INSERT INTO dev_outbox (at, to_addr, subject, body) VALUES (?, ?, ?, ?)").bind((/* @__PURE__ */ new Date()).toISOString(), to, subject, text).run();
+      return;
+    }
+    if (env.MAIL_URL) {
+      const link = (text.match(/https?:\/\/\S+#reset=[0-9a-f]{64}/) || [""])[0];
+      const res = await fetch(env.MAIL_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to, link }), redirect: "follow" });
+      const out = await res.json().catch(function() {
+        return {};
+      });
+      if (!res.ok || !out.ok) throw new Error("mail script answered " + res.status);
+      return;
+    }
+    const host = env.SMTP_HOST || "smtp.gmail.com";
+    const from = env.SMTP_USER;
+    const name = env.MAIL_NAME || "Church Scheduling System";
+    const socket = connect({ hostname: host, port: 465 }, { secureTransport: "on" });
+    const writer = socket.writable.getWriter();
+    const reader = socket.readable.getReader();
+    const enc = new TextEncoder();
+    const dec = new TextDecoder();
+    let buf = "";
+    async function reply2() {
+      for (; ; ) {
+        const lines = buf.split("\r\n");
+        for (let i = 0; i < lines.length - 1; i++) {
+          if (/^\d{3} /.test(lines[i])) {
+            const code = parseInt(lines[i].slice(0, 3), 10);
+            buf = lines.slice(i + 1).join("\r\n");
+            return { code, line: lines[i] };
+          }
+        }
+        const r = await reader.read();
+        if (r.done) throw new Error("SMTP connection closed");
+        buf += dec.decode(r.value, { stream: true });
+      }
+    }
+    async function cmd(line, ok) {
+      await writer.write(enc.encode(line + "\r\n"));
+      const r = await reply2();
+      if (ok.indexOf(r.code) === -1) throw new Error("SMTP " + r.line);
+      return r;
+    }
+    try {
+      let r = await reply2();
+      if (r.code !== 220) throw new Error("SMTP " + r.line);
+      await cmd("EHLO church-scheduling", [250]);
+      await cmd("AUTH LOGIN", [334]);
+      await cmd(b64(from), [334]);
+      await cmd(b64(env.SMTP_PASS), [235]);
+      await cmd("MAIL FROM:<" + from + ">", [250]);
+      await cmd("RCPT TO:<" + to + ">", [250, 251]);
+      await cmd("DATA", [354]);
+      const body = text.replace(/\r?\n/g, "\r\n").replace(/^\./gm, "..");
+      const msg = [
+        "From: " + headerText(name) + " <" + from + ">",
+        "To: <" + to + ">",
+        "Subject: " + headerText(subject),
+        "Date: " + (/* @__PURE__ */ new Date()).toUTCString(),
+        "MIME-Version: 1.0",
+        "Content-Type: text/plain; charset=UTF-8",
+        "Content-Transfer-Encoding: base64",
+        "",
+        b64(body).replace(/.{76}/g, "$&\r\n")
+      ].join("\r\n");
+      await writer.write(enc.encode(msg + "\r\n.\r\n"));
+      r = await reply2();
+      if (r.code !== 250) throw new Error("SMTP " + r.line);
+      await cmd("QUIT", [221]).catch(function() {
+      });
+    } finally {
+      try {
+        await socket.close();
+      } catch (e) {
+      }
+    }
+  }
+
+  // ../church-scheduling-mvp/src/routes/auth.js
   var SCHEMA = [
     `CREATE TABLE IF NOT EXISTS coordinators (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -10098,8 +10287,19 @@ else if (typeof exports === 'object'){
     `CREATE TABLE IF NOT EXISTS recovery_attempts (
     k TEXT NOT NULL,
     at TEXT NOT NULL
+  )`,
+    // Forgot password by email: one-time links (only the hash is kept)
+    `CREATE TABLE IF NOT EXISTS password_resets (
+    token_hash TEXT PRIMARY KEY,
+    coordinator_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT
   )`
   ];
+  var RESET_MINUTES = 30;
+  var RESET_MAILS_PER_EMAIL = 5;
+  var RESET_MAILS_PER_IP = 10;
   var CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   var RECOVERY_FAILS_PER_EMAIL = 5;
   var RECOVERY_FAILS_PER_IP = 10;
@@ -10218,7 +10418,7 @@ else if (typeof exports === 'object'){
        ?, ?`
     ).bind(email, fullName, phone, churchRole, JSON.stringify(cleanServices(body.services)), hash, toB64(salt), now, now).run();
     const id = result.meta.last_row_id;
-    const recoveryCode = await setRecoveryCode(env.DB, id);
+    const recoveryCode = mailReady(env) ? void 0 : await setRecoveryCode(env.DB, id);
     const row = await env.DB.prepare("SELECT * FROM coordinators WHERE id = ?").bind(id).first();
     await log(env.DB, id, "signup", row.is_admin ? "First account, made Admin" : "New coordinator");
     const cookie = await startSession(env.DB, id, request);
@@ -10268,8 +10468,8 @@ else if (typeof exports === 'object'){
   }
   async function me(request, env) {
     const user = await currentCoordinator(request, env);
-    if (!user) return json({ error: "not_signed_in" }, 401);
-    return json({ user: publicProfile(user) });
+    if (!user) return json({ error: "not_signed_in", emailReset: mailReady(env) }, 401);
+    return json({ user: publicProfile(user), emailReset: mailReady(env) });
   }
   async function updateProfile(request, env) {
     const g = await requireActive(request, env);
@@ -10442,6 +10642,71 @@ else if (typeof exports === 'object'){
     const fresh = await env.DB.prepare("SELECT * FROM coordinators WHERE id = ?").bind(row.id).first();
     return json({ user: publicProfile(fresh), recoveryCode }, 200, { "set-cookie": cookie });
   }
+  async function forgotPassword(request, env) {
+    await ensureSchema(env.DB);
+    if (!mailReady(env)) return json({ error: "email_off", message: "Email reset is not set up yet." }, 503);
+    const body = await readJson(request);
+    const email = cleanText(body && body.email, 120).toLowerCase();
+    if (!/^[^\s<>,;]+@[^\s<>,;]+$/.test(email)) return json({ error: "invalid", message: "Please type a valid email address." }, 400);
+    const ipKey = "mail-ip:" + (request.headers.get("cf-connecting-ip") || "local");
+    const emailKey = "mail-to:" + email;
+    if (await recoveryFails(env.DB, emailKey, 60) >= RESET_MAILS_PER_EMAIL || await recoveryFails(env.DB, ipKey, 60) >= RESET_MAILS_PER_IP) {
+      return json({ error: "slow_down", message: "Too many requests. Please wait an hour and try again." }, 429);
+    }
+    const now = /* @__PURE__ */ new Date();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO recovery_attempts (k, at) VALUES (?, ?)").bind(emailKey, now.toISOString()),
+      env.DB.prepare("INSERT INTO recovery_attempts (k, at) VALUES (?, ?)").bind(ipKey, now.toISOString()),
+      env.DB.prepare("DELETE FROM recovery_attempts WHERE at < ?").bind(new Date(now.getTime() - 864e5).toISOString())
+    ]);
+    const row = await env.DB.prepare("SELECT id, email, status FROM coordinators WHERE email = ?").bind(email).first();
+    if (!row || row.status === "disabled") return json({ ok: true });
+    const token = toHex(randomBytes(32));
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM password_resets WHERE coordinator_id = ? OR expires_at < ?").bind(row.id, now.toISOString()),
+      env.DB.prepare("INSERT INTO password_resets (token_hash, coordinator_id, created_at, expires_at) VALUES (?, ?, ?, ?)").bind(await sha256Hex(token), row.id, now.toISOString(), new Date(now.getTime() + RESET_MINUTES * 6e4).toISOString())
+    ]);
+    const link = new URL(request.url).origin + "/#reset=" + token;
+    try {
+      await sendMail(
+        env,
+        row.email,
+        "Reset your password - Church Scheduling System",
+        "Hello,\n\nTap this link to choose a new password:\n" + link + "\n\nIt works once, for " + RESET_MINUTES + " minutes. If you did not ask for this, ignore this email. Your password stays the same.\n\n请点上面的链接设定新密码。链接只能用一次，" + RESET_MINUTES + " 分钟内有效。如果不是您申请的，请不用理会这封电邮。\n\nChurch Scheduling System"
+      );
+    } catch (err) {
+      console.error("reset email failed", err);
+      return json({ error: "email_failed", message: "We could not send the email right now. Please try again later." }, 502);
+    }
+    await log(env.DB, row.id, "reset_requested", null);
+    return json({ ok: true });
+  }
+  async function resetPassword(request, env) {
+    await ensureSchema(env.DB);
+    const body = await readJson(request);
+    const token = body && typeof body.token === "string" ? body.token : "";
+    const password = body && typeof body.password === "string" ? body.password : "";
+    const bad = json({ error: "bad_link", message: "This reset link has expired or was already used. Ask for a new one." }, 400);
+    if (!/^[0-9a-f]{64}$/.test(token)) return bad;
+    if (password.length < 8) return json({ error: "invalid", message: "Password must be at least 8 characters." }, 400);
+    if (password.length > 200) return json({ error: "invalid", message: "Password is too long." }, 400);
+    const hash = await sha256Hex(token);
+    const now = nowIso();
+    const used = await env.DB.prepare("UPDATE password_resets SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?").bind(now, hash, now).run();
+    if (!used.meta || used.meta.changes !== 1) return bad;
+    const user = await env.DB.prepare("SELECT c.* FROM password_resets r JOIN coordinators c ON c.id = r.coordinator_id WHERE r.token_hash = ?").bind(hash).first();
+    if (!user || user.status === "disabled") return bad;
+    const salt = randomBytes(16);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE coordinators SET pw_hash = ?, pw_salt = ?, must_change_pw = 0, last_login_at = ? WHERE id = ?").bind(await hashPassword(password, salt), toB64(salt), now, user.id),
+      env.DB.prepare("DELETE FROM sessions WHERE coordinator_id = ?").bind(user.id),
+      env.DB.prepare("DELETE FROM login_attempts WHERE email = ?").bind(user.email)
+    ]);
+    await log(env.DB, user.id, "password_reset", "by email link");
+    const cookie = await startSession(env.DB, user.id, request);
+    const fresh = await env.DB.prepare("SELECT * FROM coordinators WHERE id = ?").bind(user.id).first();
+    return json({ user: publicProfile(fresh) }, 200, { "set-cookie": cookie });
+  }
   async function newRecoveryCode(request, env) {
     const g = await requireActive(request, env);
     if (g.response) return g.response;
@@ -10465,6 +10730,8 @@ else if (typeof exports === 'object'){
     if (path === "/api/auth/logout" && method === "POST") return logout(request, env);
     if (path === "/api/auth/me" && method === "GET") return me(request, env);
     if (path === "/api/auth/recover" && method === "POST") return recoverPassword(request, env);
+    if (path === "/api/auth/forgot" && method === "POST") return forgotPassword(request, env);
+    if (path === "/api/auth/reset" && method === "POST") return resetPassword(request, env);
     if (path === "/api/profile" && method === "PUT") return updateProfile(request, env);
     if (path === "/api/profile/password" && method === "PUT") return changePassword(request, env);
     if (path === "/api/profile/check-password" && method === "POST") return checkCurrentPassword(request, env);
@@ -11408,14 +11675,14 @@ else if (typeof exports === 'object'){
   };
   var jar = {};
   var sql;
-  var b64 = (u) => {
+  var b642 = (u) => {
     let s = "";
     for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
     return btoa(s);
   };
   var save = () => {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ jar, db: b64(sql.export()) }));
+      localStorage.setItem(KEY, JSON.stringify({ jar, db: b642(sql.export()) }));
     } catch (e) {
     }
   };
@@ -11458,7 +11725,7 @@ else if (typeof exports === 'object'){
     await ready2;
     const h = { origin, cookie: Object.entries(jar).map(([k, v]) => k + "=" + v).join("; ") };
     const req = { url: origin + path, method: (o.method || "GET").toUpperCase(), headers: { get: (k) => h[k.toLowerCase()] || null }, json: async () => JSON.parse(o.body) };
-    const res = await worker_default.fetch(req, { DB });
+    const res = await worker_default.fetch(req, { DB, DEV_MAIL: "1" });
     const c = res.headers.get("set-cookie");
     (c ? c.split(/,\s*(?=[a-z_]+=)/i) : []).forEach((x) => {
       const m = x.match(/^([^=]+)=([^;]*)/);
@@ -11466,8 +11733,47 @@ else if (typeof exports === 'object'){
       if (/max-age=0/i.test(x) || !m[2]) delete jar[m[1]];
       else jar[m[1]] = m[2];
     });
+    if (path === "/api/auth/forgot" && res.ok) showSampleMail();
     if (req.method !== "GET" || c) save();
     return res;
+  }
+  function showSampleMail() {
+    let mail = null;
+    try {
+      mail = new Stmt("SELECT * FROM dev_outbox ORDER BY id DESC LIMIT 1").rows().results[0];
+      new Stmt("DELETE FROM dev_outbox").rows();
+    } catch (e) {
+    }
+    const old = document.getElementById("sample-mail");
+    if (old) old.remove();
+    const box = document.createElement("div");
+    box.id = "sample-mail";
+    box.setAttribute("role", "note");
+    const add = (tag, text, cls) => {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      if (cls) el.className = cls;
+      box.appendChild(el);
+      return el;
+    };
+    add("p", "Demo only: sample email. The real app sends this to the inbox.", "sm-tag");
+    if (!mail) add("p", "No email is sent, because this email has no account. In the demo, use test@example.com.");
+    else {
+      add("p", "To: " + mail.to_addr);
+      add("p", mail.subject, "sm-sub");
+      mail.body.split("\n").filter(Boolean).forEach((line) => {
+        const m = line.match(/#reset=[0-9a-f]{64}/);
+        if (!m) {
+          add("p", line);
+          return;
+        }
+        const a = add("a", line.slice(0, 40) + "…");
+        a.href = m[0];
+        a.addEventListener("click", () => box.remove());
+      });
+    }
+    document.querySelector(".test-bar").insertAdjacentElement("afterend", box);
+    box.scrollIntoView({ block: "start" });
   }
   window.fetch = (u, o) => typeof u === "string" && u.startsWith("/api/") ? call(u, o) : realFetch(u, o);
   var boot = async () => {
