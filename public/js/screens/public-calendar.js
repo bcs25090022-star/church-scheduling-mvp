@@ -81,18 +81,16 @@ export function init10() {
       if (panel && window.innerWidth < 720) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
-    if ((el = t.closest('[data-quick-service]'))) {
-      var qd = el.getAttribute('data-quick-service');
-      var n0 = (state.events || []).filter(function (e) { return e.date === qd; }).length;
+    if (t.closest('#open-event-btn')) {
       closeEventForm();
-      ui.calDate = qd; ui.eventFormOpen = true; ui.eventKind = 'service';
-      ui.eventDraft = { name: n0 ? 'Service ' + (n0 + 1) : 'Service', time: '',
+      ui.eventFormOpen = true;
+      // Starts with the same number of people as a Sunday service; each number can be changed
+      ui.eventDraft = { name: '', time: '',
         counts: getRoles().reduce(function (o, r) { o[r.id] = r.slotsPerService; return o; }, {}) };
       render();
-      var qt = document.getElementById('ev-time'); if (qt) qt.focus();
+      var n = document.getElementById('ev-name'); if (n) n.focus();
       return;
     }
-    if (t.closest('#open-event-btn')) { closeEventForm(); ui.eventFormOpen = true; render(); var n = document.getElementById('ev-name'); if (n) n.focus(); return; }
     if (t.closest('#cancel-event-btn')) { closeEventForm(); render(); return; }
     if ((el = t.closest('[data-edit-event]'))) {
       closeEventForm();
