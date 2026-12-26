@@ -71,7 +71,6 @@ export function renderAuthForms() {
           msgHtml(auth.message, auth.messageOk) +
           '<div class="field"><label for="fm-email">Email</label><input id="fm-email" name="email" type="email" class="input" autocomplete="email" maxlength="120" value="' + escapeHtml(auth.forgotEmail) + '" required></div>' +
           '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Sending…' : 'Email me a reset link') + '</button>' +
-          '<p class="form-note"><button type="button" class="link-btn" data-auth-mode="forgot-code">Use my recovery code</button></p>' +
         '</form>' +
       '</section>' +
       '<button type="button" class="btn btn-secondary back-box" data-auth-mode="login">Back</button>';
@@ -98,7 +97,7 @@ export function renderAuthForms() {
         '</form>' +
       '</section>' +
       '<button type="button" class="btn btn-secondary back-box" data-auth-mode="login">Back to log in</button>';
-  } else if (m === 'forgot' || m === 'forgot-code') {
+  } else if (m === 'forgot') {
     html =
       '<section class="panel" aria-labelledby="auth-title">' +
         '<h2 id="auth-title" class="panel-title">Forgot password</h2>' +
@@ -184,9 +183,8 @@ export function submitForgot(form) {
   var data = { email: form.email.value.trim(), code: form.code.value.trim(), password: form.newPassword.value };
   var p2 = form.newPassword2.value;
   // Keep what was typed (except the passwords when they were the problem)
-  var mode = auth.mode;
   var keep = function (msg, keepPw) {
-    showAuth(mode, msg);
+    showAuth('forgot', msg);
     var f = document.getElementById('forgot-form');
     if (!f) return;
     f.email.value = data.email; f.code.value = data.code;
