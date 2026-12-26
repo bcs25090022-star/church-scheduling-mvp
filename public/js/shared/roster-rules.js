@@ -18,7 +18,7 @@ export var OLD_ROLE = { wl: 'pt', pia: 'pt', pa: 'av', pc: 'av' };
 export var SERVICES = ['7:30 am', '5:00 pm'];
 
 // Most people one event role can need
-export var MAX_EVENT_SLOTS = 10;
+export var MAX_EVENT_SLOTS = 30;
 
 // Roles a church adds for itself (Ms Tian's feedback, 23 Dec 2026).
 // Saved with the church data as customRoles: [{ id: 'c_…', name, slotsPerService }]

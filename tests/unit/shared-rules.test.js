@@ -19,9 +19,9 @@ test('slot keys: two Sunday services with every role, plus event roles', () => {
   assert.ok(!keys.some((k) => k.includes('|gone|')));
 });
 
-test('an event role never has more than 10 slots', () => {
+test('an event role never has more than 30 slots, the same as Sunday', () => {
   const state = { events: [{ id: 'big', date: '2026-12-02', name: 'Big day', roles: [{ roleId: 'us', count: 50 }] }] };
-  assert.deepEqual(servicesOf('2026-12-02', state)[0].roles, [{ id: 'us', count: 10 }]);
+  assert.deepEqual(servicesOf('2026-12-02', state)[0].roles, [{ id: 'us', count: 30 }]);
 });
 
 test('a church can add its own roles: they join every Sunday service and events', () => {

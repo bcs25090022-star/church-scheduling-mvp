@@ -122,7 +122,7 @@ The app starts empty: there is no sample data.
 The roster is a month calendar. Each day with services shows how many roles are filled (green = all filled,
 orange = needs people). Tap a day to see and change its roles.
 
-Coordinators can tap any day to add a **special event** (name, time, and how many people for each role).
+Coordinators can tap any day and **Add a service or event** (name, time, and how many people for each role).
 Generate fills events as well as Sunday services, and events show for volunteers and in the PDF.
 
 People who are not signed in see the calendar with dates and counts only, never names

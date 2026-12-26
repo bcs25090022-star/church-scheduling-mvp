@@ -1,6 +1,7 @@
-import { escapeHtml, formatLongDay, formatMonthTitle, formatShortSun } from '../core/format.js';
+import { escapeHtml, formatLongDay, formatMonthTitle } from '../core/format.js';
 import { getRoleById, getRoles, getRosterDates, getRosterSlotKeys, getServicesForDate } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
+import { MAX_ROLE_SLOTS } from '../shared/roster-rules.js';
 import { calendarGridHtml, pickCalDate } from '../ui/calendar.js';
 import { fromTimeInput, toTimeInput } from '../ui/clock-picker.js';
 
@@ -27,7 +28,7 @@ export function coordCalendarHtml(roster) {
         '<button type="button" class="btn btn-secondary btn-sm" data-month-step="1" aria-label="Next month">&rsaquo;</button>' +
       '</div>' +
       grid +
-      '<p class="panel-sub" style="margin:10px 0 0;">Tap a day to see its duties. Tap any other day to add a service or a special event.</p>' +
+      '<p class="panel-sub" style="margin:10px 0 0;">Tap a day to see its duties. Tap any other day to add a service or event.</p>' +
     '</section>';
 }
 
@@ -49,25 +50,24 @@ function eventManagerHtml(date) {
   var form = ui.eventFormOpen
     ? '<form id="add-event-form" class="event-form" novalidate>' +
         (editing ? '<h3 class="feed-title">Edit ' + escapeHtml(editing.name) + '</h3>' : '') +
-        (!editing && ui.eventKind === 'service' ? '<h3 class="feed-title">Add a service</h3>' : '') +
+        (!editing ? '<h3 class="feed-title">Add a service or event</h3>' : '') +
         (ui.eventError && !ui.eventErrorField ? '<div class="form-msg" role="alert">' + escapeHtml(ui.eventError) + '</div>' : '') +
         '<div class="form-row">' +
-          '<div class="field"><label for="ev-name">Event name</label><input id="ev-name" class="input" maxlength="50" placeholder="Christmas carol night" required value="' + escapeHtml(draft ? draft.name : '') + '">' + fieldMsg('name') + '</div>' +
+          '<div class="field"><label for="ev-name">Name</label><input id="ev-name" class="input" maxlength="50" placeholder="Christmas carol night" required value="' + escapeHtml(draft ? draft.name : '') + '">' + fieldMsg('name') + '</div>' +
           '<div class="field time-field"><label for="ev-time">Time</label><input id="ev-time" class="input time-input" readonly inputmode="none" autocomplete="off" aria-haspopup="dialog" aria-expanded="false" placeholder="Tap to choose" data-value="' + escapeHtml(draftTime) + '" value="' + escapeHtml(draftTime ? fromTimeInput(draftTime) : '') + '">' + fieldMsg('time') +
             (draft && draft.time && !toTimeInput(draft.time) ? '<span class="form-note">Saved as "' + escapeHtml(draft.time) + '". Choose the time again, with am or pm.</span>' : '') + '</div>' +
         '</div>' +
         '<fieldset class="ev-roles"><legend>How many people for each role?</legend>' +
           getRoles().map(function (r) {
-            return '<label class="ev-role"><span>' + escapeHtml(r.name) + '</span><input type="number" class="input" min="0" max="10" value="' + roleVal(r.id) + '" data-ev-role="' + r.id + '"></label>';
+            return '<label class="ev-role"><span>' + escapeHtml(r.name) + '</span><input type="number" class="input" min="0" max="' + MAX_ROLE_SLOTS + '" value="' + roleVal(r.id) + '" data-ev-role="' + r.id + '"></label>';
           }).join('') +
         '</fieldset>' +
-        '<div class="coord-actions"><button type="submit" class="btn btn-primary">' + (editing ? (ui.confirmTrim ? 'Save anyway' : 'Save') : (ui.eventKind === 'service' ? 'Add service' : 'Add event')) + '</button>' +
+        '<div class="coord-actions"><button type="submit" class="btn btn-primary">' + (editing ? (ui.confirmTrim ? 'Save anyway' : 'Save') : 'Add') + '</button>' +
         '<button type="button" class="btn btn-secondary" id="cancel-event-btn">Cancel</button></div>' +
       '</form>'
     : '<div class="coord-actions">' +
-        '<button type="button" class="btn btn-primary btn-sm" data-quick-service="' + date + '">Add a service on ' + escapeHtml(formatShortSun(date)) + '</button>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="open-event-btn">Add a special event</button></div>' +
-      '<p class="panel-sub" style="margin:6px 0 0;">A service has the same duties as Sunday.</p>';
+        '<button type="button" class="btn btn-primary btn-sm" id="open-event-btn">Add a service or event</button></div>' +
+      '<p class="panel-sub" style="margin:6px 0 0;">For example, a Christmas service or a prayer night.</p>';
   return '<div class="event-manager">' + (list ? '<h3 class="feed-title">Added on this day</h3><ul class="event-list">' + list + '</ul>' : '') + form + '</div>';
 }
 

@@ -2,10 +2,11 @@ import { render } from '../app/render.js';
 import { getMemberById, getRoleById, getRosterSlotKeys } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
 import { saveState } from '../core/sync.js';
+import { MAX_ROLE_SLOTS } from '../shared/roster-rules.js';
 import { closeClock, fromTimeInput } from '../ui/clock-picker.js';
 
 export function closeEventForm() {
-  ui.eventFormOpen = false; ui.eventError = ''; ui.eventErrorField = ''; ui.editEventId = null; ui.eventDraft = null; ui.confirmTrim = false; ui.eventKind = '';
+  ui.eventFormOpen = false; ui.eventError = ''; ui.eventErrorField = ''; ui.editEventId = null; ui.eventDraft = null; ui.confirmTrim = false;
   closeClock();
 }
 
@@ -15,7 +16,7 @@ export function addEventFromForm(form) {
   var roles = [];
   var counts = {};
   form.querySelectorAll('[data-ev-role]').forEach(function (inp) {
-    var n = Math.max(0, Math.min(10, parseInt(inp.value, 10) || 0));
+    var n = Math.max(0, Math.min(MAX_ROLE_SLOTS, parseInt(inp.value, 10) || 0));
     counts[inp.getAttribute('data-ev-role')] = n;
     if (n > 0) roles.push({ roleId: inp.getAttribute('data-ev-role'), count: n });
   });
@@ -25,7 +26,7 @@ export function addEventFromForm(form) {
     ui.eventError = msg; ui.eventErrorField = field; ui.confirmTrim = false; render();
     var f = field && document.getElementById(field === 'name' ? 'ev-name' : 'ev-time'); if (f) f.focus();
   };
-  if (!name) { fail('name', 'Enter a name for the event.'); return; }
+  if (!name) { fail('name', 'Enter a name for this service or event.'); return; }
   if (!time) { fail('time', 'Choose a time.'); return; }
   if (!roles.length) { fail('', 'Choose at least one duty (for example 1 usher).'); return; }
   if (ui.editEventId) { saveEditedEvent(name, time, roles, counts); return; }
