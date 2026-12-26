@@ -4,10 +4,11 @@ import { logOut } from '../auth/forms.js';
 import { auth } from '../auth/session.js';
 import { api } from '../core/api.js';
 import { formatMonthTitle, nowIso } from '../core/format.js';
-import { getMemberById, parseSlotKey } from '../core/rules.js';
+import { getRosterSlotKeys, getMemberById, parseSlotKey } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
 import { saveState, sync } from '../core/sync.js';
 import { refreshVolData, slotWords, vol, volData } from '../core/volunteer-data.js';
+import { dayCountsIn } from '../shared/roster-rules.js';
 import { awayMonthNow, leaveVolunteer, loadMe, volAction, volSaveDay } from '../screens/volunteer.js';
 import { closeMenu } from '../ui/menu.js';
 
@@ -22,6 +23,7 @@ export function init8() {
       volData.slots = volData.slots.filter(function (s) { return s.slotKey.indexOf(state.month) !== 0; });
       if (state.published && state.published[state.month]) delete state.published[state.month];
       if (state.publishedCells) delete state.publishedCells[state.month];
+      if (state.publishedDayCounts) delete state.publishedDayCounts[state.month];
       api('POST', '/api/vol/reset', { month: state.month }).then(function () { refreshVolData(); });
       return;
     }
@@ -141,7 +143,13 @@ export function init8() {
       state.published[state.month] = nowIso();
       // Volunteers see this copy. Later edits stay a draft until Publish changes.
       state.publishedCells = state.publishedCells || {};
+      if (state.roster && state.roster.month === state.month) {
+        // Empty places too, so the published copy knows how many people each service needs
+        getRosterSlotKeys(state.month).forEach(function (k) { if (!(k in state.roster.cells)) state.roster.cells[k] = null; });
+      }
       if (state.roster && state.roster.month === state.month) state.publishedCells[state.month] = JSON.parse(JSON.stringify(state.roster.cells));
+      state.publishedDayCounts = state.publishedDayCounts || {};
+      state.publishedDayCounts[state.month] = JSON.parse(JSON.stringify(dayCountsIn(state, state.month)));
       saveState();
       render();
       return;
@@ -149,6 +157,7 @@ export function init8() {
     if (t.closest('#unpublish-btn')) {
       if (state.published) delete state.published[state.month];
       if (state.publishedCells) delete state.publishedCells[state.month];
+      if (state.publishedDayCounts) delete state.publishedDayCounts[state.month];
       saveState();
       render();
       return;

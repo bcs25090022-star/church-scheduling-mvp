@@ -61,11 +61,12 @@ async function onRequestPut({ request, env }) {
 
   const current = await readRow(env.DB);
   // A page left open since before these settings existed would wipe them. Refuse it until it is reloaded.
-  if (current && (!Array.isArray(body.data.customRoles) || !body.data.roleCounts || !Array.isArray(body.data.teams))) {
+  if (current && (!Array.isArray(body.data.customRoles) || !body.data.roleCounts || !body.data.dayCounts || !Array.isArray(body.data.teams))) {
     const saved = JSON.parse(current.data);
     if ((!Array.isArray(body.data.customRoles) && (saved.customRoles || []).length) ||
         (!Array.isArray(body.data.teams) && (saved.teams || []).length) ||
-        (!body.data.roleCounts && Object.keys(saved.roleCounts || {}).length)) return json({ error: 'reload_needed' }, 426);
+        (!body.data.roleCounts && Object.keys(saved.roleCounts || {}).length) ||
+        (!body.data.dayCounts && Object.keys(saved.dayCounts || {}).length)) return json({ error: 'reload_needed' }, 426);
   }
   const by = String(g.user.id);
   const now = new Date().toISOString();

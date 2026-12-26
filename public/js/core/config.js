@@ -3,7 +3,7 @@ var STORAGE_KEY = 'church-scheduling-v3';
 export var THEME_KEY = 'wmc-roster-theme';
 
 // Roles, old role ids and service times are shared with the server
-import { OLD_ROLE, SERVICES, rolesOf } from '../shared/roster-rules.js';
+import { neededOn, OLD_ROLE, SERVICES, rolesOf } from '../shared/roster-rules.js';
 export { SERVICES };
 
 function newRoleId(id) { return OLD_ROLE[id] || id; }
@@ -60,7 +60,7 @@ export function migrateRoles(st) {
       if (!valid[n]) { roleMigrated = true; return; }
       var nk = p[0] + '|' + p[1] + '|' + n + '|' + p[3];
       var isEvent = String(p[1]).indexOf('e:') === 0;
-      if (!isEvent && Number(p[3]) >= valid[n]) { roleMigrated = true; return; }
+      if (!isEvent && Number(p[3]) >= neededOn(st, p[0], p[1], n)) { roleMigrated = true; return; }
       if (!(nk in cells) || (!cells[nk] && roster.cells[k])) cells[nk] = roster.cells[k];
     });
     roster.cells = cells;
@@ -94,6 +94,8 @@ export function createEmptyState() {
     events: [],
     customRoles: [],
     roleCounts: {},
+    dayCounts: {},
+    publishedDayCounts: {},
     teams: []
   });
 }

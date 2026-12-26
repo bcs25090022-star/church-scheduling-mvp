@@ -1,3 +1,4 @@
+import { neededOn } from '../shared/roster-rules.js';
 import { onClick } from '../app/clicks.js';
 import { render } from '../app/render.js';
 import { SERVICES } from '../core/config.js';
@@ -9,7 +10,7 @@ import { state, ui } from '../core/state.js';
 import { saveState } from '../core/sync.js';
 import { pickCalDate } from '../ui/calendar.js';
 import { getLiturgicalInfo, renderAdventWreathSvg, renderDoveSvg, renderRoleIcon, renderTowerWatermarkSvg } from '../ui/church-year.js';
-import { roleNeedsClicks, roleNeedsHtml } from './role-needs.js';
+import { roleNeedsClicks } from './role-needs.js';
 import { coordCalendarHtml, dayPanelHtml } from './roster-calendar.js';
 
 // Which team this person is in, shown under their name
@@ -38,13 +39,14 @@ export function renderRosterScreen() {
           '</button>' +
         '</div>' +
       '</div>' +
+      '<p class="form-note">Before you confirm, tap a date to set how many people you need.</p>' +
       (ui.confirmRoster ? '<div class="form-msg" role="alert" style="margin-top:14px;">This makes a new roster and replaces the names already on it, from today onwards.</div>' : '') +
     '</section>';
 
   var noMembersNote = state.members.length === 0
     ? '<div class="notice-bar" role="status">No members yet. Add members on the <a href="#members">Members</a> page, then make the roster.</div>'
     : '';
-  controlsHtml = noMembersNote + controlsHtml + roleNeedsHtml();
+  controlsHtml = noMembersNote + controlsHtml;
 
   if (!activeRoster) {
     return (
@@ -133,48 +135,52 @@ export function renderRosterScreen() {
       var slotTotal = svc.roles.reduce(function (n, rc) { return n + rc.count; }, 0);
       var rowsHtml = svc.roles.map(function (rc) {
         var role = rc.role;
-        var out = '';
-        for (var slotIdx = 0; slotIdx < rc.count; slotIdx++) {
-          var key = makeSlotKey(date, sIdx, role.id, slotIdx);
+        // One box for each role, however many people it needs
+        var keys = [];
+        for (var slotIdx = 0; slotIdx < rc.count; slotIdx++) keys.push(makeSlotKey(date, sIdx, role.id, slotIdx));
+        var names = [];
+        var anyWarn = false;
+        var peopleHtml = keys.map(function (key) {
           var memberId = activeRoster.cells[key];
-          var member = memberId ? getMemberById(memberId) : null;
-          var warnings = memberId ? getSlotWarnings(key, activeRoster, dutyCounts, sundayCountsByDate) : [];
-          var roleLabel = rc.count > 1 ? role.name + ' ' + (slotIdx + 1) : role.name;
+          // An empty place keeps its marker, so "can't make it" from a volunteer still shows
+          if (!memberId) return '<div class="slot-who" data-who-key="' + escapeHtml(key) + '"></div>';
+          var member = getMemberById(memberId);
+          var warnings = getSlotWarnings(key, activeRoster, dutyCounts, sundayCountsByDate);
+          if (warnings.length) anyWarn = true;
+          names.push(member ? member.name : 'Deleted member');
+          return '<div class="slot-who" data-who-key="' + escapeHtml(key) + '">' +
+              '<div class="slot-person">' + (member ? escapeHtml(member.name) : 'Deleted member') + '</div>' +
+              teamTags(member) +
+              (warnings.length ? '<div class="warn-note">' + escapeHtml(warnings.join(' · ')) + '</div>' : '') +
+            '</div>';
+        }).join('');
+        var missing = rc.count - names.length;
+        if (!names.length) peopleHtml = '<div class="slot-person">Not assigned</div>' + peopleHtml;
+        var needTag = missing && rc.count > 1 ? '<span class="slot-need">' + (names.length ? missing + ' more needed' : missing + ' people needed') + '</span>' : '';
 
-          var btnClass = 'slot-btn';
-          if (!memberId) btnClass += ' slot-btn--empty';
-          else if (warnings.length > 0) btnClass += ' slot-btn--warn';
+        var rightSide =
+          '<span class="slot-right">' + (anyWarn ? '<span class="warn-badge">! Check</span>' : '') +
+            (missing ? '<span style="font-weight:700;font-size:0.88rem;white-space:nowrap;">' + (rc.count > 1 ? 'Choose people' : 'Choose person') + '</span>' + needTag
+              : anyWarn ? '' : '<span style="color:var(--text-muted);font-size:0.86rem;">Change</span>') +
+          '</span>';
 
-          var personText = !memberId
-            ? 'Not assigned'
-            : (member ? escapeHtml(member.name) : 'Deleted member');
-
-          var warnNote = warnings.length > 0
-            ? '<div class="warn-note">' + escapeHtml(warnings.join(' · ')) + '</div>'
-            : '';
-
-          var rightSide = !memberId
-            ? '<span class="slot-right" style="font-weight:700;font-size:0.88rem;">Assign</span>'
-            : (warnings.length > 0
-              ? '<span class="slot-right"><span class="warn-badge" title="' + escapeHtml(warnings.join('; ')) + '">! Check</span></span>'
-              : '<span class="slot-right" style="color:var(--text-muted);font-size:0.86rem;">Edit</span>');
-
-          out +=
-            '<button type="button" class="' + btnClass + '" data-slot-key="' + escapeHtml(key) + '" aria-label="' + escapeHtml(roleLabel + ', ' + svcLabel + ', ' + formatShortSun(date) + ': ' + (member ? member.name : 'Not assigned')) + '">' +
-              '<div class="slot-left">' +
-                renderRoleIcon(role.icon) +
-                '<div style="min-width:0;">' +
-                  '<div class="slot-role">' + escapeHtml(roleLabel) + '</div>' +
-                  '<div class="slot-person">' + personText + '</div>' +
-                  teamTags(member) +
-                  warnNote +
-                '</div>' +
+        return '<button type="button" class="slot-btn' + (missing ? ' slot-btn--empty' : anyWarn ? ' slot-btn--warn' : '') + (rc.count > 1 ? ' slot-btn--several' : '') + '" data-slot-key="' + escapeHtml(keys[0]) + '" aria-label="' + escapeHtml(role.name + ', ' + svcLabel + ', ' + formatShortSun(date) + ': ' + (names.join(', ') || 'Not assigned')) + '">' +
+            '<div class="slot-left">' +
+              renderRoleIcon(role.icon) +
+              '<div style="min-width:0;">' +
+                '<div class="slot-role">' + escapeHtml(role.name) + '</div>' +
+                peopleHtml +
               '</div>' +
-              rightSide +
-            '</button>';
-        }
-        return out;
-      }).join('');
+            '</div>' +
+            rightSide +
+          '</button>';
+      }).join('') + (svc.isEvent ? '' : getRoles().filter(function (r) { return neededOn(state, date, sIdx, r.id) === 0; }).map(function (r) {
+        // Set to 0 for this day: stays visible, so it can be changed back
+        return '<button type="button" class="slot-btn slot-btn--off" data-change-need="' + r.id + '" aria-label="' + escapeHtml(r.name + ', ' + svcLabel + ', ' + formatShortSun(date) + ': Not needed') + '">' +
+            '<div class="slot-left">' + renderRoleIcon(r.icon) + '<div><div class="slot-role">' + escapeHtml(r.name) + '</div><div class="slot-person">Not needed</div></div></div>' +
+            '<span class="slot-right"><span style="color:var(--text-muted);font-size:0.86rem;">Change</span></span>' +
+          '</button>';
+      }).join(''));
 
       return (
         '<div class="service-block">' +
@@ -251,8 +257,9 @@ export function renderRosterScreen() {
         ppSundays.map(function (d) {
           var lines = '';
           getRoles().forEach(function (role) {
-            for (var i = 0; i < role.slotsPerService; i++) {
-              var filled = SERVICES.every(function (_, sIdx) { return !!activeRoster.cells[makeSlotKey(d, sIdx, role.id, i)]; });
+            var most = Math.max.apply(null, SERVICES.map(function (_, sIdx) { return neededOn(state, d, sIdx, role.id); }));
+            for (var i = 0; i < most; i++) {
+              var filled = SERVICES.every(function (_, sIdx) { return i >= neededOn(state, d, sIdx, role.id) || !!activeRoster.cells[makeSlotKey(d, sIdx, role.id, i)]; });
               lines += '<span' + (filled ? '' : ' class="tbc"') + '></span>';
             }
           });

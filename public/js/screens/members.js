@@ -5,11 +5,11 @@ import { escapeHtml } from '../core/format.js';
 import { getMemberById, getRoles, serviceLabel } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
 import { saveState } from '../core/sync.js';
-import { customRolesOf, MAX_CUSTOM_ROLES, MAX_ROLE_NAME } from '../shared/roster-rules.js';
+import { customRolesOf, MAX_ROLE_NAME } from '../shared/roster-rules.js';
 import { renderRoleIcon } from '../ui/church-year.js';
-import { addEmptyPlaces, eachRoster } from './role-needs.js';
+import { addRole, eachRoster } from './role-needs.js';
 import { teamsClicks, teamsHtml } from './teams.js';
-import { isSaving, keepInView, savingButton, startSaving } from '../ui/feedback.js';
+import { isSaving, keepInView, savingButton } from '../ui/feedback.js';
 
 function roleCountText(n) { return n ? n + (n === 1 ? ' role chosen' : ' roles chosen') : 'No role chosen yet'; }
 
@@ -219,23 +219,11 @@ function closeRoleBox() {
 function addOwnRole() {
   var box = ui.roleBox;
   if (!box) return;
-  var name = box.name.trim().replace(/\s+/g, ' ');
-  if (!name && isSaving('role')) return; // a double tap: the first one is being saved
-  var own = customRolesOf(state);
-  box.error = !name ? 'Enter a role name.'
-    : getRoles().some(function (r) { return r.name.toLowerCase() === name.toLowerCase(); }) ? 'This role is already in the list.'
-    : own.length >= MAX_CUSTOM_ROLES ? 'You can add up to 15 roles.' : '';
-  if (box.error) {
-    render();
-    var again = document.getElementById('role-name-input'); if (again) again.focus();
-    return;
-  }
-  state.customRoles = own.concat([{ id: 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name.slice(0, MAX_ROLE_NAME), slotsPerService: 1 }]);
-  addEmptyPlaces();
-  box.name = '';
-  saveState();
-  startSaving('role');
+  if (!box.name.trim() && isSaving('role')) return; // a double tap: the first one is being saved
+  box.error = addRole(box.name);
+  if (!box.error) box.name = '';
   render();
+  if (box.error) { var again = document.getElementById('role-name-input'); if (again) again.focus(); }
 }
 
 function removeOwnRole(id) {
@@ -243,6 +231,9 @@ function removeOwnRole(id) {
   state.members.forEach(function (m) { m.roles = (m.roles || []).filter(function (r) { return r !== id; }); });
   (state.events || []).forEach(function (e) { e.roles = (e.roles || []).filter(function (x) { return x.roleId !== id; }); });
   eachRoster(function (cells) { Object.keys(cells).forEach(function (k) { if (k.split('|')[2] === id) delete cells[k]; }); });
+  [state.dayCounts].concat(Object.keys(state.publishedDayCounts || {}).map(function (m) { return state.publishedDayCounts[m]; })).forEach(function (days) {
+    Object.keys(days || {}).forEach(function (k) { delete days[k][id]; if (!Object.keys(days[k]).length) delete days[k]; });
+  });
   ui.memberFormRoles = ui.memberFormRoles.filter(function (r) { return r !== id; });
   ui.roleConfirm = null;
   saveState();

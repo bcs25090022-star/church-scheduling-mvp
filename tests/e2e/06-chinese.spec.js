@@ -85,7 +85,7 @@ test.describe('signed out', () => {
 test.describe('admin', () => {
   test.use({ storageState: ADMIN_STATE });
   test('roster, members, availability', async ({ page, browser }) => {
-    await seedState(page, { members: MEMBERS, month });
+    await seedState(page, { members: MEMBERS, month, roleCounts: { us: 2 } });
     // A volunteer reply, so the Availability page has its calendar counts and feed
     const v = await browser.newContext({ storageState: { cookies: [], origins: [] } }); // signed out
     const vp = await v.newPage();
@@ -104,6 +104,25 @@ test.describe('admin', () => {
     await page.click('#generate-btn');
     await page.locator('[data-cal-date]').filter({ has: page.locator('.cal-num') }).nth(0).click();
     found.roster = await leftoverEnglish(page);
+    // The popup that ticks several people, then People needed with "Add a role"
+    await page.locator('[data-cal-date]').filter({ hasText: '/' }).first().click();
+    await page.locator('[data-slot-key*="|us|0"]').first().click();
+    await expect(page.locator('#save-pick-btn')).toBeVisible();
+    found.popup = await leftoverEnglish(page);
+    await page.click('#cancel-pick-btn');
+    await page.click('#open-needs-btn');
+    await page.fill('#need-us', '0');
+    await page.click('#save-day-btn');
+    found.dayWarn = await leftoverEnglish(page); // it asks before taking people off
+    await page.click('#save-day-btn');
+    await page.click('#open-needs-btn');
+    await page.click('#save-needs-btn'); // 0 is refused for every Sunday
+    found.day = await leftoverEnglish(page);
+    await page.fill('#need-us', '2');
+    await page.click('#needs-add-role-btn');
+    await page.click('#needs-save-role-btn');
+    found.needs = await leftoverEnglish(page);
+    await page.click('#needs-close-role-btn');
     await page.click('a[data-route=members]');
     await expect(page.locator('#member-name-input')).toBeVisible();
     await page.locator('#app-view button').filter({ hasText: '编辑' }).first().click();
@@ -111,7 +130,7 @@ test.describe('admin', () => {
     await page.click('a[data-route=availability]');
     await expect(page.locator('#app-view')).toContainText('Mary Tan');
     found.availability = await leftoverEnglish(page);
-    expect(found).toEqual({ roster: [], members: [], availability: [] });
+    expect(found).toEqual({ roster: [], popup: [], dayWarn: [], day: [], needs: [], members: [], availability: [] });
   });
 });
 

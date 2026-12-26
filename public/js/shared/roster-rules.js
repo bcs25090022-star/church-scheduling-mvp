@@ -57,6 +57,34 @@ export function roleById(roleId, state) {
   return rolesOf(state).find(function (r) { return r.id === roleId; }) || null;
 }
 
+// One day can need a different number from the usual one (team check, 26 Dec 2026).
+// Saved as dayCounts: { "2027-01-03|0": { us: 5 } }. 0 means the role is not needed in that service.
+export function dayCountOf(state, date, sid, roleId) {
+  var day = state && state.dayCounts && state.dayCounts[date + '|' + sid];
+  var n = day ? day[roleId] : undefined;
+  return typeof n === 'number' && n >= 0 && n <= MAX_ROLE_SLOTS && Math.floor(n) === n ? n : null;
+}
+
+// How many people a role needs in a regular service on a date
+export function neededOn(state, date, sid, roleId) {
+  var own = dayCountOf(state, date, sid, roleId);
+  if (own !== null) return own;
+  var r = roleById(roleId, state);
+  return r ? r.slotsPerService : 0;
+}
+
+// The dayCounts of one month
+export function dayCountsIn(state, month) {
+  var out = {};
+  var all = (state && state.dayCounts) || {};
+  Object.keys(all).sort().forEach(function (k) { 
+    if (k.slice(0, 7) !== month) return;
+    out[k] = {};
+    Object.keys(all[k]).sort().forEach(function (r) { out[k][r] = all[k][r]; });
+  });
+  return out;
+}
+
 // Slot key: "date|service|role|slot", e.g. "2026-12-06|0|lit|0" or "2026-12-24|e:abc|pt|1"
 export function makeSlotKey(date, serviceId, roleId, slotIndex) {
   return date + '|' + serviceId + '|' + roleId + '|' + slotIndex;
@@ -104,7 +132,9 @@ export function servicesOf(date, state) {
   var out = [];
   if (isSunday(date) || servicesEveryDay()) {
     SERVICES.forEach(function (label, i) {
-      out.push({ sid: String(i), event: null, time: label, roles: rolesOf(state).map(function (r) { return { id: r.id, count: r.slotsPerService }; }) });
+      out.push({ sid: String(i), event: null, time: label, roles: rolesOf(state).map(function (r) {
+        return { id: r.id, count: neededOn(state, date, i, r.id) };
+      }).filter(function (r) { return r.count > 0; }) });
     });
   }
   ((state && state.events) || []).filter(function (e) { return e && e.date === date; }).forEach(function (e) {

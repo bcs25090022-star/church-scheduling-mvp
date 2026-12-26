@@ -1,3 +1,4 @@
+import { roleNeedsHtml } from './role-needs.js';
 import { escapeHtml, formatLongDay, formatMonthTitle } from '../core/format.js';
 import { getRoleById, getRoles, getRosterDates, getRosterSlotKeys, getServicesForDate } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
@@ -78,5 +79,5 @@ export function dayPanelHtml(date, cardHtml, hasRoster) {
   else if (!hasRoster) body = '<p class="empty-note">Make the roster to fill this day.</p>';
   else body = cardHtml;
   return '<section class="day-panel" aria-label="' + escapeHtml(formatLongDay(date)) + '">' +
-    '<h2 class="day-title">' + escapeHtml(formatLongDay(date)) + '</h2>' + body + eventManagerHtml(date) + '</section>';
+    '<h2 class="day-title">' + escapeHtml(formatLongDay(date)) + '</h2>' + roleNeedsHtml(date) + body + eventManagerHtml(date) + '</section>';
 }

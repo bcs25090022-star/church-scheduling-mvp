@@ -97,18 +97,16 @@ export function decorateRoster() {
       '</div><button type="button" class="btn btn-primary" id="publish-btn">Publish roster</button></div>' + feed + '</section>';
   var summary = document.querySelector('#app-view .summary-anchor');
   if (summary) summary.insertAdjacentHTML('afterend', panel);
-  document.querySelectorAll('#app-view .slot-btn[data-slot-key]').forEach(function (btn) {
-    var key0 = btn.getAttribute('data-slot-key');
+  document.querySelectorAll('#app-view .slot-btn [data-who-key]').forEach(function (spot) {
+    var key0 = spot.getAttribute('data-who-key');
     var who = r.cells[key0];
     if (who && isMemberAwayOnDate(who, parseSlotKey(key0).date)) {
-      btn.classList.add('slot-btn--away');
-      var spot0 = btn.querySelector('.slot-person') || btn.querySelector('.slot-text') || btn;
-      spot0.insertAdjacentHTML('afterend', '<span class="slot-v2 slot-v2--away">Not available. Find someone else</span>');
+      spot.closest('.slot-btn').classList.add('slot-btn--away');
+      spot.insertAdjacentHTML('beforeend', '<span class="slot-v2 slot-v2--away">Not available. Find someone else</span>');
     }
     var st = slotStatus(key0);
     if (!st) return;
-    var spot = btn.querySelector('.slot-person') || btn.querySelector('.slot-text') || btn;
-    spot.insertAdjacentHTML('afterend', st.kind === 'ok'
+    spot.insertAdjacentHTML('beforeend', st.kind === 'ok'
       ? '<span class="slot-v2 slot-v2--ok">✓ Confirmed</span>'
       : '<span class="slot-v2 slot-v2--cant">' + escapeHtml(firstNameOf(st.by)) + ' can\'t make it</span>');
   });
