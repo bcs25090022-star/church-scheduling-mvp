@@ -155,11 +155,11 @@ export function renderRosterScreen() {
         }).join('');
         var missing = rc.count - names.length;
         if (!names.length) peopleHtml = '<div class="slot-person">Not assigned</div>' + peopleHtml;
-        if (missing && rc.count > 1) peopleHtml += '<div class="slot-need">' + (names.length ? missing + ' more needed' : missing + ' people needed') + '</div>';
+        var needTag = missing && rc.count > 1 ? '<span class="slot-need">' + (names.length ? missing + ' more needed' : missing + ' people needed') + '</span>' : '';
 
         var rightSide =
           '<span class="slot-right">' + (anyWarn ? '<span class="warn-badge">! Check</span>' : '') +
-            (missing ? '<span style="font-weight:700;font-size:0.88rem;white-space:nowrap;">' + (rc.count > 1 ? 'Choose people' : 'Choose person') + '</span>'
+            (missing ? '<span style="font-weight:700;font-size:0.88rem;white-space:nowrap;">' + (rc.count > 1 ? 'Choose people' : 'Choose person') + '</span>' + needTag
               : anyWarn ? '' : '<span style="color:var(--text-muted);font-size:0.86rem;">Change</span>') +
           '</span>';
 
