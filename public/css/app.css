@@ -780,6 +780,14 @@ html[data-theme="dark"] .slot-icon {
   word-break: break-word;
 }
 
+/* One role that needs several people */
+.slot-btn--several { align-items: flex-start; }
+.slot-btn--several .slot-left { align-items: flex-start; }
+.slot-btn--several .slot-who + .slot-who:not(:empty) { margin-top: 6px; }
+.slot-btn--empty .slot-who .slot-person { color: var(--text); }
+.slot-need { margin-top: 2px; font-size: 0.94rem; font-weight: 700; }
+.slot-who + .slot-need { margin-top: 6px; }
+
 .slot-btn--empty .slot-person {
   color: var(--warn-text);
 }

@@ -43,7 +43,7 @@ test('add a role, give it to a member, and see it on the roster, public page and
   await saved(page);
   await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await page.locator('[data-cal-date="' + sunday + '"]').click();
-  await expect(page.locator('[data-slot-key="' + sunday + '|0|' + roleId + '|1"]')).toContainText('Sunday School 2');
+  await expect(page.locator('[data-slot-key="' + sunday + '|0|' + roleId + '|0"]')).toContainText('Sunday School');
   await saved(page);
   const cells = (await stateOf(page)).roster.cells;
   const inRole = Object.keys(cells).filter((k) => k.includes('|' + roleId + '|')).map((k) => cells[k]).filter(Boolean);
@@ -237,7 +237,7 @@ test('people needed: type it, step it, and refuse numbers outside 1 to 30; built
   await page.reload();
   await page.click('#generate-btn');
   await page.click('[data-cal-date="' + sunday + '"]');
-  await expect(page.locator('[data-slot-key^="' + sunday + '|0|pt|"]')).toHaveCount(5);
+  await expect(page.locator('[data-slot-key^="' + sunday + '|0|pt|"] [data-who-key]')).toHaveCount(5);
 });
 
 test('change the number later: warns before taking someone off, and stays a draft until published', async ({ page }) => {

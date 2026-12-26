@@ -71,6 +71,14 @@ export function rosterDraftChanged() {
   });
 }
 
+// A coordinator changed who is in these places: the old replies no longer apply
+export function clearSlotReplies(keys) {
+  keys.forEach(function (key) {
+    volData.slots = volData.slots.filter(function (s) { return s.slotKey !== key; });
+    api('POST', '/api/vol/clear', { slotKey: key });
+  });
+}
+
 export function slotStatus(key) {
   var s = volData.slots.find(function (x) { return x.slotKey === key; });
   if (!s || !state.roster) return null;

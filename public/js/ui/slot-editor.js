@@ -4,6 +4,7 @@ import { escapeHtml, formatShortSun } from '../core/format.js';
 import { computeDutyCounts, computeSundayCounts, getMemberById, getPartners, getRoleById, getServicesForDate, getSlotWarnings, isMemberAwayOnDate, makeSlotKey, parseSlotKey, servesAt, serviceLabelFor } from '../core/rules.js';
 import { state, ui } from '../core/state.js';
 import { saveState } from '../core/sync.js';
+import { clearSlotReplies } from '../core/volunteer-data.js';
 import { openNeeds } from '../screens/role-needs.js';
 
 // All the places of one role in one service, e.g. Usher 1 to Usher 3
@@ -173,11 +174,13 @@ function savePick() {
   if (!ui.slotPick || !state.roster) return;
   var places = placesOf(ui.editingSlotKey);
   var left = ui.slotPick.chosen.slice(0, places.length);
+  var before = places.map(function (k) { return state.roster.cells[k] || null; });
   places.forEach(function (k) {
     var at = left.indexOf(state.roster.cells[k]);
     if (at === -1) state.roster.cells[k] = null; else left.splice(at, 1);
   });
   places.forEach(function (k) { if (!state.roster.cells[k] && left.length) state.roster.cells[k] = left.shift(); });
+  clearSlotReplies(places.filter(function (k, i) { return (state.roster.cells[k] || null) !== before[i]; }));
   ui.copyStatus = '';
   ui.copyFallbackText = '';
   saveState();
@@ -316,7 +319,9 @@ export function slotEditorClicks() {
     var id = btn.getAttribute('data-absent-member');
     ui.slotPick.chosen = ui.slotPick.chosen.filter(function (x) { return x !== id; });
     ui.slotPick.full = false;
-    markAbsent(id, parseSlotKey(ui.editingSlotKey).date);
+    var date = parseSlotKey(ui.editingSlotKey).date;
+    clearSlotReplies(Object.keys(state.roster.cells).filter(function (k) { return k.indexOf(date + '|') === 0 && state.roster.cells[k] === id; }));
+    markAbsent(id, date);
   });
   onClick('#save-pick-btn', savePick);
   onClick('#cancel-pick-btn', closeSlotModal);

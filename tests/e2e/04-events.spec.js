@@ -34,7 +34,7 @@ test('weekdays have no services; add a service or event with the clock picker an
   await expect(page.locator('#app-view')).toContainText('7:30 pm');
   await expect(page.locator(`[data-slot-key^="${day}|"]`).first()).toBeVisible();
 
-  await expect(page.locator(`[data-slot-key^="${day}|"][data-slot-key*="|us|"]`)).toHaveCount(12);
+  await expect(page.locator(`[data-slot-key^="${day}|"][data-slot-key*="|us|"]`)).toContainText('12 people needed');
 
   // Survives a reload
   await page.reload();
