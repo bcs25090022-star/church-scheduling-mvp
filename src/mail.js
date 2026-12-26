@@ -1,7 +1,8 @@
 // Sends one email through Gmail (or any SMTP server that accepts implicit TLS on port 465).
 // Uses Cloudflare TCP sockets, no extra packages.
 //
-// Needs two secrets on the Worker (Cloudflare dashboard > Settings > Variables and Secrets):
+// Either one secret: MAIL_URL, the web app address of tools/reset-mail.gs (Google Apps Script)
+// or two secrets on the Worker (Cloudflare dashboard > Settings > Variables and Secrets):
 //   SMTP_USER  the Gmail address, e.g. wesleyroster@gmail.com
 //   SMTP_PASS  a Gmail App password (16 letters, needs 2-Step Verification on that Gmail)
 // Optional: SMTP_HOST (default smtp.gmail.com), MAIL_NAME (default "Church Scheduling System").
@@ -11,7 +12,7 @@
 import { connect } from 'cloudflare:sockets';
 
 export function mailReady(env) {
-  return env.DEV_MAIL === '1' || !!(env.SMTP_USER && env.SMTP_PASS);
+  return env.DEV_MAIL === '1' || !!env.MAIL_URL || !!(env.SMTP_USER && env.SMTP_PASS);
 }
 
 function b64(s) {
@@ -29,6 +30,14 @@ export async function sendMail(env, to, subject, text) {
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS dev_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, to_addr TEXT, subject TEXT, body TEXT)').run();
     await env.DB.prepare('INSERT INTO dev_outbox (at, to_addr, subject, body) VALUES (?, ?, ?, ?)')
       .bind(new Date().toISOString(), to, subject, text).run();
+    return;
+  }
+  if (env.MAIL_URL) {
+    // The script writes the email itself; it only needs the address and the link
+    const link = (text.match(/https?:\/\/\S+#reset=[0-9a-f]{64}/) || [''])[0];
+    const res = await fetch(env.MAIL_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: to, link: link }), redirect: 'follow' });
+    const out = await res.json().catch(function () { return {}; });
+    if (!res.ok || !out.ok) throw new Error('mail script answered ' + res.status);
     return;
   }
   const host = env.SMTP_HOST || 'smtp.gmail.com';
