@@ -160,3 +160,10 @@ No email is needed, so it costs nothing to run.
 - **My profile > Recovery code**: make a new code at any time (needs the current password). The old code stops working.
 - Accounts made before recovery codes existed are asked to save one right after they log in.
 - Only a hash of each code is stored. After 5 wrong tries for one email (or 10 from one device in an hour) the app waits 15 minutes.
+
+## Forgot password by email
+
+Coordinators type their email and get a link that works once, for 30 minutes. The email is sent by a small Google Apps Script in the team Gmail (`tools/reset-mail.gs`).
+
+- Turned on by the Cloudflare secret `MAIL_URL` (the script's web app address). Keep it private.
+- Without `MAIL_URL`, the app uses recovery codes instead.
