@@ -71,41 +71,7 @@ function passwordPanelHtml() {
           '<div><button type="submit" class="btn btn-secondary" disabled>Change password</button></div>' +
         '</div>' +
       '</form>' +
-    '</section>' + recoveryPanelHtml();
-}
-
-function recoveryPanelHtml() {
-  var code = ui.profileCode;
-  var msg = auth.codeMsg;
-  return '<section class="panel" aria-labelledby="code-heading">' +
-      '<h2 id="code-heading" class="panel-title">Recovery code</h2>' +
-      '<p class="panel-sub">If you forget your password, you can choose a new one with your recovery code. Making a new code stops the old one from working.</p>' +
-      (code
-        ? '<p style="margin:8px 0 4px;font-weight:700;">Your new recovery code. Save it now, for example take a screenshot. It is shown only once.</p>' +
-          '<div class="temp-pw recovery-code" id="profile-recovery-code">' + escapeHtml(code) + '</div>' +
-          '<div style="margin-top:10px;"><button type="button" class="btn btn-secondary btn-sm" id="profile-code-done">I have saved it</button></div>'
-        : '<form id="code-form" class="auth-form" novalidate>' +
-            msgHtml(msg && msg.text, msg && msg.ok) +
-            '<div class="pw-col">' +
-              '<div class="field"><label for="code-current">Current password</label><input id="code-current" name="currentPassword" type="password" class="input" autocomplete="current-password"></div>' +
-              '<div><button type="submit" class="btn btn-secondary">Make a new recovery code</button></div>' +
-            '</div>' +
-          '</form>') +
     '</section>';
-}
-
-export function submitNewCode(form) {
-  var cur = form.currentPassword.value;
-  if (!cur) { auth.codeMsg = { text: 'Please type your current password.', ok: false }; render(); return; }
-  api('POST', '/api/profile/recovery-code', { currentPassword: cur }).then(function (r) {
-    if (r.status === 401) { authLost(); return; }
-    if (r.ok) { ui.profileCode = r.body.recoveryCode; auth.codeMsg = null; if (auth.user) auth.user.hasRecoveryCode = true; }
-    else auth.codeMsg = { text: (r.body && r.body.message) || 'Could not make a new code.', ok: false };
-    render();
-  }).catch(function () {
-    auth.codeMsg = { text: 'Could not reach the app. Check your internet connection.', ok: false };
-    render();
-  });
 }
 
 export function submitProfile(form) {
@@ -164,9 +130,4 @@ export function submitPassword(form) {
 }
 
 export function init4() {
-  document.addEventListener('click', function (e) {
-    if (!(e.target.closest && e.target.closest('#profile-code-done'))) return;
-    ui.profileCode = null;
-    render();
-  });
 }

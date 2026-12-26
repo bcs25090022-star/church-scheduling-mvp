@@ -70,7 +70,11 @@ var ZH2 = {
   '1st Sunday of Advent': '将临期第一主日', '2nd Sunday of Advent': '将临期第二主日', '3rd Sunday of Advent': '将临期第三主日', '4th Sunday of Advent': '将临期第四主日',
   // login, sign-up, password
   'For church coordinators who plan the roster.': '供安排排班的教会协调员使用。',
-  // Recovery codes
+  // Forgot password
+  'Type the email and phone number you signed up with, then choose a new password.': '请输入您注册时用的电邮和电话号码，然后设定新密码。',
+  'That email and phone number do not match. Check both and try again.': '电邮和电话号码不相符。请检查后再试。',
+  'You also need this number if you forget your password.': '如果忘记密码，也需要用这个号码。',
+  'Please type your full phone number.': '请输入完整的电话号码。',
   'Recovery code': '恢复码', 'Save your recovery code': '请保存您的恢复码', 'I have saved it': '我已保存',
   'Type your email, the recovery code you saved when you made your account, and a new password.': '请输入您的电邮、创建账户时保存的恢复码，以及新密码。',
   'If you forget your password, you can choose a new one with this code. Save it now, for example take a screenshot. It is shown only once.': '如果忘记密码，您可以用这个恢复码设定新密码。请现在保存，例如截图。它只会显示一次。',

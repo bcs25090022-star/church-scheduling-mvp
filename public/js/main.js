@@ -1,7 +1,7 @@
 import { init6 } from './app/boot.js';
 import './app/render.js';
 import { startApp } from './app/start.js';
-import { init3 } from './auth/forms.js';
+import './auth/forms.js';
 import './auth/session.js';
 import './core/api.js';
 import './core/config.js';
@@ -38,7 +38,6 @@ import './ui/theme.js';
 
 init1();
 init2();
-init3();
 init4();
 init5();
 init6();

@@ -11,7 +11,7 @@ import { vol } from '../core/volunteer-data.js';
 import { absencesClicks } from '../screens/absences.js';
 import { handleAuthClick } from '../screens/coordinators.js';
 import { membersClicks } from '../screens/members.js';
-import { submitNewCode, submitPassword, submitProfile } from '../screens/profile.js';
+import { submitPassword, submitProfile } from '../screens/profile.js';
 import { rosterClicks } from '../screens/roster.js';
 import { isSaving, startSaving } from '../ui/feedback.js';
 import { closeSlotModal, slotEditorClicks } from '../ui/slot-editor.js';
@@ -37,8 +37,7 @@ export function init5() {
       'change-form': submitForcedChange,
       'forgot-form': submitForgot,
       'profile-form': submitProfile,
-      'password-form': submitPassword,
-      'code-form': submitNewCode
+      'password-form': submitPassword
     };
     var fn = handlers[form.id];
     if (!fn) return;

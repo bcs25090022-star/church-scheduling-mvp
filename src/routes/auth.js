@@ -38,14 +38,12 @@ const SCHEMA = [
     email TEXT NOT NULL,
     attempted_at TEXT NOT NULL
   )`,
-  // Forgot password with a recovery code: failed tries, for the rate limit (key = 'ip:..' or 'email:..')
+  // Forgot password (email + phone number): failed tries, for the rate limit (key = 'ip:..' or 'email:..')
   `CREATE TABLE IF NOT EXISTS recovery_attempts (
     k TEXT NOT NULL,
     at TEXT NOT NULL
   )`
 ];
-// Recovery codes: 8 letters/digits (no 0/O, 1/I/L), shown as K7QM-2XPA. Only a hash is kept.
-const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const RECOVERY_FAILS_PER_EMAIL = 5;  // per 15 minutes
 const RECOVERY_FAILS_PER_IP = 10;    // per hour
 
@@ -103,7 +101,6 @@ function publicProfile(row) {
     status: row.status,
     isAdmin: row.status === 'active',
     mustChangePassword: !!row.must_change_pw,
-    hasRecoveryCode: !!row.recovery_hash,
     createdAt: row.created_at,
     lastLoginAt: row.last_login_at || null
   };
@@ -158,6 +155,7 @@ async function signup(request, env) {
   if (!fullName) return json({ error: 'invalid', message: 'Please type your full name.' }, 400);
   if (!email || email.indexOf('@') < 1) return json({ error: 'invalid', message: 'Please type a valid email address.' }, 400);
   if (!phone) return json({ error: 'invalid', message: 'Please type your phone number.' }, 400);
+  if (phoneDigits(phone).length < 7) return json({ error: 'invalid', message: 'Please type your full phone number.' }, 400);
   if (!churchRole) return json({ error: 'invalid', message: 'Please type your role in church.' }, 400);
   if (password.length < 8) return json({ error: 'invalid', message: 'Password must be at least 8 characters.' }, 400);
   if (password.length > 200) return json({ error: 'invalid', message: 'Password is too long.' }, 400);
@@ -180,11 +178,10 @@ async function signup(request, env) {
   ).bind(email, fullName, phone, churchRole, JSON.stringify(cleanServices(body.services)), hash, toB64(salt), now, now).run();
 
   const id = result.meta.last_row_id;
-  const recoveryCode = await setRecoveryCode(env.DB, id);
   const row = await env.DB.prepare('SELECT * FROM coordinators WHERE id = ?').bind(id).first();
   await log(env.DB, id, 'signup', row.is_admin ? 'First account, made Admin' : 'New coordinator');
   const cookie = await startSession(env.DB, id, request);
-  return json({ user: publicProfile(row), recoveryCode: recoveryCode }, 201, { 'set-cookie': cookie });
+  return json({ user: publicProfile(row) }, 201, { 'set-cookie': cookie });
 }
 
 async function login(request, env) {
@@ -249,6 +246,7 @@ async function updateProfile(request, env) {
   const phone = cleanText(body.phone, 20);
   const churchRole = cleanText(body.churchRole, 40);
   if (!fullName || !phone || !churchRole) return json({ error: 'invalid', message: 'Name, phone and church role are needed.' }, 400);
+  if (phoneDigits(phone).length < 7) return json({ error: 'invalid', message: 'Please type your full phone number.' }, 400);
   await env.DB.prepare('UPDATE coordinators SET full_name = ?, phone = ?, church_role = ?, services = ? WHERE id = ?')
     .bind(fullName, phone, churchRole, JSON.stringify(cleanServices(body.services)), g.user.id).run();
   await log(env.DB, g.user.id, 'profile_edit', null);
@@ -358,26 +356,10 @@ async function activity(request, env) {
   return json({ activity: rows.results.map(function (r) { return { id: r.id, action: r.action, detail: r.detail, at: r.created_at, by: r.full_name || null }; }) });
 }
 
-// ---------- forgot password: recovery codes ----------
-function makeRecoveryCode() {
-  const bytes = randomBytes(8);
-  let out = '';
-  for (let i = 0; i < 8; i++) out += CODE_LETTERS[bytes[i] % CODE_LETTERS.length];
-  return out.slice(0, 4) + '-' + out.slice(4);
-}
-
-// What people type: any case, with or without the dash or spaces
-function normalizeCode(value) {
-  return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
-}
-
-// Makes a new code for this coordinator (the old one stops working) and returns it to show once.
-async function setRecoveryCode(db, coordinatorId) {
-  const code = makeRecoveryCode();
-  const salt = randomBytes(16);
-  await db.prepare('UPDATE coordinators SET recovery_hash = ?, recovery_salt = ? WHERE id = ?')
-    .bind(await hashPassword(normalizeCode(code), salt), toB64(salt), coordinatorId).run();
-  return code;
+// ---------- forgot password: email + phone number ----------
+// The same number however it is typed: 012-345 6789, 0123456789, +60 12 345 6789
+function phoneDigits(value) {
+  return String(value || '').replace(/\D/g, '').slice(0, 20).replace(/^60/, '').replace(/^0+/, '');
 }
 
 async function recoveryFails(db, key, minutes) {
@@ -386,16 +368,16 @@ async function recoveryFails(db, key, minutes) {
   return r ? r.n : 0;
 }
 
-// Email + recovery code + new password. Same answer whether or not the email has an account.
+// Email + phone number + new password. Same answer whether or not the email has an account.
 async function recoverPassword(request, env) {
   await ensureSchema(env.DB);
   const body = await readJson(request);
   if (!body) return json({ error: 'bad_json' }, 400);
   const email = cleanText(body.email, 120).toLowerCase();
-  const code = normalizeCode(body.code);
+  const phone = phoneDigits(body.phone);
   const password = typeof body.password === 'string' ? body.password : '';
   if (!email || email.indexOf('@') < 1) return json({ error: 'invalid', message: 'Please type your email.' }, 400);
-  if (!code) return json({ error: 'invalid', message: 'Please type your recovery code.' }, 400);
+  if (!phone) return json({ error: 'invalid', message: 'Please type your phone number.' }, 400);
   if (password.length < 8) return json({ error: 'invalid', message: 'Password must be at least 8 characters.' }, 400);
   if (password.length > 200) return json({ error: 'invalid', message: 'Password is too long.' }, 400);
 
@@ -406,12 +388,8 @@ async function recoverPassword(request, env) {
   }
 
   const row = await env.DB.prepare('SELECT * FROM coordinators WHERE email = ?').bind(email).first();
-  let ok = false;
-  if (row && row.recovery_hash && row.status !== 'disabled') {
-    ok = sameString(await hashPassword(code, fromB64(row.recovery_salt)), row.recovery_hash);
-  } else {
-    await hashPassword(code, randomBytes(16)); // same work either way, so emails cannot be guessed
-  }
+  const known = row && row.status !== 'disabled' ? phoneDigits(row.phone) : '';
+  const ok = known.length >= 7 && sameString(phone, known);
   if (!ok) {
     const now = nowIso();
     await env.DB.batch([
@@ -419,7 +397,7 @@ async function recoverPassword(request, env) {
       env.DB.prepare('INSERT INTO recovery_attempts (k, at) VALUES (?, ?)').bind(ipKey, now),
       env.DB.prepare('DELETE FROM recovery_attempts WHERE at < ?').bind(new Date(Date.now() - 86400000).toISOString())
     ]);
-    return json({ error: 'wrong', message: 'That email and recovery code do not match. Check the code and try again.' }, 400);
+    return json({ error: 'wrong', message: 'That email and phone number do not match. Check both and try again.' }, 400);
   }
 
   const salt = randomBytes(16);
@@ -429,29 +407,10 @@ async function recoverPassword(request, env) {
     env.DB.prepare('DELETE FROM login_attempts WHERE email = ?').bind(email),
     env.DB.prepare('DELETE FROM recovery_attempts WHERE k = ?').bind(emailKey)
   ]);
-  // The code is used up: make a new one to show once
-  const recoveryCode = await setRecoveryCode(env.DB, row.id);
-  await log(env.DB, row.id, 'password_reset', 'with recovery code');
+  await log(env.DB, row.id, 'password_reset', 'with phone number');
   const cookie = await startSession(env.DB, row.id, request);
   const fresh = await env.DB.prepare('SELECT * FROM coordinators WHERE id = ?').bind(row.id).first();
-  return json({ user: publicProfile(fresh), recoveryCode: recoveryCode }, 200, { 'set-cookie': cookie });
-}
-
-// My profile: make a new recovery code (needs the current password; the old code stops working)
-async function newRecoveryCode(request, env) {
-  const g = await requireActive(request, env);
-  if (g.response) return g.response;
-  const body = await readJson(request);
-  const current = body && typeof body.currentPassword === 'string' ? body.currentPassword.slice(0, 200) : '';
-  if (await currentPwLocked(env, g.user.email)) return json({ error: 'locked', message: LOCKED_MSG }, 429);
-  const ok = !!current && sameString(await hashPassword(current, fromB64(g.user.pw_salt)), g.user.pw_hash);
-  if (!ok) {
-    await env.DB.prepare('INSERT INTO login_attempts (email, attempted_at) VALUES (?, ?)').bind(g.user.email, nowIso()).run();
-    return json({ error: 'wrong', message: 'Current password is wrong.' }, 400);
-  }
-  const recoveryCode = await setRecoveryCode(env.DB, g.user.id);
-  await log(env.DB, g.user.id, 'recovery_code', null);
-  return json({ recoveryCode: recoveryCode });
+  return json({ user: publicProfile(fresh) }, 200, { 'set-cookie': cookie });
 }
 
 // Router for /api/auth/*, /api/profile*, /api/coordinators*, /api/activity. Returns null if not matched.
@@ -469,7 +428,6 @@ export async function handleAuthRoutes(request, env, path) {
   if (path === '/api/profile' && method === 'PUT') return updateProfile(request, env);
   if (path === '/api/profile/password' && method === 'PUT') return changePassword(request, env);
   if (path === '/api/profile/check-password' && method === 'POST') return checkCurrentPassword(request, env);
-  if (path === '/api/profile/recovery-code' && method === 'POST') return newRecoveryCode(request, env);
   if (path === '/api/coordinators' && method === 'GET') return listCoordinators(request, env);
   if (path === '/api/activity' && method === 'GET') return activity(request, env);
 

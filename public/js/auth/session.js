@@ -20,7 +20,6 @@ export var auth = {
   activity: null,
   loadingAdmin: false,
   adminMsg: null,
-  newCode: null,        // recovery code to show once, then forget
   confirmKey: null
 };
 
@@ -88,7 +87,6 @@ export function resetAppData() {
   setState(createEmptyState());
   auth.coordinators = null;
   auth.activity = null;
-  auth.newCode = null;
   auth.profileMsg = null;
   auth.passwordMsg = null;
   auth.adminMsg = null;

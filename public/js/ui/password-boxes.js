@@ -125,5 +125,5 @@ export function init12() {
     if (e.target.closest && e.target.closest('#profile-edit-btn')) { ui.profileEdit = true; auth.profileMsg = null; render(); var n = document.getElementById('pf-name'); if (n) n.focus(); return; }
     if (e.target.closest && e.target.closest('#profile-cancel-btn')) { ui.profileEdit = false; auth.profileMsg = null; render(); return; }
   });
-  window.addEventListener('hashchange', function () { if (window.location.hash !== '#profile') { ui.profileEdit = false; ui.profileCode = null; auth.codeMsg = null; } });
+  window.addEventListener('hashchange', function () { if (window.location.hash !== '#profile') { ui.profileEdit = false; } });
 }
