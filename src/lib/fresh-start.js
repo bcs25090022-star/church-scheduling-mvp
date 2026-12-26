@@ -22,5 +22,28 @@ export async function freshStartOnce(db) {
     }
     console.log('fresh start: all accounts and church data deleted');
   }
+  await clearAccountsOnce(db);
   done = true;
+}
+
+// One-time, 27 Dec 2026 (asked for by the team): clear the login accounts only, so the
+// next sign-up is the first coordinator. Members, rosters and volunteer data stay.
+// The old accounts are kept in coordinators_backup_20261227.
+const ACCOUNTS_MARKER = 'accounts-cleared-2026-12-27';
+
+async function clearAccountsOnce(db) {
+  const r = await db.prepare('INSERT OR IGNORE INTO app_meta (k, v) VALUES (?, ?)').bind(ACCOUNTS_MARKER, new Date().toISOString()).run();
+  if (!r.meta || r.meta.changes !== 1) return;
+  try {
+    // One transaction: nothing is deleted unless the backup worked
+    await db.batch([
+      db.prepare('CREATE TABLE coordinators_backup_20261227 AS SELECT * FROM coordinators'),
+      db.prepare('DELETE FROM sessions'),
+      db.prepare('DELETE FROM coordinators')
+    ]);
+    console.log('login accounts cleared (backup kept)');
+  } catch (e) { return; /* new database: no accounts yet */ }
+  for (const t of ['login_attempts', 'recovery_attempts', 'password_resets']) {
+    try { await db.prepare('DELETE FROM ' + t).run(); } catch (e) { /* table not made yet */ }
+  }
 }
