@@ -36,10 +36,11 @@ var timers = {};
 
 export function isSaving(key) { return saving[key] === 'saving'; }
 
-export function savingButton(key, type, attrs, label) {
+export function savingButton(key, type, attrs, label, done) {
+  done = done || 'Added';
   var st = saving[key];
-  return '<button type="' + type + '" ' + attrs + ' class="btn btn-primary' + (st ? ' is-' + st : '') + '" data-saving="' + key + '" data-label="' + escapeHtml(label) + '">' +
-    (st === 'done' ? 'Added' : escapeHtml(label)) + '</button>';
+  return '<button type="' + type + '" ' + attrs + ' class="btn btn-primary' + (st ? ' is-' + st : '') + '" data-saving="' + key + '" data-label="' + escapeHtml(label) + '" data-done="' + done + '">' +
+    (st === 'done' ? done : escapeHtml(label)) + '</button>';
 }
 
 function show(key, st) {
@@ -48,7 +49,7 @@ function show(key, st) {
   if (!btn) return;
   btn.classList.toggle('is-saving', st === 'saving');
   btn.classList.toggle('is-done', st === 'done');
-  btn.textContent = st === 'done' ? 'Added' : btn.getAttribute('data-label');
+  btn.textContent = btn.getAttribute(st === 'done' ? 'data-done' : 'data-label');
 }
 
 // The save bar covers the bottom of a phone screen: bring a button out from under it

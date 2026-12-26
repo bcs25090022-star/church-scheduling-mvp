@@ -41,7 +41,7 @@ test('add a role, give it to a member, and see it on the roster, public page and
   // Roster: two places in each service, and Generate only uses people who have the role
   await setNeed(page, roleId, 2);
   await saved(page);
-  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await page.getByRole('button', { name: 'Generate roster', exact: true }).click();
   await page.locator('[data-cal-date="' + sunday + '"]').click();
   await expect(page.locator('[data-slot-key="' + sunday + '|0|' + roleId + '|0"]')).toContainText('Sunday School');
   await saved(page);

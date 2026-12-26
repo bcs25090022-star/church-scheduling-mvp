@@ -92,9 +92,9 @@ export function init5() {
       saveState();
       render();
     } else if (target.id === 'cap-input') {
+      // Not drawn again here: that would swallow the tap on Confirm or Generate roster that caused it
       state.cap = clampCap(target.value);
       saveState();
-      render();
     } else if (target.id === 'away-member-select') {
       ui.awayFormMemberId = target.value;
     } else if (target.id === 'away-from-input') {
