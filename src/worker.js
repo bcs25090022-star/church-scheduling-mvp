@@ -21,7 +21,7 @@ export default {
     if (path.startsWith('/api/')) {
       if (!env.DB) return json({ error: 'no_database' }, 500);
       try {
-        await freshStartOnce(env.DB);
+        await freshStartOnce(env.DB, !!env.PROTO_DB);
         for (const handle of ROUTES) {
           const res = await handle(request, env, path);
           if (res) return res;
