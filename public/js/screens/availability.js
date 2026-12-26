@@ -61,7 +61,7 @@ function renderRepliesScreen(monthArg) {
 // ---------- coordinator: publish, slot status, feed (F9, F10) ----------
 export function decorateRoster() {
   var r = state.roster && state.roster.month === state.month ? state.roster : null;
-  if (!r || !Object.keys(r.cells).some(function (k) { return r.cells[k]; })) return;
+  if (!r) return;
   var keys = getRosterSlotKeys(state.month);
   var filled = keys.filter(function (k) { return r.cells[k]; });
   var ok = filled.filter(function (k) { var s = slotStatus(k); return s && s.kind === 'ok'; }).length;
@@ -94,7 +94,8 @@ export function decorateRoster() {
     : '<section class="panel" aria-label="Share with volunteers"><div class="pub-bar"><div>' +
         '<h2 class="panel-title" style="margin:0;">Ready? Share it with volunteers</h2>' +
         '<p class="panel-sub" style="margin:2px 0 0;">Serving days are shown once the roster is published.</p>' +
-      '</div><button type="button" class="btn btn-primary" id="publish-btn">Publish roster</button></div>' + feed + '</section>';
+      '</div><button type="button" class="btn btn-primary" id="publish-btn">Publish roster</button></div>' +
+      (ui.publishEmpty && !filled.length ? '<div class="form-msg" role="alert" style="margin-top:14px;">Nobody is on this roster yet. Tap Confirm to fill it, or choose people for a role first.</div>' : '') + feed + '</section>';
   var summary = document.querySelector('#app-view .summary-anchor');
   if (summary) summary.insertAdjacentHTML('afterend', panel);
   document.querySelectorAll('#app-view .slot-btn [data-who-key]').forEach(function (spot) {

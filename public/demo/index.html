@@ -403,9 +403,7 @@ button:not(.pw-eye):active {
 }
 @keyframes spin { to { rotate: 360deg; } }
 .btn-primary.is-done,
-.btn-primary.is-done:hover,
-.btn-secondary.is-done,
-.btn-secondary.is-done:hover { background: #12805C; border-color: #0C5C41; color: #FFFFFF; }
+.btn-primary.is-done:hover { background: #12805C; border-color: #0C5C41; }
 .is-done::before,
 .role-chip[aria-pressed="true"]::before {
   content: "";
@@ -1005,10 +1003,7 @@ html[data-theme="dark"] .role-chip[aria-pressed="true"] .slot-icon {
 .stepper .input::-webkit-inner-spin-button { appearance: none; margin: 0; }
 .needs-head { margin: 0; }
 .needs-panel { margin: 0 0 16px; }
-.needs-panel .coord-actions + .form-note { margin: 14px 0 0; }
-.cap-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
-.form-note.gen-note { margin: 18px 0 12px; }
-#generate-btn { width: 100%; }
+.needs-panel .coord-actions + .form-note, .controls-grid + .form-note { margin: 14px 0 0; }
 #open-needs-btn { scroll-margin-top: 24px; }
 .needs-head button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; letter-spacing: inherit; text-transform: none; cursor: pointer; }
 .needs-head .panel-title,
@@ -5847,7 +5842,7 @@ else if (typeof exports === 'object'){
         // admin roster
         "Roster settings": "排班设置",
         "Share with volunteers": "与义工分享",
-        "Tap Generate roster to fill every Sunday service fairly. Absence dates and monthly limits are respected.": "生成排班会公平地安排每个主日崇拜，并遵守不在日期和每月上限。",
+        "Tap Confirm to fill every Sunday service fairly. Absence dates and monthly limits are respected.": "生成排班会公平地安排每个主日崇拜，并遵守不在日期和每月上限。",
         "Make the roster to fill this day.": "请生成排班来安排这一天。",
         "Tap a day to see its duties. Tap any other day to add a service or event.": "点选一天查看岗位。点选其他日子可添加崇拜或活动。",
         "A one-page PDF of the whole month. Print it for the notice board or send it to volunteers on WhatsApp.": "整个月的一页 PDF。可打印贴在布告板，或用 WhatsApp 发给义工。",
@@ -5897,6 +5892,7 @@ else if (typeof exports === 'object'){
         "Absent on this date": "这天不在",
         "Already serving this Sunday": "这个主日已在服事",
         "Paused from serving": "暂停服事",
+        "Nobody is on this roster yet. Tap Confirm to fill it, or choose people for a role first.": "排班表上还没有人。请点“确认”自动排班，或先为岗位选择人员。",
         "Choose person": "选择人员",
         "Choose people": "选择人员",
         "Change": "更换",
@@ -5905,8 +5901,7 @@ else if (typeof exports === 'object'){
         "Save for this day": "只保存这一天",
         "Save for every Sunday": "保存为每个主日",
         "Both services on a day need the same number. A Sunday with its own number keeps it.": "同一天的两堂崇拜人数相同。已单独设定人数的主日不变。",
-        "Tap a date to set how many people you need, then generate the roster.": "先点选日期设定所需人数，再生成排班表。",
-        "Generate roster": "生成排班表",
+        "Before you confirm, tap a date to set how many people you need.": "确认前，请先点选日期设定所需人数。",
         "Enter a number from 0 to 30.": "请输入 0 到 30 的数字。",
         "Every Sunday needs at least 1. For 0, use Save for this day.": "每个主日至少需要 1 人。若要设为 0，请点“只保存这一天”。",
         "Then choose who can do it on the": "谁可以担任，请到",
@@ -7013,6 +7008,7 @@ else if (typeof exports === 'object'){
       route: "roster",
       justGenerated: false,
       editingSlotKey: null,
+      publishEmpty: false,
       slotPick: null,
       // { chosen, full } while several people are being ticked for one role
       lastFocusedElement: null,
@@ -7141,9 +7137,7 @@ else if (typeof exports === 'object'){
   }
   function decorateRoster() {
     var r = state.roster && state.roster.month === state.month ? state.roster : null;
-    if (!r || !Object.keys(r.cells).some(function(k) {
-      return r.cells[k];
-    })) return;
+    if (!r) return;
     var keys = getRosterSlotKeys(state.month);
     var filled = keys.filter(function(k) {
       return r.cells[k];
@@ -7167,7 +7161,7 @@ else if (typeof exports === 'object'){
       return '<li class="warn">' + escapeHtml((m ? m.name : "Someone") + " is not available on " + w.date + " (" + w.role + ", " + w.svc + "). Tap that day and choose someone else.") + "</li>";
     }).join("") + '</ul><p class="panel-sub" style="margin:6px 0 0;">See all updates on <a href="#availability">Availability</a>.</p>' : "";
     var hideLink = '<button type="button" class="link-btn pub-hide" id="unpublish-btn">Hide from volunteers</button>';
-    var panel = draft ? '<section class="panel pub-draft" aria-label="Changes not published"><div class="pub-bar"><div><h2 class="panel-title" style="margin:0;">Changes not published yet</h2><p class="panel-sub" style="margin:2px 0 0;">Volunteers still see the roster you published ' + escapeHtml(timeAgo(pub2)) + '. Publish to share your changes.</p></div><button type="button" class="btn btn-primary" id="publish-btn">Publish changes</button></div>' + hideLink + feed + "</section>" : pub2 ? '<section class="panel" aria-label="Published"><div class="pub-bar"><div><h2 class="panel-title" style="margin:0;">Published</h2><p class="panel-sub" style="margin:2px 0 0;">Volunteers can see this roster.</p><div class="pub-stats"><span class="v-pill v-pill--ok">' + ok + ' confirmed</span><span class="v-pill v-pill--wait">' + (filled.length - ok) + " not confirmed yet</span>" + (cant ? '<span class="v-pill v-pill--cant">' + cant + " can't make it</span>" : "") + "</div></div></div>" + hideLink + feed + "</section>" : '<section class="panel" aria-label="Share with volunteers"><div class="pub-bar"><div><h2 class="panel-title" style="margin:0;">Ready? Share it with volunteers</h2><p class="panel-sub" style="margin:2px 0 0;">Serving days are shown once the roster is published.</p></div><button type="button" class="btn btn-primary" id="publish-btn">Publish roster</button></div>' + feed + "</section>";
+    var panel = draft ? '<section class="panel pub-draft" aria-label="Changes not published"><div class="pub-bar"><div><h2 class="panel-title" style="margin:0;">Changes not published yet</h2><p class="panel-sub" style="margin:2px 0 0;">Volunteers still see the roster you published ' + escapeHtml(timeAgo(pub2)) + '. Publish to share your changes.</p></div><button type="button" class="btn btn-primary" id="publish-btn">Publish changes</button></div>' + hideLink + feed + "</section>" : pub2 ? '<section class="panel" aria-label="Published"><div class="pub-bar"><div><h2 class="panel-title" style="margin:0;">Published</h2><p class="panel-sub" style="margin:2px 0 0;">Volunteers can see this roster.</p><div class="pub-stats"><span class="v-pill v-pill--ok">' + ok + ' confirmed</span><span class="v-pill v-pill--wait">' + (filled.length - ok) + " not confirmed yet</span>" + (cant ? '<span class="v-pill v-pill--cant">' + cant + " can't make it</span>" : "") + "</div></div></div>" + hideLink + feed + "</section>" : '<section class="panel" aria-label="Share with volunteers"><div class="pub-bar"><div><h2 class="panel-title" style="margin:0;">Ready? Share it with volunteers</h2><p class="panel-sub" style="margin:2px 0 0;">Serving days are shown once the roster is published.</p></div><button type="button" class="btn btn-primary" id="publish-btn">Publish roster</button></div>' + (ui.publishEmpty && !filled.length ? '<div class="form-msg" role="alert" style="margin-top:14px;">Nobody is on this roster yet. Tap Confirm to fill it, or choose people for a role first.</div>' : "") + feed + "</section>";
     var summary = document.querySelector("#app-view .summary-anchor");
     if (summary) summary.insertAdjacentHTML("afterend", panel);
     document.querySelectorAll("#app-view .slot-btn [data-who-key]").forEach(function(spot) {
@@ -7416,10 +7410,9 @@ else if (typeof exports === 'object'){
   function isSaving(key) {
     return saving[key] === "saving";
   }
-  function savingButton(key, type, attrs, label, done2) {
-    done2 = done2 || "Added";
+  function savingButton(key, type, attrs, label) {
     var st = saving[key];
-    return '<button type="' + type + '" ' + attrs + ' class="btn btn-primary' + (st ? " is-" + st : "") + '" data-saving="' + key + '" data-label="' + escapeHtml(label) + '" data-done="' + done2 + '">' + (st === "done" ? done2 : escapeHtml(label)) + "</button>";
+    return '<button type="' + type + '" ' + attrs + ' class="btn btn-primary' + (st ? " is-" + st : "") + '" data-saving="' + key + '" data-label="' + escapeHtml(label) + '">' + (st === "done" ? "Added" : escapeHtml(label)) + "</button>";
   }
   function show(key, st) {
     if (st) saving[key] = st;
@@ -7428,7 +7421,7 @@ else if (typeof exports === 'object'){
     if (!btn) return;
     btn.classList.toggle("is-saving", st === "saving");
     btn.classList.toggle("is-done", st === "done");
-    btn.textContent = btn.getAttribute(st === "done" ? "data-done" : "data-label");
+    btn.textContent = st === "done" ? "Added" : btn.getAttribute("data-label");
   }
   function keepInView(btn) {
     if (!btn) return;
@@ -8990,11 +8983,11 @@ else if (typeof exports === 'object'){
     var activeRoster = hasMatchingRoster ? state.roster : null;
     var sundays = getRosterDates(state.month);
     var calDate = pickCalDate(state.month, sundays);
-    var controlsHtml = '<section class="panel" aria-label="Roster settings"><div class="field"><label for="cap-input">Max duties per person each month</label><div class="cap-row"><input id="cap-input" class="input" type="number" inputmode="numeric" min="1" max="8" value="' + escapeHtml(state.cap) + '" />' + savingButton("cap", "button", 'id="save-cap-btn"', "Confirm", "Saved").replace("btn-primary", "btn-secondary") + '</div></div><p class="form-note gen-note">Tap a date to set how many people you need, then generate the roster.</p><button type="button" id="generate-btn" class="btn btn-primary btn-generate' + (ui.justGenerated ? " shine" : "") + '">' + (ui.confirmRoster ? "Tap again to replace" : "Generate roster") + "</button>" + (ui.confirmRoster ? '<div class="form-msg" role="alert" style="margin-top:14px;">This makes a new roster and replaces the names already on it, from today onwards.</div>' : "") + "</section>";
+    var controlsHtml = '<section class="panel" aria-label="Roster settings"><div class="controls-grid"><div class="field"><label for="cap-input">Max duties per person each month</label><input id="cap-input" class="input" type="number" min="1" max="8" value="' + escapeHtml(state.cap) + '" /></div><div><button type="button" id="generate-btn" class="btn btn-primary btn-generate' + (ui.justGenerated ? " shine" : "") + '" style="width: 100%;">' + (ui.confirmRoster ? "Tap again to replace" : "Confirm") + '</button></div></div><p class="form-note">Before you confirm, tap a date to set how many people you need.</p>' + (ui.confirmRoster ? '<div class="form-msg" role="alert" style="margin-top:14px;">This makes a new roster and replaces the names already on it, from today onwards.</div>' : "") + "</section>";
     var noMembersNote = state.members.length === 0 ? '<div class="notice-bar" role="status">No members yet. Add members on the <a href="#members">Members</a> page, then make the roster.</div>' : "";
     controlsHtml = noMembersNote + controlsHtml;
     if (!activeRoster) {
-      return controlsHtml + '<section class="empty-window" aria-label="Empty roster">' + renderTowerWatermarkSvg(false) + '<h2 style="font-size:1.35rem;">No roster for ' + escapeHtml(formatMonthTitle(state.month)) + ' yet</h2><p style="color: var(--text-muted); max-width: 38ch;">Tap Generate roster to fill every Sunday service fairly. Absence dates and monthly limits are respected.</p><p style="color: var(--text-muted);">Add any special events on the calendar first, then tap <strong>Generate roster</strong> above.</p></section>' + coordCalendarHtml(null) + dayPanelHtml(calDate, "", false);
+      return controlsHtml + '<section class="empty-window" aria-label="Empty roster">' + renderTowerWatermarkSvg(false) + '<h2 style="font-size:1.35rem;">No roster for ' + escapeHtml(formatMonthTitle(state.month)) + ' yet</h2><p style="color: var(--text-muted); max-width: 38ch;">Tap Confirm to fill every Sunday service fairly. Absence dates and monthly limits are respected.</p><p style="color: var(--text-muted);">Add any special events on the calendar first, then tap <strong>Confirm</strong> above.</p></section>' + coordCalendarHtml(null) + dayPanelHtml(calDate, "", false);
     }
     var allKeys = getRosterSlotKeys(state.month);
     var dutyCounts = computeDutyCounts(activeRoster);
@@ -9131,12 +9124,6 @@ else if (typeof exports === 'object'){
   }
   function rosterClicks() {
     roleNeedsClicks();
-    onClick("#save-cap-btn", function() {
-      state.cap = clampCap(document.getElementById("cap-input").value);
-      saveState();
-      startSaving("cap");
-      render();
-    });
     onClick("#generate-btn, #empty-generate-btn", function() {
       clearTimeout(confirmTimer);
       var today = toIsoDate(/* @__PURE__ */ new Date());
@@ -9215,7 +9202,6 @@ else if (typeof exports === 'object'){
       init_rules();
       init_state();
       init_sync();
-      init_feedback();
       init_calendar();
       init_church_year();
       init_role_needs();
@@ -9732,6 +9718,14 @@ else if (typeof exports === 'object'){
       }
       if (!auth.user) return;
       if (t.closest("#publish-btn")) {
+        var hasNames = state.roster && Object.keys(state.roster.cells).some(function(k) {
+          return state.roster.cells[k];
+        });
+        ui.publishEmpty = !hasNames && !(state.published && state.published[state.month]);
+        if (ui.publishEmpty) {
+          render();
+          return;
+        }
         state.published = state.published || {};
         state.published[state.month] = nowIso2();
         state.publishedCells = state.publishedCells || {};
