@@ -24,6 +24,7 @@ export var auth = {
   emailReset: false,    // the server can email reset links
   resetToken: '',       // from the link in the email
   forgotEmail: '',
+  noAccount: false,     // the email typed in Forgot password has no account
   newCode: null,        // recovery code to show once, then forget
   confirmKey: null
 };
@@ -131,6 +132,7 @@ export function showAuth(mode, message, ok) {
   auth.mode = mode;
   auth.signupHint = false;
   auth.message = message || '';
+  if (mode !== 'signup' && !message) auth.noAccount = false;
   auth.messageOk = !!ok;
   auth.busy = false;
   if (ui.editingSlotKey) closeSlotModal();
