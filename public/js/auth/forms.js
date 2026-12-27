@@ -34,7 +34,7 @@ export function renderAuthForms() {
         '<p class="panel-sub">For church coordinators who plan the roster.</p>' +
         '<form id="signup-form" class="auth-form" novalidate>' +
           '<div class="field"><label for="su-name">Full name</label><input id="su-name" name="fullName" class="input" autocomplete="name" maxlength="80" required></div>' +
-          '<div class="field"><label for="su-email">Email</label><input id="su-email" name="email" type="email" class="input" autocomplete="email" maxlength="120" required></div>' +
+          '<div class="field"><label for="su-email">Email</label><input id="su-email" name="email" type="email" class="input" autocomplete="email" maxlength="120" value="' + escapeHtml(auth.noAccount ? auth.forgotEmail : '') + '" required></div>' +
           '<div class="field"><label for="su-phone">Phone (WhatsApp)</label><input id="su-phone" name="phone" type="tel" class="input" autocomplete="tel" maxlength="20" placeholder="e.g. 012-345 6789" required></div>' +
           '<div class="field"><label for="su-role">Your role in church</label><input id="su-role" name="churchRole" class="input" maxlength="40" placeholder="e.g. Church helper, Worship coordinator" required></div>' +
           '<div class="field"><span style="font-weight:700;">Services you usually help plan</span>' + serviceChecks('su', [0, 1]) + '</div>' +
@@ -69,8 +69,9 @@ export function renderAuthForms() {
         '<p class="panel-sub">Type the email you log in with. We will send you a link to choose a new password.</p>' +
         '<form id="forgot-mail-form" class="auth-form" novalidate>' +
           msgHtml(auth.message, auth.messageOk) +
+          (auth.noAccount ? '<button type="button" class="btn btn-primary" data-auth-mode="signup">Create an account</button>' : '') +
           '<div class="field"><label for="fm-email">Email</label><input id="fm-email" name="email" type="email" class="input" autocomplete="email" maxlength="120" value="' + escapeHtml(auth.forgotEmail) + '" required></div>' +
-          '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Sending…' : 'Email me a reset link') + '</button>' +
+          '<button type="submit" class="btn ' + (auth.noAccount ? 'btn-secondary' : 'btn-primary') + '"' + busy + '>' + (auth.busy ? 'Sending…' : 'Email me a reset link') + '</button>' +
         '</form>' +
       '</section>' +
       '<button type="button" class="btn btn-secondary back-box" data-auth-mode="login">Back</button>';
@@ -79,10 +80,9 @@ export function renderAuthForms() {
       '<section class="panel" aria-labelledby="auth-title">' +
         '<h2 id="auth-title" class="panel-title">Check your email</h2>' +
         '<p><strong>' + escapeHtml(auth.forgotEmail) + '</strong></p>' +
-        '<p>If this email has an account, we have sent a link. Open the email and tap the link to choose a new password.</p>' +
+        '<p>We have sent you a link. Open the email and tap the link to choose a new password.</p>' +
         '<p class="panel-sub">Nothing there? Look in Spam, and check that the email above is spelled correctly. The link works once, for 30 minutes.</p>' +
-        '<p class="signup-hint" style="margin:12px 0;"><strong>No email?</strong> <span>You may not have an account yet.</span> <button type="button" class="link-btn" data-auth-mode="signup">Create an account</button></p>' +
-        '<button type="button" class="btn btn-secondary" data-auth-mode="forgot">Send it again</button>' +
+        '<button type="button" class="btn btn-secondary" data-auth-mode="forgot" style="margin-top:10px;">Send it again</button>' +
       '</section>' +
       '<button type="button" class="btn btn-secondary back-box" data-auth-mode="login">Back to log in</button>';
   } else if (m === 'reset') {
@@ -151,9 +151,11 @@ export function renderAuthForms() {
 // Forgot password by email: ask for the link
 export function submitForgotMail(form) {
   auth.forgotEmail = form.email.value.trim();
+  auth.noAccount = false;
   if (auth.forgotEmail.indexOf('@') < 1) { showAuth('forgot', 'Please type your email.'); return; }
   auth.busy = true; renderAuth();
   api('POST', '/api/auth/forgot', { email: auth.forgotEmail }).then(function (r) {
+    auth.noAccount = r.body.error === 'no_account';
     if (r.ok) showAuth('forgot-sent');
     else showAuth('forgot', r.body.message || 'Could not send. Please try again.');
   }).catch(function () { showAuth('forgot', 'Could not reach the app. Check your internet connection.'); });

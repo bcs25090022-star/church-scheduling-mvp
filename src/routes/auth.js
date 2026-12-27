@@ -459,7 +459,7 @@ async function forgotPassword(request, env) {
   const email = cleanText(body && body.email, 120).toLowerCase();
   if (!/^[^\s<>,;]+@[^\s<>,;]+$/.test(email)) return json({ error: 'invalid', message: 'Please type a valid email address.' }, 400);
 
-  // Counted for every email, with or without an account, so the limit gives nothing away
+  // Counted for every email, with or without an account
   const ipKey = 'mail-ip:' + (request.headers.get('cf-connecting-ip') || 'local');
   const emailKey = 'mail-to:' + email;
   if (await recoveryFails(env.DB, emailKey, 60) >= RESET_MAILS_PER_EMAIL || await recoveryFails(env.DB, ipKey, 60) >= RESET_MAILS_PER_IP) {
@@ -473,7 +473,10 @@ async function forgotPassword(request, env) {
   ]);
 
   const row = await env.DB.prepare('SELECT id, email, status FROM coordinators WHERE email = ?').bind(email).first();
-  if (!row || row.status === 'disabled') return json({ ok: true }); // same answer either way
+  // Said plainly: "check your email" left the customer waiting for an email that never came (27 Dec 2026).
+  // Trying many emails is slowed down by the limits above.
+  if (!row) return json({ error: 'no_account', message: 'There is no account with this email. Check the spelling, or create an account.' }, 404);
+  if (row.status === 'disabled') return json({ error: 'disabled', message: 'This account is turned off. Ask another coordinator to turn it on.' }, 403);
   const token = toHex(randomBytes(32));
   // A new link replaces the older one
   await env.DB.batch([
