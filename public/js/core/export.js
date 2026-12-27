@@ -77,7 +77,7 @@ function buildRosterPdfInEnglish(roster) {
   doc.text('Worship Roster - ' + monthTitle, 33, 13);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10.5);
-  doc.text('Wesley Methodist Church Sibu   |   Services at 7:30 am and 5:00 pm', 33, 20.5);
+  doc.text('Wesley Methodist Church Sibu', 33, 20.5);
 
   // Table
   var head1 = [{ content: 'Duty', rowSpan: 2, styles: { valign: 'middle', halign: 'left' } }];
